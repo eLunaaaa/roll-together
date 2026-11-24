@@ -67,14 +67,14 @@ function previewSelection(value) {
   const key = value === 'random' ? pool[Math.floor(Math.random()*pool.length)] : value;
   if (!available.includes(key)) throw new Error('이미 선택된 캐릭터예요.');
   selection = {key, value, roomCode:room.code};
-  const [name, animal] = characters[key].split(' · ');
+  const name = characters[key];
   selectionDialog.innerHTML = `
     <div class="selection-stage ${key}">
       <span class="selection-spark" aria-hidden="true">✦</span>
       ${mascot(key)}
     </div>
     <div class="selection-copy">
-      <h2 id="selection-title">${name}</h2><p>${animal}</p>
+      <h2 id="selection-title">${name}</h2>
       <p class="selection-error" role="alert"></p>
       <div class="selection-controls">
         <button data-selection="cancel">다시 고르기</button>
