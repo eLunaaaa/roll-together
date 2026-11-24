@@ -6,3 +6,5 @@
 node_modules/
 
 /src/models/pose_landmarker_lite.task
+
+/src/models/ggml-base.bin

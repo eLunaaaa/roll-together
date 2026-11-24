@@ -1,3 +1,4 @@
+import { transcribe } from './stt.js';
 import { roundOptions, starsByPlace } from './public/series.js';
 import { characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
@@ -33,6 +34,8 @@ for (const runtime of ['vision_wasm_internal', 'vision_wasm_module_internal']) {
 }
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/stt-test', ['stt-test.html', 'text/html; charset=utf-8']],
+  ['/stt/test.js', ['stt-test.js', 'text/javascript; charset=utf-8']],
   ['/pose-test', ['pose-test.html', 'text/html; charset=utf-8']],
   ['/pose/test.js', ['pose-test.js', 'text/javascript; charset=utf-8']],
   ['/board3d.js', ['board3d.js', 'text/javascript; charset=utf-8']],
@@ -84,6 +87,13 @@ const server = createServer(async (req, res) => {
     const lane = panel?.[1] ?? '';
     if (panel) path = panel[2];
     else if (debug) fail('디버그 패널을 찾을 수 없어요.', 404);
+    if (req.method === 'POST' && path === '/stt/transcribe') {
+      const host = req.headers.host || '';
+      if (!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
+          !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host) ||
+          req.headers.origin !== 'http://' + host) fail('로컬 페이지에서만 마이크 테스트를 사용할 수 있어요.', 403);
+      return json(res, await transcribe(req));
+    }
     if (req.method === 'GET' && poseAssets.has(path)) {
       const [file, type] = poseAssets.get(path);
       const source = await readFile(new URL(file, import.meta.url)).catch(error => {

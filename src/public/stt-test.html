@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>음성 인식 테스트 · Roll Together</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/stt/test.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/">Roll Together</a></header>
+<main class="room pose-test">
+  <div class="room-heading"><div><h1>음성 인식 테스트</h1><p>마이크를 켜고 아래 명령 중 하나를 말해 보세요. 최대 5초까지 녹음해요.</p></div></div>
+  <div class="dashboard-grid">
+    <section class="panel">
+      <h2>말할 문장</h2>
+      <ul><li>손 들어</li><li>양팔 벌려</li><li>팔꿈치 굽혀</li></ul>
+      <button id="stt-toggle" class="primary">녹음 시작</button>
+      <p id="stt-status" role="status">대기 중</p>
+    </section>
+    <section class="panel">
+      <h2>인식 결과</h2>
+      <dl><dt>인식된 문장</dt><dd id="stt-text">—</dd><dt>게임 명령</dt><dd id="stt-command">—</dd><dt>녹음 종료부터 결과까지</dt><dd id="stt-latency">—</dd></dl>
+    </section>
+  </div>
+</main>
+</body>
+</html>

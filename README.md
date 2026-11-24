@@ -37,3 +37,9 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 [Google 공식 모델 설정 예제](https://github.com/google-ai-edge/mediapipe-samples-web/blob/main/src/tasks/pose-landmarker.ts)
 
 웹캠 인식은 [로컬 모션 인식 테스트](http://127.0.0.1:4173/pose-test)에서 확인할 수 있습니다. 카메라를 켜면 영상에 관절점과 골격선을 표시하고, 어깨·팔꿈치·손목의 3D 좌표와 가시성을 보여줍니다. 영상은 브라우저에서 처리합니다.
+
+## 음성 인식 테스트
+
+맥에서 `brew install whisper-cpp ffmpeg`로 실행 도구를 준비합니다. 이어 `npm run setup:stt`로 Whisper base 다국어 모델을 설치합니다. 서버를 띄우고 [음성 인식 테스트](http://127.0.0.1:4173/stt-test)를 열면 인식 문장, 게임 명령 매칭, 응답 시간을 확인할 수 있습니다. 녹음은 로컬 서버에서 처리하고 임시 파일은 처리 후 삭제합니다.
+
+[whisper.cpp 공식 저장소](https://github.com/ggml-org/whisper.cpp)

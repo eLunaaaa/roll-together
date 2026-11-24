@@ -8,9 +8,10 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "check": "node --check src/server.js && node --check src/public/app.js && node --check src/public/board3d.js && node --check src/public/pose-test.js",
+    "check": "node --check src/server.js && node --check src/public/app.js && node --check src/public/board3d.js && node --check src/public/pose-test.js && node --check src/stt.js && node --check src/public/stt-test.js",
     "test": "node --test src/test/*.test.js",
-    "setup:pose": "node scripts/setup-pose.js"
+    "setup:pose": "node scripts/setup-pose.js",
+    "setup:stt": "node scripts/setup-stt.js"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",
