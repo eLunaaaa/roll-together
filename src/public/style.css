@@ -22,3 +22,24 @@
 .board-focus{position:absolute;top:12px;left:12px;padding:7px 10px;border-radius:9px;font-size:.85rem}
 .board-name{position:absolute;transform:translate(-50%,-100%);padding:2px 6px;border-radius:7px;font-size:.72rem}
 .board-name.in-focus{background:#f8dd82;border-color:#a88b45}
+
+/* 캐릭터 선택, 로그인 일러스트, 2D 보드에서 동일한 실루엣을 사용한다. */
+.mascot .silhouette{position:absolute;z-index:0}
+.mascot i,.mascot b{z-index:1}
+.mascot.lime{height:.66em;border-radius:48% 48% 40% 40%;--skin:#9bce63}
+.mascot.lime:before,.mascot.lime .silhouette{width:.32em;height:.32em;top:-.13em;border-radius:50%;background:#edf4ba;border:.025em solid #355b33;rotate:0}
+.mascot.lime:before{left:.11em}.mascot.lime .silhouette{right:.11em}
+.mascot.lime i,.mascot.lime b{top:-.055em}.mascot.lime i{left:.22em}.mascot.lime b{right:.22em}
+.mascot.lime:after{width:.23em;left:.37em;bottom:23%}
+.mascot.berry{height:.71em;width:.84em;--skin:#f3bdc6}
+.mascot.berry:before,.mascot.berry .silhouette{width:.21em;height:.49em;top:-.34em;border:.025em solid #784660;border-radius:55% 55% 38% 38%;background:#ce829c;box-shadow:inset 0 0 0 .044em #f3bdc6}
+.mascot.berry:before{left:.12em;rotate:-14deg}.mascot.berry .silhouette{right:.13em;rotate:13deg}
+.mascot.berry:after{border:0;background:#fff0e6;box-shadow:inset 0 .038em #a04f71;bottom:20%;left:37%;width:25%;height:.12em}
+.mascot.peach{height:.68em;--skin:#e58c44;border-radius:36% 36% 48% 48%}
+.mascot.peach:before,.mascot.peach .silhouette{width:.31em;height:.37em;top:-.21em;border:0;border-radius:0;background:#b55f34;clip-path:polygon(4% 0,100% 78%,7% 100%);rotate:0}
+.mascot.peach:before{left:.01em}.mascot.peach .silhouette{right:.01em;scale:-1 1}
+.mascot.peach:after{width:.56em;height:.23em;left:.19em;bottom:.055em;border:0;border-radius:50%;background:#ffedce;box-shadow:inset 0 .035em #59382b}
+.mascot.blue{width:.79em;height:.98em;--skin:#465e89;border-radius:48% 48% 43% 43%;box-shadow:inset 0 -.08em #354769,0 .055em #28435b54}
+.mascot.blue:before{width:.49em;height:.69em;left:.12em;top:.22em;rotate:0;border:0;border-radius:50%;background:#fff2d8}
+.mascot.blue .silhouette{left:.05em;top:-.055em;width:.62em;height:.14em;background:#8ccbd6;border-radius:60% 60% 28% 28%;rotate:-10deg}
+.mascot.blue:after{left:.30em;bottom:.38em;width:.15em;height:.1em;border:0;border-radius:55% 55% 30% 30%;background:#f4a53e}

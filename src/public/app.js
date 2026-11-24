@@ -2,7 +2,7 @@ const panelRoot = location.pathname.match(/^\/debug\/[ab]\//)?.[0] ?? '/';
 const roomKey = panelRoot === '/' ? 'roll-room' : 'roll-room:' + panelRoot;
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
-const characters = {lime:'모모', berry:'베리', peach:'피치', blue:'버블'};
+const characters = {lime:'모모 · 개구리', berry:'베리 · 토끼', peach:'피치 · 여우', blue:'버블 · 펭귄'};
 const mapNames = {island:'구름섬', meadow:'햇살 목장'};
 let profile, room, step = 'options', signup = false, displayedRoll = 0, toastTimer, revision = 0, busy = false;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -17,7 +17,7 @@ async function api(path, data) {
   if (!response.ok) throw new Error(value.error);
   return value;
 }
-const mascot = (color, extra = '') => `<span class="mascot ${color} ${extra}" aria-hidden="true"><i></i><b></b></span>`;
+const mascot = (color, extra = '') => `<span class="mascot ${color} ${extra}" aria-hidden="true"><span class="silhouette"></span><i></i><b></b></span>`;
 const die = n => `<span class="die face-${n}" aria-hidden="true">${'<i></i>'.repeat(7)}</span>`;
 function artwork() {
   return `<div class="art" aria-hidden="true"><span class="sun"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="spark s1">✦</span><span class="spark s2">✧</span><div class="hill"></div><div class="platform"><span class="path-tile t1"></span><span class="path-tile t2"></span><span class="path-tile t3"></span><span class="path-tile t4"></span></div><div class="art-die">${die(5)}</div><div class="art-mascot green">${mascot('lime')}</div><div class="art-mascot pink">${mascot('berry')}</div><div class="art-mascot yellow">${mascot('peach')}</div><span class="leaf l1">✿</span><span class="leaf l2">✿</span></div>`;
