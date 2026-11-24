@@ -1,3 +1,5 @@
+const panelRoot = location.pathname.match(/^\/debug\/[ab]\//)?.[0] ?? '/';
+const roomKey = panelRoot === '/' ? 'roll-room' : 'roll-room:' + panelRoot;
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
 const characters = {lime:'모모', berry:'베리', peach:'피치', blue:'버블'};
@@ -10,7 +12,7 @@ function message(text) {
   toastTimer = setTimeout(() => { notice.textContent = ''; }, 3800);
 }
 async function api(path, data) {
-  const response = await fetch('/api/' + path, data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+  const response = await fetch(panelRoot + 'api/' + path, data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
   const value = await response.json();
   if (!response.ok) throw new Error(value.error);
   return value;
@@ -87,7 +89,7 @@ function openRoom(next, setup = false) {
   room = next;
   step = setup ? 'options' : 'avatar';
   displayedRoll = next.roll?.serial ?? 0;
-  localStorage.setItem('roll-room', next.code);
+  localStorage.setItem(roomKey, next.code);
   render();
 }
 function act(action, value) {
@@ -123,8 +125,8 @@ app.addEventListener('click', event => {
   run(async () => {
     switch (action) {
       case 'signup': signup = !signup; break;
-      case 'home': if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem('roll-room'); history.replaceState(null,'','/'); break;
-      case 'logout': if (room?.phase === 'lobby') await act('leave', {}); await api('logout', {}); stopCamera(); profile = room = null; localStorage.removeItem('roll-room'); break;
+      case 'home': if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem(roomKey); history.replaceState(null,'',panelRoot); break;
+      case 'logout': if (room?.phase === 'lobby') await act('leave', {}); await api('logout', {}); stopCamera(); profile = room = null; localStorage.removeItem(roomKey); break;
       case 'refresh': profile = await api('profile'); break;
       case 'friend': profile = await api('friends', {target:value}); break;
       case 'create': return openRoom(await api('rooms', {}), true);
@@ -154,10 +156,10 @@ app.addEventListener('click', event => {
 render();
 try {
   profile = await api('profile');
-  const previous = localStorage.getItem('roll-room');
+  const previous = localStorage.getItem(roomKey);
   if (!inviteCode() && previous) {
     try { openRoom(await api('rooms/' + previous)); }
-    catch { localStorage.removeItem('roll-room'); }
+    catch { localStorage.removeItem(roomKey); }
   }
   render();
 } catch { /* 로그인 화면을 유지한다. */ }

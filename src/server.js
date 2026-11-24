@@ -38,8 +38,8 @@ function json(res, value, cookie) {
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(cookie && {'Set-Cookie': cookie}) });
   res.end(JSON.stringify(value));
 }
-function sessionCookie(token, age) {
-  return `rt=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${process.env.ROLL_HTTPS === '1' ? '; Secure' : ''}`;
+function sessionCookie(token, age, lane) {
+  return `rt${lane}=${token}; Path=${lane ? "/debug/" + lane + "/" : "/"}; HttpOnly; SameSite=Lax; Max-Age=${age}${process.env.ROLL_HTTPS === '1' ? '; Secure' : ''}`;
 }
 function profile(name) {
   const links = db.prepare('SELECT * FROM friends WHERE sender=? OR receiver=?').all(name, name);
@@ -51,14 +51,28 @@ function profile(name) {
 }
 const server = createServer(async (req, res) => {
   try {
-    const path = new URL(req.url, 'http://localhost').pathname;
+    let path = new URL(req.url, 'http://localhost').pathname;
+    const debug = path === '/debug' || path.startsWith('/debug/');
+    if (debug && (
+      !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
+      !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host || '')
+    )) fail('로컬 디버그 화면이에요.', 404);
+    if (req.method === 'GET' && (path === '/debug' || path === '/debug/')) {
+      const source = await readFile(new URL('./public/debug.html', import.meta.url));
+      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store'});
+      return res.end(source);
+    }
+    const panel = /^\/debug\/([ab])(\/.*)$/.exec(path);
+    const lane = panel?.[1] ?? '';
+    if (panel) path = panel[2];
+    else if (debug) fail('디버그 패널을 찾을 수 없어요.', 404);
     if (req.method === 'GET' && assets.has(path)) {
       const [file, type] = assets.get(path);
       const source = await readFile(new URL('./public/' + file, import.meta.url));
       res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
       return res.end(source);
     }
-    const token = /(?:^|;\s*)rt=([a-f0-9]+)/.exec(req.headers.cookie || '')?.[1] || '';
+    const token = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`rt${lane}=`))?.split('=')[1] || '';
     const name = db.prepare('SELECT name FROM sessions WHERE token=? AND expires>?').get(token, Date.now())?.name;
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) fail('JSON 요청이 필요합니다.', 415);
     const input = req.method === 'POST' ? await body(req) : {};
@@ -79,13 +93,13 @@ const server = createServer(async (req, res) => {
       const fresh = randomBytes(32).toString('hex');
       db.prepare('DELETE FROM sessions WHERE token=? OR expires<=?').run(token, Date.now());
       db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(fresh, user, Date.now() + week * 1000);
-      return json(res, profile(user), sessionCookie(fresh, week));
+      return json(res, profile(user), sessionCookie(fresh, week, lane));
     }
     if (!name) fail('로그인이 필요해요.', 401);
     if (req.method === 'GET' && path === '/api/profile') return json(res, profile(name));
     if (req.method === 'POST' && path === '/api/logout') {
       db.prepare('DELETE FROM sessions WHERE token=?').run(token);
-      return json(res, {}, sessionCookie('', 0));
+      return json(res, {}, sessionCookie('', 0, lane));
     }
     if (req.method === 'POST' && path === '/api/friends') {
       const target = String(input.target ?? '').trim();
