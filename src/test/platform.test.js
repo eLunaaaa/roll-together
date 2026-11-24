@@ -55,7 +55,8 @@ test('friends, eight-player room, ready gate and a complete shared game', { time
   await request(guest, roomPath+'/options', {map:'island', limit:4}, 403);
   await request(host, roomPath+'/ready', {ready:true}, 400);
   await request(host, roomPath+'/avatar', {avatar:'lime'});
-  await request(guest, roomPath+'/avatar', {avatar:'lime'}, 409);
+  await request(guest, roomPath+'/avatar', {avatar:'lime', ready:true}, 409);
+  assert.equal((await request(guest, roomPath)).players[1].ready, false);
   for (const user of members.slice(1)) await request(user, roomPath+'/avatar', {avatar:'random'});
   const roster = await request(host, roomPath);
   assert.equal(new Set(roster.players.map(player => player.avatar)).size, 8);
@@ -63,7 +64,7 @@ test('friends, eight-player room, ready gate and a complete shared game', { time
   for (const user of members.slice(0,-1)) assert.equal((await request(user, roomPath+'/ready', {ready:true})).phase, 'lobby');
   await request(host, roomPath+'/ready', {ready:false});
   assert.equal((await request(members.at(-1), roomPath+'/ready', {ready:true})).phase, 'lobby');
-  let room = await request(host, roomPath+'/ready', {ready:true});
+  let room = await request(host, roomPath+'/avatar', {avatar:'lime', ready:true});
   assert.equal(room.phase, 'game');
   await request(guest, roomPath+'/roll', {serial:0}, 409);
   while (room.phase === 'game') {

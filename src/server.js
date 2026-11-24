@@ -173,16 +173,16 @@ const server = createServer(async (req, res) => {
         const selected = input.avatar === 'random' && pool.length ? pool[randomInt(pool.length)] : input.avatar;
         if (!available.includes(selected)) fail('다른 캐릭터를 골라 주세요.', 409);
         player.avatar = selected;
-        player.ready = false;
+        player.ready = input.ready === true;
       } else if (action === 'ready') {
         if (!player.avatar) fail('캐릭터를 먼저 골라 주세요.');
         player.ready = input.ready === true;
-        if (room.players.length >= 2 && room.players.every(member => member.ready)) room.phase = 'game';
       } else if (action === 'invite') {
         const friend = profile(name).links.some(link => link.accepted && [link.sender,link.receiver].includes(input.target));
         if (!friend || input.target === name) fail('등록된 친구만 초대할 수 있어요.');
         if (!room.invited.includes(input.target)) room.invited.push(input.target);
       } else fail('알 수 없는 작업이에요.', 404);
+      if (room.players.length >= 2 && room.players.every(member => member.ready)) room.phase = 'game';
     }
     json(res, room);
   } catch (error) {

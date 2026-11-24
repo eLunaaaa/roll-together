@@ -63,3 +63,22 @@
 .mascot.octopus:before{display:none}
 .mascot.octopus .silhouette{left:-.06em;right:-.06em;bottom:-.14em;height:.22em;background:radial-gradient(circle at 50% 43%,#d86969 0 55%,transparent 58%) 0 0/.24em 100% repeat-x}
 @media(max-width:380px){.avatars{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.avatar.locked{outline:2px solid #326e43;background:#e5f3cf}
+.avatar-lock{padding:.16rem .45rem;border-radius:5px;background:#285c43;color:#fff;font-size:.72rem;line-height:1.35}
+.selection-dialog{width:min(390px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;border:2px solid #2d5b43;border-radius:22px;background:#fffef7;color:var(--ink);box-shadow:0 10px 0 #28423552;overflow:auto}
+.selection-dialog[open]{animation:selection-in .22s cubic-bezier(.2,.8,.3,1) both}
+.selection-dialog::backdrop{background:#182c24a8}
+.selection-stage{position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(155px,32vh,246px);background:repeating-linear-gradient(135deg,#fff2 0 2px,transparent 2px 12px),#cbe5ad;overflow:hidden;border-bottom:2px solid #2d5b43}
+.selection-stage:before{content:'';z-index:-1;position:absolute;width:180px;aspect-ratio:1;border-radius:50%;background:#fff7;box-shadow:0 0 0 15px #fff2}
+.selection-stage.berry,.selection-stage.octopus{background-color:#efbdc8}
+.selection-stage.peach,.selection-stage.bear,.selection-stage.duck{background-color:#f7d58f}
+.selection-stage.blue,.selection-stage.cat{background-color:#c4d9ee}
+.selection-stage .mascot{font-size:clamp(82px,22vw,135px);animation:selection-portrait .35s cubic-bezier(.17,.9,.41,1.25) both}
+.selection-spark{position:absolute;top:15%;right:16%;font-size:2rem;color:#fffdf0}
+.selection-copy{text-align:center;padding:1rem 1.15rem 1.4rem}
+.selection-copy h2{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.07em}
+.selection-controls{display:grid;grid-template-columns:1fr 1.3fr;gap:.55rem;margin-top:1rem}
+.selection-error{color:#a02836;margin-top:.5rem}.selection-error:empty{display:none}
+@keyframes selection-in{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@keyframes selection-portrait{from{opacity:0;transform:translateX(-22px) scale(.87)}}

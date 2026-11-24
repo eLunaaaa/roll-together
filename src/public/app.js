@@ -52,12 +52,67 @@ function stopCamera() {
   localStream = undefined;
   camera.srcObject = null;
 }
+const selectionDialog = document.createElement('dialog');
+selectionDialog.className = 'selection-dialog';
+selectionDialog.setAttribute('aria-labelledby', 'selection-title');
+document.body.append(selectionDialog);
+let selection;
+function previewSelection(value) {
+  const self = room.players.find(player => player.name === profile.name);
+  const available = Object.keys(characters).filter(key =>
+    !room.players.some(player => player !== self && player.avatar === key)
+  );
+  const alternatives = available.filter(key => key !== self.avatar);
+  const pool = alternatives.length ? alternatives : available;
+  const key = value === 'random' ? pool[Math.floor(Math.random()*pool.length)] : value;
+  if (!available.includes(key)) throw new Error('이미 선택된 캐릭터예요.');
+  selection = {key, value, roomCode:room.code};
+  const [name, animal] = characters[key].split(' · ');
+  selectionDialog.innerHTML = `
+    <div class="selection-stage ${key}">
+      <span class="selection-spark" aria-hidden="true">✦</span>
+      ${mascot(key)}
+    </div>
+    <div class="selection-copy">
+      <h2 id="selection-title">${name}</h2><p>${animal}</p>
+      <p class="selection-error" role="alert"></p>
+      <div class="selection-controls">
+        <button data-selection="cancel">다시 고르기</button>
+        <button class="primary" data-selection="confirm" autofocus>준비 완료</button>
+      </div>
+    </div>`;
+  selectionDialog.showModal();
+}
+selectionDialog.addEventListener('close', () => {
+  if (room?.phase === 'lobby' && selection) {
+    app.querySelector(`.avatar[data-value="${selection.value}"]`)?.focus();
+  }
+  selection = null;
+});
+selectionDialog.addEventListener('click', event => {
+  const button = event.target.closest('[data-selection]');
+  if (!button || busy) return;
+  if (button.dataset.selection === 'cancel') return selectionDialog.close();
+  run(async () => {
+    if (selection?.roomCode !== room?.code) return selectionDialog.close();
+    button.disabled = true;
+    try {
+      room = await act('avatar', {avatar:selection.key, ready:true});
+      render();
+      if (selectionDialog.open) selectionDialog.close();
+      message(room.phase === 'game' ? '전원 준비 완료! 게임을 시작해요.' : '준비 완료! 친구들을 기다리는 중이에요.');
+    } catch (error) {
+      selectionDialog.querySelector('.selection-error').textContent = error.message;
+      button.disabled = false;
+    }
+  });
+});
 function lobby() {
   const self = room.players.find(player => player.name === profile.name);
   const host = room.host === profile.name;
   const stage = step === 'options' && host;
   const friends = profile.links.filter(link => link.accepted).map(link => link.sender === profile.name ? link.receiver : link.sender);
-  return `<main class="room"><div class="room-heading"><div><div class="crumb">${stage ? '방 설정' : '캐릭터 선택'} · ${room.players.length}/${room.limit}명</div><h1>${stage ? '어디서 놀까요?' : '누구로 놀까요?'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="panel">${stage ? `<form id="options"><div class="map-grid">${Object.entries(mapNames).map(([key,label]) => `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><span class="map-preview ${key}"></span><strong>${label}</strong></label>`).join('')}</div><label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number => `<option ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}</option>`).join('')}</select></label><label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}> 파티 미션 옵션</label><button class="primary">캐릭터 고르기</button></form>` : `<div class="avatars">${Object.entries(characters).map(([key,label]) => `<button class="avatar ${self.avatar === key ? 'selected' : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${mascot(key)}<strong>${label}</strong></button>`).join('')}<button class="avatar avatar-random" data-action="avatar" data-value="random">${die(5)}<strong>랜덤</strong></button></div><div class="row"><button class="primary" data-action="ready" ${self.avatar ? '' : 'disabled'}>${self.ready ? '준비 취소' : '준비 완료'}</button>${host ? '<button data-action="options">맵과 옵션</button>' : ''}</div><p class="muted">2명 이상이 모이고 모두 준비되면 시작해요.</p>`}</section><aside class="panel"><h2>${mapNames[room.map]}</h2><ul class="people">${room.players.map(player => `<li><span><b>${escape(player.name)}</b><small>${player.name === room.host ? '방장 · ' : ''}${characters[player.avatar] || '선택 중'}</small></span><strong>${player.ready ? '준비 완료' : '대기'}</strong></li>`).join('')}</ul>${cameraPanel()}${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.filter(name => !room.players.some(player => player.name === name)).map(name => `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`).join('')}</ul>` : ''}</aside></div></main>`;
+  return `<main class="room"><div class="room-heading"><div><div class="crumb">${stage ? '방 설정' : '캐릭터 선택'} · ${room.players.length}/${room.limit}명</div><h1>${stage ? '어디서 놀까요?' : '누구로 놀까요?'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="panel">${stage ? `<form id="options"><div class="map-grid">${Object.entries(mapNames).map(([key,label]) => `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><span class="map-preview ${key}"></span><strong>${label}</strong></label>`).join('')}</div><label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number => `<option ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}</option>`).join('')}</select></label><label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}> 파티 미션 옵션</label><button class="primary">캐릭터 고르기</button></form>` : `<div class="avatars">${Object.entries(characters).map(([key,label]) => `<button class="avatar ${self.avatar === key ? (self.ready ? 'selected locked' : 'selected') : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${mascot(key)}<strong>${label}</strong>${self.avatar === key && self.ready ? '<span class="avatar-lock">✓ 준비 완료</span>' : ''}</button>`).join('')}<button class="avatar avatar-random" data-action="avatar" data-value="random">${die(5)}<strong>랜덤</strong></button></div><div class="row"><button class="primary" data-action="ready" ${self.avatar ? '' : 'disabled'}>${self.ready ? '준비 취소' : '준비하기'}</button>${host ? '<button data-action="options">맵과 옵션</button>' : ''}</div><p class="muted">2명 이상이 모이고 모두 준비되면 시작해요.</p>`}</section><aside class="panel"><h2>${mapNames[room.map]}</h2><ul class="people">${room.players.map(player => `<li><span><b>${escape(player.name)}</b><small>${player.name === room.host ? '방장 · ' : ''}${characters[player.avatar] || '선택 중'}</small></span><strong>${player.ready ? '준비 완료' : '대기'}</strong></li>`).join('')}</ul>${cameraPanel()}${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.filter(name => !room.players.some(player => player.name === name)).map(name => `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`).join('')}</ul>` : ''}</aside></div></main>`;
 }
 const routes = {
   island: [[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[5,1],[4,1],[3,1],[2,1],[2,0],[3,0]],
@@ -96,6 +151,7 @@ function board() {
   return `<main class="room"><div class="room-heading"><div><div class="crumb">${mapNames[room.map]}</div><h1>${room.winner ? escape(room.winner) + '님이 도착했어요!' : escape(current.name) + '님의 차례'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${mapNames[room.map]} 보드"><div class="track">${route.map(([x,y], index) => `<div class="tile ${index === 11 ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${index === 0 ? '출발' : index === 11 ? '결승' : index+1}</span></div>`).join('')}${room.players.map((player,i) => `<div class="pawn" data-player="${escape(player.name)}" style="--x:${route[player.position][0]};--y:${route[player.position][1]};--offset:${(i % 4 - 1.5)*9}px;--offset-y:${i < 4 ? -5 : 11}px">${mascot(player.avatar)}<small>${escape(player.name)}</small></div>`).join('')}</div></section><aside class="panel dice-panel"><h2>주사위</h2><div class="${animate ? 'rolling' : ''}">${die(roll?.value ?? 1)}</div><p>${roll ? `${escape(roll.name)}님이 <b>${roll.value}</b>을 굴렸어요.` : '결승 칸까지 먼저 달려가요.'}</p>${room.winner ? '<button class="primary" data-action="home">대기 화면으로</button>' : `<button class="primary" data-action="roll" ${current.name === profile.name ? '' : 'disabled'}>주사위 굴리기</button>`}<ul class="people board-players">${room.players.map(player => `<li><span>${mascot(player.avatar)} <b>${escape(player.name)}</b></span><small>${player.position === 11 ? '결승' : (player.position + 1) + '번 칸'}</small></li>`).join('')}</ul>${cameraPanel()}</aside></div></main>`;
 }
 function render() {
+  if (selectionDialog.open && (room?.phase !== 'lobby' || room.code !== selection?.roomCode)) selectionDialog.close();
   const animated = room?.phase !== 'lobby' && room?.roll?.serial > displayedRoll ? room.roll : null;
   app.innerHTML = header() + (!profile ? auth() : !room ? dashboard() : room.phase === 'lobby' ? lobby() : board());
   if (localStream) document.querySelector('#camera-preview')?.append(camera);
@@ -170,8 +226,13 @@ app.addEventListener('click', event => {
         }
         break;
       case 'options': step = 'options'; break;
-      case 'avatar': room = await act('avatar', {avatar:value}); break;
-      case 'ready': room = await act('ready', {ready:!room.players.find(player => player.name === profile.name).ready}); break;
+      case 'avatar': return previewSelection(value);
+      case 'ready': {
+        const self = room.players.find(player => player.name === profile.name);
+        if (!self.ready) return previewSelection(self.avatar);
+        room = await act('ready', {ready:false});
+        break;
+      }
       case 'roll': room = await act('roll', {serial:room.roll?.serial ?? 0}); break;
       case 'invite': room = await act('invite', {target:value}); message('친구에게 방 초대를 보냈어요.'); break;
     }
