@@ -1,0 +1,175 @@
+const app = document.querySelector('#app');
+const notice = document.querySelector('#notice');
+const characters = {lime:'모모', berry:'베리', peach:'피치', blue:'버블'};
+const mapNames = {island:'구름섬', meadow:'햇살 목장'};
+let profile, room, step = 'options', signup = false, displayedRoll = 0, toastTimer, revision = 0, busy = false;
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+function message(text) {
+  notice.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { notice.textContent = ''; }, 3800);
+}
+async function api(path, data) {
+  const response = await fetch('/api/' + path, data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+  const value = await response.json();
+  if (!response.ok) throw new Error(value.error);
+  return value;
+}
+const mascot = (color, extra = '') => `<span class="mascot ${color} ${extra}" aria-hidden="true"><i></i><b></b></span>`;
+const die = n => `<span class="die face-${n}" aria-hidden="true">${'<i></i>'.repeat(7)}</span>`;
+function artwork() {
+  return `<div class="art" aria-hidden="true"><span class="sun"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="spark s1">✦</span><span class="spark s2">✧</span><div class="hill"></div><div class="platform"><span class="path-tile t1"></span><span class="path-tile t2"></span><span class="path-tile t3"></span><span class="path-tile t4"></span></div><div class="art-die">${die(5)}</div><div class="art-mascot green">${mascot('lime')}</div><div class="art-mascot pink">${mascot('berry')}</div><div class="art-mascot yellow">${mascot('peach')}</div><span class="leaf l1">✿</span><span class="leaf l2">✿</span></div>`;
+}
+function header() {
+  return `<header><button class="brand" data-action="home" aria-label="Roll Together 홈"><span class="logo">${die(4)}</span> Roll Together</button>${profile ? `<div class="account"><span>${escape(profile.name)}</span><button class="text-button" data-action="logout">로그아웃</button></div>` : ''}</header>`;
+}
+function auth() {
+  return `<main class="landing">${artwork()}<section class="auth"><h1>멀리 있어도,<br><em>같이 한 판!</em></h1><p>친구와 방을 만들고 주사위를 굴려요.</p><form id="auth"><label>닉네임<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="닉네임 입력"></label><label>비밀번호<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="8자 이상"></label><button class="primary" type="submit">${signup ? '계정 만들기' : '로그인'}</button></form><button class="text-button switch" data-action="signup">${signup ? '이미 계정이 있어요 · 로그인' : '처음 왔어요 · 계정 만들기'}</button></section></main>`;
+}
+function dashboard() {
+  const friends = profile.links.map(link => {
+    const name = link.sender === profile.name ? link.receiver : link.sender;
+    return `<li><span><b>${escape(name)}</b><small>${link.accepted ? '친구' : link.receiver === profile.name ? '받은 요청' : '요청 보냄'}</small></span>${!link.accepted && link.receiver === profile.name ? `<button data-action="friend" data-value="${escape(name)}">수락</button>` : ''}</li>`;
+  }).join('');
+  return `<main class="dashboard"><section class="greeting"><h1>${escape(profile.name)}님, 한 판 할까요?</h1><p>새 방을 열거나 친구에게 받은 코드로 들어가요.</p></section><div class="dashboard-grid"><section class="panel rooms"><div class="room-art">${die(5)}${mascot('lime')}${mascot('berry')}</div><h2>게임 방</h2><button class="primary" data-action="create">방 만들기</button><form id="join" class="inline"><label class="sr" for="room-code">방 코드</label><input id="room-code" name="code" required pattern="[a-fA-F0-9]{6}" maxlength="6" placeholder="방 코드 6자리" value="${escape(inviteCode())}"><button>방 찾기</button></form></section><section class="panel"><h2>친구</h2><form id="friend" class="inline"><label class="sr" for="friend-name">친구 닉네임</label><input id="friend-name" name="target" required placeholder="친구 닉네임"><button>요청</button></form><ul class="people">${friends || '<li class="muted">닉네임으로 친구를 추가해 보세요.</li>'}</ul><h3>받은 방 초대</h3><ul class="people">${profile.invites.map(({host,code}) => `<li><b>${escape(host)}</b><button data-action="join" data-value="${code}">입장</button></li>`).join('') || '<li class="muted">새로운 초대가 없어요.</li>'}</ul><button class="text-button" data-action="refresh">친구·초대 새로고침</button></section></div></main>`;
+}
+function inviteCode() {
+  const value = new URLSearchParams(location.search).get('room') || '';
+  return /^[a-f0-9]{6}$/i.test(value) ? value : '';
+}
+let localStream;
+const camera = document.createElement('video');
+camera.autoplay = true;
+camera.muted = true;
+camera.playsInline = true;
+function cameraPanel() {
+  return '<section class="camera-panel"><div id="camera-preview"></div><button data-action="camera">' + (localStream ? '카메라 끄기' : '내 카메라 테스트') + '</button></section>';
+}
+function stopCamera() {
+  localStream?.getTracks().forEach(track => track.stop());
+  localStream = undefined;
+  camera.srcObject = null;
+}
+function lobby() {
+  const self = room.players.find(player => player.name === profile.name);
+  const host = room.host === profile.name;
+  const stage = step === 'options' && host;
+  const friends = profile.links.filter(link => link.accepted).map(link => link.sender === profile.name ? link.receiver : link.sender);
+  return `<main class="room"><div class="room-heading"><div><div class="crumb">${stage ? '방 설정' : '캐릭터 선택'} · ${room.players.length}/${room.limit}명</div><h1>${stage ? '어디서 놀까요?' : '누구로 놀까요?'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="panel">${stage ? `<form id="options"><div class="map-grid">${Object.entries(mapNames).map(([key,label]) => `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><span class="map-preview ${key}"></span><strong>${label}</strong></label>`).join('')}</div><label>최대 인원<select name="limit">${[2,3,4].map(number => `<option ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}</option>`).join('')}</select></label><label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}> 파티 미션 옵션</label><button class="primary">캐릭터 고르기</button></form>` : `<div class="avatars">${Object.entries(characters).map(([key,label]) => `<button class="avatar ${self.avatar === key ? 'selected' : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${mascot(key)}<strong>${label}</strong></button>`).join('')}</div><div class="row"><button class="primary" data-action="ready" ${self.avatar ? '' : 'disabled'}>${self.ready ? '준비 취소' : '준비 완료'}</button>${host ? '<button data-action="options">맵과 옵션</button>' : ''}</div><p class="muted">2명 이상이 모이고 모두 준비되면 시작해요.</p>`}</section><aside class="panel"><h2>${mapNames[room.map]}</h2><ul class="people">${room.players.map(player => `<li><span><b>${escape(player.name)}</b><small>${player.name === room.host ? '방장 · ' : ''}${characters[player.avatar] || '선택 중'}</small></span><strong>${player.ready ? '준비 완료' : '대기'}</strong></li>`).join('')}</ul>${cameraPanel()}${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.filter(name => !room.players.some(player => player.name === name)).map(name => `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`).join('')}</ul>` : ''}</aside></div></main>`;
+}
+const routes = {
+  island: [[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[5,1],[4,1],[3,1],[2,1],[2,0],[3,0]],
+  meadow: [[0,0],[1,0],[2,0],[3,0],[3,1],[2,1],[1,1],[1,2],[2,2],[3,2],[4,2],[5,2]],
+};
+function board() {
+  const route = routes[room.map];
+  const roll = room.roll;
+  const animate = roll && roll.serial !== displayedRoll;
+  displayedRoll = roll?.serial ?? 0;
+  const current = room.players[room.turn];
+  return `<main class="room"><div class="room-heading"><div><div class="crumb">${mapNames[room.map]}</div><h1>${room.winner ? escape(room.winner) + '님이 도착했어요!' : escape(current.name) + '님의 차례'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="board ${room.map}"><div class="track">${route.map(([x,y], index) => `<div class="tile ${index === 11 ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${index === 0 ? '출발' : index === 11 ? '결승' : index+1}</span></div>`).join('')}${room.players.map((player,i) => `<div class="pawn" data-player="${escape(player.name)}" style="--x:${route[player.position][0]};--y:${route[player.position][1]};--offset:${i*7-8}px">${mascot(player.avatar)}<small>${escape(player.name)}</small></div>`).join('')}</div></section><aside class="panel dice-panel"><h2>주사위</h2><div class="${animate ? 'rolling' : ''}">${die(roll?.value ?? 1)}</div><p>${roll ? `${escape(roll.name)}님이 <b>${roll.value}</b>을 굴렸어요.` : '결승 칸까지 먼저 달려가요.'}</p>${room.winner ? '<button class="primary" data-action="home">대기 화면으로</button>' : `<button class="primary" data-action="roll" ${current.name === profile.name ? '' : 'disabled'}>주사위 굴리기</button>`}${cameraPanel()}</aside></div></main>`;
+}
+function render() {
+  const animated = room?.phase !== 'lobby' && room?.roll?.serial > displayedRoll ? room.roll : null;
+  app.innerHTML = header() + (!profile ? auth() : !room ? dashboard() : room.phase === 'lobby' ? lobby() : board());
+  if (localStream) document.querySelector('#camera-preview')?.append(camera);
+  if (!animated) return;
+  const pawn = [...app.querySelectorAll('.pawn')].find(element => element.dataset.player === animated.name);
+  const route = routes[room.map];
+  const [endX,endY] = route[animated.to];
+  const frames = route.slice(animated.from, animated.to + 1).map(([x,y], index) => ({
+    transform:`translate(${(x-endX)*100}%, ${(y-endY)*100}%) translateY(${index % 2 ? -12 : 0}px)`
+  }));
+  frames.push({transform:'none'});
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) pawn?.animate(frames, {duration: 260 + 150 * frames.length, delay:350, fill:'backwards'});
+}
+function openRoom(next, setup = false) {
+  room = next;
+  step = setup ? 'options' : 'avatar';
+  displayedRoll = next.roll?.serial ?? 0;
+  localStorage.setItem('roll-room', next.code);
+  render();
+}
+function act(action, value) {
+  return api(`rooms/${room.code}/${action}`, value);
+}
+async function run(work) {
+  if (busy) return;
+  busy = true;
+  revision++;
+  try { await work(); } catch (error) { message(error.message); }
+  finally { busy = false; }
+}
+app.addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData(event.target));
+  run(async () => {
+    switch (event.target.id) {
+      case 'auth': profile = await api('auth', {...fields, mode:signup ? 'signup' : 'login'}); break;
+      case 'friend': profile = await api('friends', fields); break;
+      case 'join': return openRoom(await api(`rooms/${fields.code}/join`, {}));
+      case 'options':
+        room = await act('options', {map:fields.map, limit:Number(fields.limit), party:fields.party === 'on'});
+        step = 'avatar';
+        break;
+    }
+    render();
+  });
+});
+app.addEventListener('click', event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const {action,value} = button.dataset;
+  run(async () => {
+    switch (action) {
+      case 'signup': signup = !signup; break;
+      case 'home': if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem('roll-room'); history.replaceState(null,'','/'); break;
+      case 'logout': if (room?.phase === 'lobby') await act('leave', {}); await api('logout', {}); stopCamera(); profile = room = null; localStorage.removeItem('roll-room'); break;
+      case 'refresh': profile = await api('profile'); break;
+      case 'friend': profile = await api('friends', {target:value}); break;
+      case 'create': return openRoom(await api('rooms', {}), true);
+      case 'join': return openRoom(await api(`rooms/${value}/join`, {}));
+      case 'copy':
+        try { await navigator.clipboard.writeText(room.code); message('방 코드를 복사했어요.'); }
+        catch { message('방 코드 ' + room.code); }
+        return;
+      case 'camera':
+        if (localStream) stopCamera();
+        else {
+          if (!navigator.mediaDevices?.getUserMedia) throw new Error('카메라를 사용하려면 HTTPS 또는 localhost로 접속해 주세요.');
+          try { localStream = await navigator.mediaDevices.getUserMedia({video:true}); }
+          catch { throw new Error('카메라가 연결되어 있고 브라우저 권한이 허용됐는지 확인해 주세요.'); }
+          camera.srcObject = localStream;
+        }
+        break;
+      case 'options': step = 'options'; break;
+      case 'avatar': room = await act('avatar', {avatar:value}); break;
+      case 'ready': room = await act('ready', {ready:!room.players.find(player => player.name === profile.name).ready}); break;
+      case 'roll': room = await act('roll', {serial:room.roll?.serial ?? 0}); break;
+      case 'invite': room = await act('invite', {target:value}); message('친구에게 방 초대를 보냈어요.'); break;
+    }
+    render();
+  });
+});
+render();
+try {
+  profile = await api('profile');
+  const previous = localStorage.getItem('roll-room');
+  if (!inviteCode() && previous) {
+    try { openRoom(await api('rooms/' + previous)); }
+    catch { localStorage.removeItem('roll-room'); }
+  }
+  render();
+} catch { /* 로그인 화면을 유지한다. */ }
+setInterval(async () => {
+  if (!room || busy) return;
+  const id = revision;
+  const code = room.code;
+  try {
+    const next = await api('rooms/' + code);
+    if (revision !== id || busy || room?.code !== code || JSON.stringify(room) === JSON.stringify(next)) return;
+    if (step === 'options' && room.phase === next.phase && app.querySelector('#options')?.contains(document.activeElement)) return;
+    room = next;
+    render();
+  } catch { /* 다음 조회에서 재연결한다. */ }
+}, 900);

@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import test from 'node:test';
+
+test('friends, four-player room, ready gate and a complete shared game', { timeout: 15000 }, async context => {
+  const data = await mkdtemp(join(tmpdir(), 'roll-test-'));
+  const server = spawn(process.execPath, ['src/server.js'], {
+    env: {...process.env, PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:data},
+    stdio:['ignore','pipe','inherit'],
+  });
+  context.after(async () => {
+    if (server.exitCode === null) {
+      const exited = once(server, 'exit');
+      server.kill();
+      await exited;
+    }
+    await rm(data, {recursive:true, force:true});
+  });
+  const output = createInterface({input:server.stdout});
+  const [line] = await once(output, 'line');
+  const {port} = JSON.parse(line.slice(line.indexOf('{')));
+  const players = Array.from({length:5}, (_, index) => ({name:'player'+index, cookie:''}));
+
+  async function request(user, path, data, status = 200) {
+    const response = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
+      method:data === undefined ? 'GET' : 'POST',
+      headers:{cookie:user.cookie, 'Content-Type':'application/json'},
+      body:JSON.stringify(data),
+    });
+    assert.equal(response.status, status, path);
+    const cookie = response.headers.get('set-cookie');
+    if (cookie) user.cookie = cookie.split(';')[0];
+    return response.json();
+  }
+
+  for (const user of players) await request(user, 'auth', {name:user.name, password:'test-password', mode:'signup'});
+  const [host, guest, third, fourth, extra] = players;
+  await request(host, 'friends', {target:guest.name});
+  await request(guest, 'friends', {target:host.name});
+  const {code} = await request(host, 'rooms', {});
+  const roomPath = 'rooms/' + code;
+  await request(host, roomPath+'/options', {map:'meadow', limit:4, party:true});
+  await request(host, roomPath+'/invite', {target:guest.name});
+  assert.equal((await request(guest, 'profile')).invites[0].code, code);
+  for (const user of [guest, third, fourth]) await request(user, roomPath+'/join', {});
+  await request(extra, roomPath+'/join', {}, 400);
+  await request(guest, roomPath+'/options', {map:'island', limit:4}, 403);
+  await request(host, roomPath+'/ready', {ready:true}, 400);
+  for (const [index, avatar] of ['lime','berry','peach','blue'].entries()) {
+    const room = await request(players[index], roomPath+'/avatar', {avatar});
+    assert.equal(room.phase, 'lobby');
+  }
+  for (const user of [host, guest, third]) assert.equal((await request(user, roomPath+'/ready', {ready:true})).phase, 'lobby');
+  await request(host, roomPath+'/ready', {ready:false});
+  assert.equal((await request(fourth, roomPath+'/ready', {ready:true})).phase, 'lobby');
+  let room = await request(host, roomPath+'/ready', {ready:true});
+  assert.equal(room.phase, 'game');
+  await request(guest, roomPath+'/roll', {serial:0}, 409);
+  while (room.phase === 'game') {
+    const player = players[room.turn];
+    const serial = room.roll?.serial ?? 0;
+    room = await request(player, roomPath+'/roll', {serial});
+    assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
+    await request(player, roomPath+'/roll', {serial}, 409);
+    assert.deepEqual(await request(guest, roomPath), room);
+  }
+  assert.equal(room.players.find(player => player.name === room.winner).position, 11);
+});

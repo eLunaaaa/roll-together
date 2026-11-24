@@ -1,0 +1,166 @@
+import { createServer } from 'node:http';
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { DatabaseSync } from 'node:sqlite';
+
+const hash = promisify(scrypt);
+const directory = process.env.ROLL_DATA_DIR || '.roll-together';
+mkdirSync(directory, { recursive: true });
+const db = new DatabaseSync(directory + '/game.sqlite');
+db.exec(`
+  CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, salt TEXT, password TEXT);
+  CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, expires INTEGER);
+  CREATE TABLE IF NOT EXISTS friends (sender TEXT, receiver TEXT, accepted INTEGER DEFAULT 0, PRIMARY KEY(sender,receiver));
+`);
+const rooms = new Map();
+const avatars = ['lime', 'berry', 'peach', 'blue'];
+const maps = ['island', 'meadow'];
+const week = 7 * 24 * 60 * 60;
+const assets = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+]);
+function fail(message, status = 400) {
+  throw Object.assign(new Error(message), { status });
+}
+async function body(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 4096) fail('요청이 너무 큽니다.', 413);
+  }
+  try { return JSON.parse(raw || '{}'); } catch { fail('요청 형식이 올바르지 않습니다.'); }
+}
+function json(res, value, cookie) {
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(cookie && {'Set-Cookie': cookie}) });
+  res.end(JSON.stringify(value));
+}
+function sessionCookie(token, age) {
+  return `rt=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${process.env.ROLL_HTTPS === '1' ? '; Secure' : ''}`;
+}
+function profile(name) {
+  const links = db.prepare('SELECT * FROM friends WHERE sender=? OR receiver=?').all(name, name);
+  return {
+    name,
+    links,
+    invites: [...rooms.values()].filter(room => room.phase === 'lobby' && room.invited.includes(name) && !room.players.some(player => player.name === name)).map(({code, host}) => ({code, host})),
+  };
+}
+const server = createServer(async (req, res) => {
+  try {
+    const path = new URL(req.url, 'http://localhost').pathname;
+    if (req.method === 'GET' && assets.has(path)) {
+      const [file, type] = assets.get(path);
+      const source = await readFile(new URL('./public/' + file, import.meta.url));
+      res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
+      return res.end(source);
+    }
+    const token = /(?:^|;\s*)rt=([a-f0-9]+)/.exec(req.headers.cookie || '')?.[1] || '';
+    const name = db.prepare('SELECT name FROM sessions WHERE token=? AND expires>?').get(token, Date.now())?.name;
+    if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) fail('JSON 요청이 필요합니다.', 415);
+    const input = req.method === 'POST' ? await body(req) : {};
+    if (!input || typeof input !== 'object' || Array.isArray(input)) fail('요청 형식이 올바르지 않습니다.');
+    if (req.method === 'POST' && path === '/api/auth') {
+      const user = String(input.name ?? '').trim();
+      const password = typeof input.password === 'string' ? input.password : '';
+      if (!/^[\p{L}\p{N}_]{2,16}$/u.test(user) || password.length < 8 || password.length > 128) fail('닉네임은 한글·영문·숫자·밑줄 2~16자, 비밀번호는 8~128자로 입력해 주세요.');
+      if (input.mode === 'signup') {
+        const salt = randomBytes(16).toString('hex');
+        const key = await hash(password, salt, 64);
+        if (!db.prepare('INSERT OR IGNORE INTO accounts VALUES (?,?,?)').run(user, salt, key.toString('hex')).changes) fail('이미 사용 중인 닉네임이에요.', 409);
+      } else {
+        const account = db.prepare('SELECT * FROM accounts WHERE name=?').get(user);
+        const key = await hash(password, account?.salt || 'missing-account', 64);
+        if (!account || !timingSafeEqual(key, Buffer.from(account.password, 'hex'))) fail('닉네임이나 비밀번호를 확인해 주세요.', 401);
+      }
+      const fresh = randomBytes(32).toString('hex');
+      db.prepare('DELETE FROM sessions WHERE token=? OR expires<=?').run(token, Date.now());
+      db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(fresh, user, Date.now() + week * 1000);
+      return json(res, profile(user), sessionCookie(fresh, week));
+    }
+    if (!name) fail('로그인이 필요해요.', 401);
+    if (req.method === 'GET' && path === '/api/profile') return json(res, profile(name));
+    if (req.method === 'POST' && path === '/api/logout') {
+      db.prepare('DELETE FROM sessions WHERE token=?').run(token);
+      return json(res, {}, sessionCookie('', 0));
+    }
+    if (req.method === 'POST' && path === '/api/friends') {
+      const target = String(input.target ?? '').trim();
+      if (target === name || !db.prepare('SELECT 1 FROM accounts WHERE name=?').get(target)) fail('친구 닉네임을 확인해 주세요.');
+      const reverse = db.prepare('UPDATE friends SET accepted=1 WHERE sender=? AND receiver=?').run(target, name);
+      if (!reverse.changes) db.prepare('INSERT OR IGNORE INTO friends(sender,receiver) VALUES (?,?)').run(name, target);
+      return json(res, profile(name));
+    }
+    if (req.method === 'POST' && path === '/api/rooms') {
+      let code;
+      do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
+      const room = {code, host:name, map:'island', limit:4, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null};
+      rooms.set(code, room);
+      return json(res, room);
+    }
+    const match = /^\/api\/rooms\/([a-f0-9]{6})(?:\/([a-z]+))?$/i.exec(path);
+    if (!match) fail('요청한 페이지를 찾을 수 없어요.', 404);
+    const room = rooms.get(match[1].toUpperCase());
+    if (!room) fail('해당 코드를 가진 방이 없어요.', 404);
+    const action = match[2];
+    const player = room.players.find(player => player.name === name);
+    if (req.method === 'POST' && action === 'join') {
+      if (!player) {
+        if (room.phase !== 'lobby' || room.players.length >= room.limit) fail('이미 시작했거나 인원이 가득 찬 방이에요.');
+        room.players.push({name, avatar:null, ready:false, position:0});
+      }
+      return json(res, room);
+    }
+    if (!player) fail('먼저 방에 입장해 주세요.', 403);
+    if (req.method === 'GET' && !action) return json(res, room);
+    if (req.method !== 'POST') fail('허용되지 않는 요청이에요.', 405);
+    if (action === 'leave') {
+      if (room.phase === 'lobby') {
+        room.players = room.players.filter(member => member !== player);
+        room.players.forEach(member => { member.ready = false; });
+        if (room.players.length === 0) rooms.delete(room.code);
+        else if (room.host === name) room.host = room.players[0].name;
+      }
+      return json(res, {});
+    }
+    if (action === 'roll') {
+      if (room.phase !== 'game' || room.players[room.turn] !== player || input.serial !== (room.roll?.serial ?? 0)) fail('현재 주사위를 굴릴 수 없어요.', 409);
+      const value = randomInt(1, 7);
+      const from = player.position;
+      player.position = Math.min(11, from + value);
+      room.roll = {name, value, from, to:player.position, serial:(room.roll?.serial ?? 0) + 1};
+      if (player.position === 11) { room.phase = 'finished'; room.winner = name; }
+      else room.turn = (room.turn + 1) % room.players.length;
+    } else {
+      if (room.phase !== 'lobby') fail('이미 게임이 시작됐어요.', 409);
+      if (action === 'options') {
+        if (room.host !== name) fail('방장만 옵션을 바꿀 수 있어요.', 403);
+        if (!maps.includes(input.map) || ![2,3,4].includes(input.limit) || input.limit < room.players.length) fail('맵 또는 정원을 확인해 주세요.');
+        Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true});
+        room.players.forEach(member => { member.ready = false; });
+      } else if (action === 'avatar') {
+        if (!avatars.includes(input.avatar) || room.players.some(member => member !== player && member.avatar === input.avatar)) fail('다른 캐릭터를 골라 주세요.', 409);
+        player.avatar = input.avatar;
+        player.ready = false;
+      } else if (action === 'ready') {
+        if (!player.avatar) fail('캐릭터를 먼저 골라 주세요.');
+        player.ready = input.ready === true;
+        if (room.players.length >= 2 && room.players.every(member => member.ready)) room.phase = 'game';
+      } else if (action === 'invite') {
+        const friend = profile(name).links.some(link => link.accepted && [link.sender,link.receiver].includes(input.target));
+        if (!friend || input.target === name) fail('등록된 친구만 초대할 수 있어요.');
+        if (!room.invited.includes(input.target)) room.invited.push(input.target);
+      } else fail('알 수 없는 작업이에요.', 404);
+    }
+    json(res, room);
+  } catch (error) {
+    const status = error.status || 500;
+    if (status === 500) console.error(error);
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({error: error.status ? error.message : '서버에서 처리하지 못했어요.'}));
+  }
+});
+server.listen(Number(process.env.PORT || 4173), process.env.HOST || '127.0.0.1', () => console.log('Roll Together · ' + JSON.stringify(server.address())));
