@@ -30,6 +30,8 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 [Three.js](https://threejs.org/) (MIT)로 오리지널 섬, 목장, 캐릭터, 주사위를 그립니다. WebGL 2를 사용할 수 없으면 2D 보드를 표시합니다.
 
+에린의 편집용 [Blender 모델](src/assets/characters/Erin.blend)은 MPFB2 2.0.18 인체 베이스를 165cm·3등신 비율로 변형해 제작했습니다. [MPFB2 프로젝트](https://github.com/makehumancommunity/mpfb2)
+
 ## 모션 인식 개발 환경
 
 `npm ci` 후 `npm run setup:pose`로 MediaPipe Pose Landmarker Lite 모델을 설치합니다. 모델은 Google 공식 예제에 지정된 float16 버전 1을 받고 SHA-256으로 확인합니다. 앱에서 패키지와 모델을 로컬 서버를 통해 불러올 수 있습니다.
