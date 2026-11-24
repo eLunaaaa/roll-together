@@ -30,7 +30,7 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 [Three.js](https://threejs.org/) (MIT)로 오리지널 섬, 목장, 캐릭터, 주사위를 그립니다. WebGL 2를 사용할 수 없으면 2D 보드를 표시합니다.
 
-에린의 편집용 [Blender 모델](src/assets/characters/Erin.blend)은 MPFB2 2.0.18 인체 베이스를 165cm·3등신 비율로 변형해 제작했습니다. [MPFB2 프로젝트](https://github.com/makehumancommunity/mpfb2)
+에린의 편집용 [Blender 모델](src/assets/characters/Erin.blend)은 MPFB2 2.0.18로 만든 몸통과 다리에 별도로 조형한 얼굴과 팔을 더한 165cm·3.5등신 모델입니다. 원본 MPFB 형태 키는 Blender 파일에 보존되어 있습니다. 게임 보드는 기존 KayKit 기반 에린 모델을 표시합니다. [MPFB2 프로젝트](https://github.com/makehumancommunity/mpfb2)
 
 ## 모션 인식 개발 환경
 
