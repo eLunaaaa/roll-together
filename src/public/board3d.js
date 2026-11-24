@@ -337,3 +337,97 @@ export function createBoardScene(map, route, viewer) {
     },
   };
 }
+
+function trophy(scene,x,y,z,color) {
+  const cup = new T.Group();
+  cup.position.set(x,y,z);
+  scene.add(cup);
+  cylinder(cup,0x334655,0,.05,0,.17,.19,.10,12);
+  cylinder(cup,color,0,.17,0,.048,.067,.20,12);
+  const bowl = mesh(cup,new T.LatheGeometry([
+    new T.Vector2(.03,.22),new T.Vector2(.12,.27),new T.Vector2(.178,.37),
+    new T.Vector2(.181,.48),new T.Vector2(.155,.48),new T.Vector2(.15,.38),
+    new T.Vector2(.10,.30),new T.Vector2(0,.27),
+  ],32),color,0,0,0);
+  bowl.material.metalness = .40;
+  bowl.material.roughness = .35;
+  for (const side of [-1,1]) {
+    const handle = mesh(cup,new T.TorusGeometry(.105,.026,10,24),color,side*.18,.375,0);
+    handle.scale.set(.77,1,1);
+  }
+  return cup;
+}
+
+export function createPodiumScene(container,winners) {
+  const renderer = new T.WebGLRenderer({antialias:true});
+  const canvas = renderer.domElement;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x172f43);
+  const camera = new T.OrthographicCamera(-4,4,2.6,-2.6,.1,50);
+  camera.position.set(.35,3.45,10);
+  camera.lookAt(0,1.08,0);
+  scene.add(new T.HemisphereLight(0xffecb2,0x738ac3,2.5));
+  const key = new T.DirectionalLight(0xfff0c0,2.5);
+  key.position.set(-3,5,4);
+  scene.add(key);
+  cylinder(scene,0x365a61,0,-.17,0,3.46,3.56,.33,64).scale.z=.7;
+  cylinder(scene,0x678986,0,-.015,0,3.26,3.28,.12,64).scale.z=.68;
+
+  const metals = [0xf9be4f,0xc9dce6,0xd38e58];
+  const heights = [1.22,.77,.49];
+  const awards = [];
+  for (const [index,player] of winners.entries()) {
+    const x = winners.length === 2 ? [1.04,-1.04][index] : [0,-2.03,2.03][index];
+    const height = heights[index];
+    mesh(scene,new T.BoxGeometry(1.74,height,1.55),metals[index],x,height/2,0);
+    mesh(scene,new T.BoxGeometry(1.78,.08,1.58),0xfff1d1,x,height+.035,0);
+    const character = token(scene,player.avatar).model;
+    character.position.set(x-.24,height+.075,.08);
+    character.rotation.y = .13;
+    const cup = trophy(scene,x+.40,height+.075,.50,metals[index]);
+    if (index === 0) cup.scale.setScalar(1.24);
+    awards.push(cup);
+  }
+  for (let index=0; index<25; index++) {
+    const x = Math.sin(index*2.4)*(1.8+(index%4)*.48);
+    const y = 1.13+(index%8)*.28;
+    const bit = mesh(scene,new T.BoxGeometry(.075,.17,.04),[0xf8c758,0xff8a89,0x83d2bd][index%3],x,y,-1.22-(index%3)*.45);
+    bit.rotation.z = index*.83;
+  }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderFrame = time => {
+    if (!canvas.isConnected || renderer.getContext().isContextLost()) return;
+    if (!reduced) awards.forEach((cup,index) => { cup.rotation.y = Math.sin(time*.0016+index)*.36; });
+    renderer.render(scene,camera);
+  };
+  const resize = new ResizeObserver(([entry]) => {
+    const {width,height} = entry.contentRect;
+    if (!width || !height) return;
+    const aspect = width/height;
+    const vertical = Math.max(1.94,3.5/aspect);
+    Object.assign(camera,{left:-vertical*aspect,right:vertical*aspect,top:vertical,bottom:-vertical});
+    camera.updateProjectionMatrix();
+    renderer.setSize(width,height,false);
+    renderFrame(0);
+  });
+  canvas.addEventListener('webglcontextlost',event => {
+    event.preventDefault();
+    container.classList.remove('has-podium-3d');
+  });
+  canvas.addEventListener('webglcontextrestored',() => container.classList.add('has-podium-3d'));
+  container.append(canvas);
+  container.classList.add('has-podium-3d');
+  resize.observe(container);
+  if (!reduced) renderer.setAnimationLoop(renderFrame);
+  return {dispose() {
+    resize.disconnect();
+    renderer.setAnimationLoop(null);
+    scene.traverse(model => {
+      model.geometry?.dispose();
+      model.material?.dispose();
+    });
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }};
+}

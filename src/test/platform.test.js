@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 
-test('friends, eight-player room, ready gate and a complete shared game', { timeout: 15000 }, async context => {
+test('friends, eight-player room, ready gate and a complete two-round series', { timeout: 15000 }, async context => {
   const data = await mkdtemp(join(tmpdir(), 'roll-test-'));
   const server = spawn(process.execPath, ['src/server.js'], {
     env: {...process.env, PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:data},
@@ -47,7 +47,7 @@ test('friends, eight-player room, ready gate and a complete shared game', { time
   const {code} = await request(host, 'rooms', {});
   const roomPath = 'rooms/' + code;
   await request(host, roomPath+'/options', {map:'meadow', limit:9}, 400);
-  await request(host, roomPath+'/options', {map:'meadow', limit:8, party:true});
+  await request(host, roomPath+'/options', {map:'meadow', limit:8, party:true, roundCount:2});
   await request(host, roomPath+'/invite', {target:guest.name});
   assert.equal((await request(guest, 'profile')).invites[0].code, code);
   for (const user of members.slice(1)) await request(user, roomPath+'/join', {});
@@ -67,20 +67,36 @@ test('friends, eight-player room, ready gate and a complete shared game', { time
   let room = await request(host, roomPath+'/avatar', {avatar:'lime', ready:true});
   assert.equal(room.phase, 'game');
   await request(guest, roomPath+'/roll', {serial:0}, 409);
-  const finishOrder = [];
-  while (room.phase === 'game') {
-    const player = players[room.turn];
-    assert.ok(room.players[room.turn].position < 11, 'finished players no longer take turns');
-    const serial = room.roll?.serial ?? 0;
-    room = await request(player, roomPath+'/roll', {serial});
-    if (room.roll.to === 11) finishOrder.push(player.name);
-    assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
-    await request(player, roomPath+'/roll', {serial}, 409);
-    assert.deepEqual(await request(guest, roomPath), room);
+  const totals = new Map(members.map(member => [member.name,0]));
+  for (const round of [1,2]) {
+    const finishOrder = [];
+    while (room.phase === 'game') {
+      const player = players[room.turn];
+      assert.ok(room.players[room.turn].position < 11, 'finished players no longer take turns');
+      const serial = room.roll?.serial ?? 0;
+      room = await request(player, roomPath+'/roll', {serial, round});
+      if (room.roll.to === 11) finishOrder.push(player.name);
+      assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
+      await request(player, roomPath+'/roll', {serial, round}, 409);
+      assert.deepEqual(await request(guest, roomPath), room);
+    }
+    const remaining = room.players.filter(player => player.position < 11);
+    assert.equal(remaining.length, 1);
+    assert.equal(finishOrder.length, 7);
+    assert.deepEqual(room.ranking, [...finishOrder, remaining[0].name]);
+    assert.equal(room.winner, finishOrder[0]);
+    room.ranking.forEach((name,index) => totals.set(name,totals.get(name)+([3,2,1][index] ?? 0)));
+    for (const entry of room.standings) assert.equal(entry.stars,totals.get(entry.name));
+    assert.equal(room.standings.reduce((sum,entry) => sum+entry.stars,0),6*round);
+    if (round === 1) {
+      await request(guest, roomPath+'/next', {round}, 403);
+      room = await request(host, roomPath+'/next', {round});
+      assert.equal(room.round,2);
+      assert.equal(room.roll,null);
+      assert.ok(room.players.every(player => player.position === 0));
+      await request(host, roomPath+'/next', {round}, 409);
+      await request(players[room.turn], roomPath+'/roll', {round, serial:0}, 409);
+    }
   }
-  const remaining = room.players.filter(player => player.position < 11);
-  assert.equal(remaining.length, 1);
-  assert.equal(finishOrder.length, 7);
-  assert.deepEqual(room.ranking, [...finishOrder, remaining[0].name]);
-  assert.equal(room.winner, finishOrder[0]);
+  await request(host, roomPath+'/next', {round:2}, 409);
 });

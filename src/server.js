@@ -1,3 +1,4 @@
+import { roundOptions, starsByPlace } from './public/series.js';
 import { characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
@@ -25,6 +26,7 @@ const library = new Map(['three.module.js', 'three.core.js'].map(file => [
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/board3d.js', ['board3d.js', 'text/javascript; charset=utf-8']],
+  ['/series.js', ['series.js', 'text/javascript; charset=utf-8']],
   ['/characters.js', ['characters.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
@@ -122,7 +124,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/rooms') {
       let code;
       do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
-      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[]};
+      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:3, standings:[]};
       rooms.set(code, room);
       return json(res, room);
     }
@@ -151,8 +153,18 @@ const server = createServer(async (req, res) => {
       }
       return json(res, {});
     }
-    if (action === 'roll') {
-      if (room.phase !== 'game' || room.players[room.turn] !== player || input.serial !== (room.roll?.serial ?? 0)) fail('현재 주사위를 굴릴 수 없어요.', 409);
+    if (action === 'next') {
+      if (room.host !== name) fail('방장만 다음 판을 시작할 수 있어요.', 403);
+      if (room.phase !== 'finished' || room.round >= room.roundCount || input.round !== room.round) fail('다음 판을 시작할 수 없어요.', 409);
+      room.round++;
+      room.phase = 'game';
+      room.ranking = [];
+      room.roll = null;
+      room.winner = null;
+      room.turn = (room.round - 1) % room.players.length;
+      room.players.forEach(member => { member.position = 0; });
+    } else if (action === 'roll') {
+      if (room.phase !== 'game' || room.players[room.turn] !== player || (input.round ?? 1) !== room.round || input.serial !== (room.roll?.serial ?? 0)) fail('현재 주사위를 굴릴 수 없어요.', 409);
       const value = randomInt(1, 7);
       const from = player.position;
       player.position = Math.min(11, from + value);
@@ -163,6 +175,18 @@ const server = createServer(async (req, res) => {
         room.ranking.push(remaining[0].name);
         room.phase = 'finished';
         room.winner = room.ranking[0];
+        const totals = new Map(room.standings.map(entry => [entry.name, entry]));
+        room.ranking.forEach((name, index) => {
+          const entry = totals.get(name) ?? {name, stars:0, wins:0};
+          entry.stars += starsByPlace[index] ?? 0;
+          entry.wins += Number(index === 0);
+          totals.set(name, entry);
+        });
+        room.standings = [...totals.values()].sort((a,b) => b.stars-a.stars || b.wins-a.wins || a.name.localeCompare(b.name));
+        room.standings.forEach((entry,index,array) => {
+          const previous = array[index-1];
+          entry.place = previous?.stars === entry.stars && previous.wins === entry.wins ? previous.place : index+1;
+        });
       } else {
         do {
           room.turn = (room.turn + 1) % room.players.length;
@@ -173,7 +197,9 @@ const server = createServer(async (req, res) => {
       if (action === 'options') {
         if (room.host !== name) fail('방장만 옵션을 바꿀 수 있어요.', 403);
         if (!maps.includes(input.map) || (!Number.isInteger(input.limit) || input.limit < 2 || input.limit > maxPlayers) || input.limit < room.players.length) fail('맵 또는 정원을 확인해 주세요.');
-        Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true});
+        const roundCount = input.roundCount ?? room.roundCount;
+        if (!roundOptions.includes(roundCount)) fail('판수는 1~5판에서 골라 주세요.');
+        Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true, roundCount});
         room.players.forEach(member => { member.ready = false; });
       } else if (action === 'avatar') {
         const available = avatars.filter(avatar => !room.players.some(member => member !== player && member.avatar === avatar));
