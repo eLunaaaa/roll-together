@@ -1,5 +1,5 @@
 import { roundOptions, starsByPlace } from '/series.js';
-import { characters, maxPlayers } from '/characters.js';
+import { characters, erinAvatar, maxPlayers } from '/characters.js';
 const panelRoot = location.pathname.match(/^\/debug\/[ab]\//)?.[0] ?? '/';
 const roomKey = panelRoot === '/' ? 'roll-room' : 'roll-room:' + panelRoot;
 const app = document.querySelector('#app');
@@ -18,7 +18,7 @@ async function api(path, data) {
   if (!response.ok) throw new Error(value.error);
   return value;
 }
-const mascot = (color, extra = '') => `<span class="mascot ${color} ${extra}" aria-hidden="true"><span class="silhouette"></span><i></i><b></b></span>`;
+const mascot = (color, extra = '') => `<span class="mascot ${color === erinAvatar ? 'erin' : color} ${extra}" aria-hidden="true"><span class="silhouette"></span><i></i><b></b></span>`;
 const die = n => `<span class="die face-${n}" aria-hidden="true">${'<i></i>'.repeat(7)}</span>`;
 function artwork() {
   return `<div class="art" aria-hidden="true"><span class="sun"></span><span class="cloud c1"></span><span class="cloud c2"></span><span class="spark s1">✦</span><span class="spark s2">✧</span><div class="hill"></div><div class="platform"><span class="path-tile t1"></span><span class="path-tile t2"></span><span class="path-tile t3"></span><span class="path-tile t4"></span></div><div class="art-die">${die(5)}</div><div class="art-mascot green">${mascot('lime')}</div><div class="art-mascot pink">${mascot('berry')}</div><div class="art-mascot yellow">${mascot('peach')}</div><span class="leaf l1">✿</span><span class="leaf l2">✿</span></div>`;
@@ -77,6 +77,7 @@ function previewSelection(value) {
     </div>
     <div class="selection-copy">
       <h2 id="selection-title">${name}</h2>
+      ${key === erinAvatar ? '<a href="/erin-preview" target="_blank" rel="noopener">3D 모션 미리보기</a>' : ''}
       <p class="selection-error" role="alert"></p>
       <div class="selection-controls">
         <button data-selection="cancel">다시 고르기</button>

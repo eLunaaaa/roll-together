@@ -1,5 +1,6 @@
+export const erinAvatar = 'lime';
 export const characters = Object.freeze({
-  lime: '모모',
+  [erinAvatar]: '에린',
   berry: '베리',
   peach: '피치',
   blue: '버블',

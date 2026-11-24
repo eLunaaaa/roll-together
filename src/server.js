@@ -24,6 +24,14 @@ const week = 7 * 24 * 60 * 60;
 const library = new Map(['three.module.js', 'three.core.js'].map(file => [
   '/' + file, new URL('../node_modules/three/build/' + file, import.meta.url),
 ]));
+for (const file of ['loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js']) {
+  library.set('/three-addons/' + file, new URL('../node_modules/three/examples/jsm/' + file, import.meta.url));
+}
+const kaykitFiles = new Map(['General', 'MovementBasic', 'Simulation', 'Tools'].map(category => {
+  const file = 'Rig_Medium_' + category + '.glb';
+  const path = 'assets/animations/kaykit/' + file;
+  return ['/' + path, new URL('./' + path, import.meta.url)];
+}));
 const poseAssets = new Map([
   ['/pose/vision_bundle.mjs', ['../node_modules/@mediapipe/tasks-vision/vision_bundle.mjs', 'text/javascript']],
   ['/pose/pose_landmarker_lite.task', ['./models/pose_landmarker_lite.task', 'application/octet-stream']],
@@ -39,6 +47,9 @@ const assets = new Map([
   ['/pose-test', ['pose-test.html', 'text/html; charset=utf-8']],
   ['/pose/test.js', ['pose-test.js', 'text/javascript; charset=utf-8']],
   ['/board3d.js', ['board3d.js', 'text/javascript; charset=utf-8']],
+  ['/erin.js', ['erin.js', 'text/javascript; charset=utf-8']],
+  ['/erin-preview', ['erin-preview.html', 'text/html; charset=utf-8']],
+  ['/erin-preview.js', ['erin-preview.js', 'text/javascript; charset=utf-8']],
   ['/series.js', ['series.js', 'text/javascript; charset=utf-8']],
   ['/characters.js', ['characters.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
@@ -101,6 +112,11 @@ const server = createServer(async (req, res) => {
         throw error;
       });
       res.writeHead(200, {'Content-Type':type, 'X-Content-Type-Options':'nosniff'});
+      return res.end(source);
+    }
+    if (req.method === 'GET' && kaykitFiles.has(path)) {
+      const source = await readFile(kaykitFiles.get(path));
+      res.writeHead(200, {'Content-Type':'model/gltf-binary','X-Content-Type-Options':'nosniff'});
       return res.end(source);
     }
     if (req.method === 'GET' && library.has(path)) {

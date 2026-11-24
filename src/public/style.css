@@ -122,3 +122,17 @@
 .pose-metrics th,.pose-metrics td{padding:.5rem .2rem;border-bottom:1px solid var(--line);white-space:nowrap}
 .pose-metrics th:first-child{text-align:left}
 .pose-test header a,.camera-panel a{color:inherit}
+
+/* 에린의 2D 초상화 */
+.mascot.erin{width:.77em;height:.82em;background:#e6aa85;border:.025em solid #543b35;border-radius:43% 43% 49% 49%;box-shadow:inset -.045em -.067em #b97b62}
+.mascot.erin::before{width:1.08em;left:-.178em;height:.25em;top:.252em;border:0;background:#ce8d70;border-radius:0;rotate:0;clip-path:polygon(0 0,50% 46%,100% 0,92% 65%,50% 100%,8% 65%);z-index:-1}
+.mascot.erin .silhouette{left:-.047em;top:-.099em;width:.81em;height:.33em;background:#674031;border-radius:75% 65% 55% 34%;rotate:-13deg}
+.mascot.erin i,.mascot.erin b{top:41%;width:.095em;height:.124em}
+.mascot.erin::after{bottom:18%;left:40%;border-color:#975545}
+.selection-copy a,.erin-preview a{color:var(--green)}
+.erin-stage{border-radius:22px;overflow:hidden;background:#173f38}
+#erin-canvas{height:clamp(370px,55vw,560px)}
+#erin-canvas canvas{display:block;width:100%;height:100%}
+.erin-motion-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.erin-motion-buttons button[aria-pressed="true"]{background:#e2f0d1;border-color:#3a7960;color:#204e3b}
+.erin-controls input[type="range"]{accent-color:var(--green)}

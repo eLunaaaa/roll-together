@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>에린 모션 미리보기 · Roll Together</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/three.module.js","three/addons/":"/three-addons/"}}</script>
+<script type="module" src="/erin-preview.js"></script>
+</head>
+<body>
+<header><a href="/" class="brand">Roll Together</a></header>
+<main class="room erin-preview">
+  <div class="room-heading">
+    <div><p class="crumb">엘프 궁수</p><h1>에린</h1></div>
+  </div>
+  <div class="dashboard-grid">
+    <section class="erin-stage" aria-label="에린 3D 모델"><div id="erin-canvas"></div></section>
+    <section class="panel erin-controls">
+      <h2>모션 재생</h2>
+      <div class="erin-motion-buttons" id="erin-motions"></div>
+      <label>시점<input id="erin-angle" type="range" min="-180" max="180" value="18"></label>
+      <p id="erin-status" role="status">모델 불러오는 중…</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
