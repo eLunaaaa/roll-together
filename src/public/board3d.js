@@ -125,23 +125,31 @@ const characterModels = {
   },
   octopus(model) {
     ball(model,0xed877b,0,.51,0,.34,.37,.31);
-    for (let index=0; index<6; index++) {
-      const angle = (index+.5)*Math.PI/3;
-      const arm = ball(model,0xd86969,Math.sin(angle)*.32,.14,Math.cos(angle)*.32,.10,.09,.22);
-      arm.rotation.y = angle;
+    ball(model,0xe67b72,0,.209,0,.227,.13,.214);
+    const arms = [];
+    for (let index=0; index<8; index++) {
+      const angle = (index+.5)*Math.PI/4;
+      const root = new T.Group();
+      root.position.set(Math.sin(angle)*.116,.185,Math.cos(angle)*.116);
+      root.rotation.y = angle;
+      model.add(root);
+      const arm = ball(root,0xe67b72,0,0,.083,.083,.072,.174);
+      arm.rotation.x = .18;
+      arms.push(root);
     }
     for (const side of [-1,1]) {
       ball(model,0x532e43,side*.115,.57,.286,.043,.056,.025);
       ball(model,0xf8baaa,side*.18,.473,.263,.055,.031,.027);
     }
     ball(model,0x5b3744,0,.48,.31,.047,.024,.012);
-    return {foot:0xd86969,width:.14};
+    return {arms};
   },
 };
 function token(scene,avatar) {
   const model = new T.Group();
   scene.add(model);
-  const {foot,width} = characterModels[avatar](model);
+  const {foot,width,arms} = characterModels[avatar](model);
+  if (arms) return {model,arms};
   const left = ball(model,foot,-width,.105,.065,.12,.085,.16);
   const right = ball(model,foot,width,.105,.065,.12,.085,.16);
   return {model,left,right};
@@ -255,8 +263,15 @@ export function createBoardScene(map, route, viewer) {
       pawn.model.position.x += crowd ? (index % 4 - 1.5) * .31 : (index % 2 ? .24 : -.24);
       pawn.model.position.z += index < (crowd ? 4 : 2) ? -.22 : .22;
       const swing = travelling ? Math.sin(fraction*Math.PI*2)*.095 : 0;
-      pawn.left.position.z = .065 + swing;
-      pawn.right.position.z = .065 - swing;
+      if (pawn.arms) {
+        // 다리 끝만 움직이도록 몸 안에 고정된 뿌리를 회전한다.
+        pawn.arms.forEach((root,index) => {
+          root.rotation.x = (index % 2 ? -1 : 1) * swing * 1.6;
+        });
+      } else {
+        pawn.left.position.z = .065 + swing;
+        pawn.right.position.z = .065 - swing;
+      }
       if (travelling && fraction > 0) {
         const direction = destination.clone().sub(points[current]);
         pawn.model.rotation.y = Math.atan2(direction.x,direction.z);
