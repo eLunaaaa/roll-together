@@ -11,6 +11,6 @@ Kay Lousberg의 **KayKit Character Animations Free 1.1**에서 Rig_Medium GLB �
 | 걷기·달리기·점프 | `Walking_A`, `Running_A`, `Jump_Full_Short` | `Rig_Medium_MovementBasic.glb` |
 | 우승 환호 | `Cheering` | `Rig_Medium_Simulation.glb` |
 
-`Mannequin_Medium.glb`는 새 캐릭터 뼈대를 맞출 때 쓰는 기준 모델이다. GLB 네 개의 스킨 관절 이름 23개가 일치하고, 마네킹에도 해당 이름의 노드가 모두 있다. 마네킹 스킨은 21개 관절을 사용하므로 손 소품을 붙일 때는 별도의 `handslot.l`, `handslot.r` 노드를 참조한다.
+`Mannequin_Medium.glb`는 새 캐릭터 뼈대를 맞출 때 쓰는 기준 모델이다. 모션 GLB 네 개의 스킨 관절 이름 23개가 일치한다. 마네킹에는 그중 21개가 있고, 손 소품용 `handslot.l`, `handslot.r`는 새 캐릭터의 뼈대를 만들 때 추가할 수 있다.
 
 GLB는 [버전을 고정한 GitHub 미러](https://github.com/MightyBubble/Ludots-Assets/blob/fab331eff1cb9c552c60399ea10186ef675cd460/animations/KayKit-Character-Animations-Free-1.1.zip)에서 다운로드한 ZIP에서 추출했다. ZIP의 SHA-256은 `65882f31f905ad2e953819648a59287cdeab8f623908d5ef701971d3758be20f`다.
