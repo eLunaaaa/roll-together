@@ -73,7 +73,7 @@ function syncBoardScene(animated) {
   }
   if (!container || !board3d || webglUnavailable) return;
   try {
-    boardScene ??= board3d.createBoardScene(room.map,routes[room.map]);
+    boardScene ??= board3d.createBoardScene(room.map,routes[room.map],profile.name);
     boardScene.attach(container);
     boardScene.update(room,animated);
   } catch {

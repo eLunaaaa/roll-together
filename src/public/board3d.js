@@ -72,7 +72,7 @@ function makeDie(scene) {
   return {model,orientations};
 }
 
-export function createBoardScene(map, route) {
+export function createBoardScene(map, route, viewer) {
   const meadow = map === 'meadow';
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false});
   const canvas = renderer.domElement;
@@ -85,8 +85,14 @@ export function createBoardScene(map, route) {
   const scene = new T.Scene();
   scene.background = new T.Color(meadow ? 0xfeebbe : 0xbce6e4);
   const camera = new T.OrthographicCamera(-7,7,4,-4,.1,60);
-  camera.position.set(3.5,10,12);
-  camera.lookAt(0,0,0);
+  const cameraOffset = new T.Vector3(3.9,7.4,9);
+  const cameraTarget = new T.Vector3();
+  const projected = new T.Vector3();
+  const overlay = document.createElement('div');
+  overlay.className = 'board-overlay';
+  const indicator = document.createElement('span');
+  indicator.className = 'board-focus';
+  overlay.append(indicator);
   scene.add(new T.HemisphereLight(0xfff7de,0x86a993,2.1));
   const sun = new T.DirectionalLight(0xfff3d5,2);
   sun.position.set(-4,8,5);
@@ -103,32 +109,38 @@ export function createBoardScene(map, route) {
     }
   });
   const die = makeDie(scene);
-  die.model.position.set(.1,.72,-2.47);
+  die.model.visible = false;
   die.model.quaternion.copy(die.orientations.get(1));
   const pawns = new Map();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let pending, state, started = 0;
+  const rollDuration = 570;
+  const stepDuration = 190;
+  const focusHold = 850;
+  let pending, state, started = 0, lastFrame, focusName;
   const resize = new ResizeObserver(([entry]) => {
     const {width,height} = entry.contentRect;
     if (!width || !height) return;
     const aspect = width/height;
-    const vertical = Math.max(4.15, 6.7/aspect);
+    const vertical = Math.max(2.02, 2.38/aspect);
     Object.assign(camera,{left:-vertical*aspect,right:vertical*aspect,top:vertical,bottom:-vertical});
     camera.updateProjectionMatrix();
     renderer.setSize(width,height,false);
   });
   renderer.setAnimationLoop(time => {
     if (!state || !canvas.isConnected || renderer.getContext().isContextLost()) return;
-    const elapsed = time-started;
-    const rolling = pending && elapsed < 570;
-    die.model.position.y = rolling ? .72 + Math.abs(Math.sin(elapsed/570 * Math.PI * 2))*1.24 : .72;
+    const elapsed = Math.max(0,time-started);
+    const walkingEnd = pending ? rollDuration+(pending.to-pending.from)*stepDuration : 0;
+    const following = pending && elapsed < walkingEnd+focusHold;
+    const rolling = following && !reduceMotion.matches && elapsed < rollDuration;
+    const actor = following ? pending.name : viewer;
+    die.model.position.y = rolling ? .72 + Math.abs(Math.sin(elapsed/rollDuration * Math.PI * 2))*1.24 : .72;
     if (rolling) die.model.rotation.set(elapsed*.019,elapsed*.013,elapsed*.011);
     else die.model.quaternion.copy(die.orientations.get(state.roll?.value ?? 1));
 
     for (const [index,player] of state.players.entries()) {
       const pawn = pawns.get(player.name);
-      const travelling = pending?.name === player.name && elapsed < 570+(pending.to-pending.from)*190;
-      const step = travelling ? Math.max(0,elapsed-570)/190 + pending.from : player.position;
+      const travelling = !reduceMotion.matches && pending?.name === player.name && elapsed < walkingEnd;
+      const step = travelling ? Math.max(0,elapsed-rollDuration)/stepDuration + pending.from : player.position;
       const current = Math.floor(step);
       const fraction = step-current;
       const destination = points[Math.min(current+1, points.length-1)];
@@ -144,20 +156,65 @@ export function createBoardScene(map, route) {
         pawn.model.position.y += Math.sin(fraction*Math.PI)*.13;
       } else pawn.model.rotation.y = .27;
     }
+    const focus = pawns.get(actor)?.model;
+    if (focus) {
+      const target = projected.copy(focus.position);
+      target.y = .5;
+      // 시점은 높이를 고정해 캐릭터의 걸음에 맞춰 흔들리지 않게 한다.
+      const blend = lastFrame == null || reduceMotion.matches ? 1 : 1-Math.exp(-Math.min(time-lastFrame,100)/165);
+      cameraTarget.lerp(target,blend);
+      camera.position.copy(cameraTarget).add(cameraOffset);
+      camera.lookAt(cameraTarget);
+      camera.updateMatrixWorld();
+      if (focusName !== actor) {
+        focusName = actor;
+        indicator.textContent = actor === viewer ? '내 시점' : actor + '님 따라가는 중';
+      }
+    }
+    lastFrame = time;
+
+    die.model.visible = Boolean(following && elapsed < rollDuration+360);
+    if (die.model.visible && focus) {
+      const origin = points[pending.from];
+      die.model.position.x = origin.x + .77;
+      die.model.position.z = origin.z - .53;
+    }
+    for (const [index,player] of state.players.entries()) {
+      const {model,label} = pawns.get(player.name);
+      projected.copy(model.position);
+      projected.y += 1.16;
+      projected.project(camera);
+      const visible = Math.abs(projected.x)<.96 && Math.abs(projected.y)<.91;
+      label.hidden = !visible;
+      if (visible) {
+        const stacked = state.players.slice(0,index).filter(other => pawns.get(other.name).model.position.distanceTo(model.position)<.92).length;
+        label.style.left = (projected.x*.5+.5)*100 + '%';
+        label.style.top = (projected.y*-.5+.5)*100 + '%';
+        label.style.marginTop = -stacked*18 + 'px';
+        label.classList.toggle('in-focus', player.name === actor);
+      }
+    }
     renderer.render(scene,camera);
   });
   return {
     attach(container) {
       resize.disconnect();
-      container.append(canvas);
+      container.append(canvas,overlay);
       if (!renderer.getContext().isContextLost()) container.classList.add('has-3d');
       resize.observe(container);
     },
     update(next, roll) {
-      for (const player of next.players) if (!pawns.has(player.name)) pawns.set(player.name,token(scene,skins[player.avatar]));
+      for (const player of next.players) {
+        if (pawns.has(player.name)) continue;
+        const label = document.createElement('span');
+        label.className = 'board-name';
+        label.textContent = player.name === viewer ? player.name + ' (나)' : player.name;
+        overlay.append(label);
+        pawns.set(player.name,{...token(scene,skins[player.avatar]),label});
+      }
       state = next;
       if (roll) {
-        pending = reduceMotion.matches ? null : roll;
+        pending = roll;
         started = performance.now();
       }
     },
