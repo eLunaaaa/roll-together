@@ -23,6 +23,14 @@ const week = 7 * 24 * 60 * 60;
 const library = new Map(['three.module.js', 'three.core.js'].map(file => [
   '/' + file, new URL('../node_modules/three/build/' + file, import.meta.url),
 ]));
+const poseAssets = new Map([
+  ['/pose/vision_bundle.mjs', ['../node_modules/@mediapipe/tasks-vision/vision_bundle.mjs', 'text/javascript']],
+  ['/pose/pose_landmarker_lite.task', ['./models/pose_landmarker_lite.task', 'application/octet-stream']],
+]);
+for (const runtime of ['vision_wasm_internal', 'vision_wasm_module_internal']) {
+  poseAssets.set('/pose/wasm/' + runtime + '.js', ['../node_modules/@mediapipe/tasks-vision/wasm/' + runtime + '.js', 'text/javascript']);
+  poseAssets.set('/pose/wasm/' + runtime + '.wasm', ['../node_modules/@mediapipe/tasks-vision/wasm/' + runtime + '.wasm', 'application/wasm']);
+}
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/board3d.js', ['board3d.js', 'text/javascript; charset=utf-8']],
@@ -74,6 +82,15 @@ const server = createServer(async (req, res) => {
     const lane = panel?.[1] ?? '';
     if (panel) path = panel[2];
     else if (debug) fail('디버그 패널을 찾을 수 없어요.', 404);
+    if (req.method === 'GET' && poseAssets.has(path)) {
+      const [file, type] = poseAssets.get(path);
+      const source = await readFile(new URL(file, import.meta.url)).catch(error => {
+        if (error.code === 'ENOENT') fail('MediaPipe 파일을 설치해 주세요.', 404);
+        throw error;
+      });
+      res.writeHead(200, {'Content-Type':type, 'X-Content-Type-Options':'nosniff'});
+      return res.end(source);
+    }
     if (req.method === 'GET' && library.has(path)) {
       const source = await readFile(library.get(path));
       res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8','X-Content-Type-Options':'nosniff'});

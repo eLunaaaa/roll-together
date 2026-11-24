@@ -9,9 +9,11 @@
   "scripts": {
     "start": "node src/server.js",
     "check": "node --check src/server.js && node --check src/public/app.js && node --check src/public/board3d.js",
-    "test": "node --test src/test/*.test.js"
+    "test": "node --test src/test/*.test.js",
+    "setup:pose": "node scripts/setup-pose.js"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3",
     "three": "^0.187.0"
   }
 }
