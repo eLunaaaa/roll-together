@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  documents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate project documents
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for name in ("README.md", "AGENTS.md", "Architecture.md", "Requirements.md", "Development.md"):
+              if not Path(name).read_text(encoding="utf-8").strip():
+                  raise SystemExit(f"Empty document: {name}")
+          PY
+          git log -1 --format= --check
