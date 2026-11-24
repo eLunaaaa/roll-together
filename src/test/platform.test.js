@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 
-test('friends, four-player room, ready gate and a complete shared game', { timeout: 15000 }, async context => {
+test('friends, eight-player room, ready gate and a complete shared game', { timeout: 15000 }, async context => {
   const data = await mkdtemp(join(tmpdir(), 'roll-test-'));
   const server = spawn(process.execPath, ['src/server.js'], {
     env: {...process.env, PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:data},
@@ -24,7 +24,7 @@ test('friends, four-player room, ready gate and a complete shared game', { timeo
   const output = createInterface({input:server.stdout});
   const [line] = await once(output, 'line');
   const {port} = JSON.parse(line.slice(line.indexOf('{')));
-  const players = Array.from({length:5}, (_, index) => ({name:'player'+index, cookie:''}));
+  const players = Array.from({length:9}, (_, index) => ({name:'player'+index, cookie:''}));
 
   async function request(user, path, data, status = 200) {
     const response = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
@@ -39,25 +39,30 @@ test('friends, four-player room, ready gate and a complete shared game', { timeo
   }
 
   for (const user of players) await request(user, 'auth', {name:user.name, password:'test-password', mode:'signup'});
-  const [host, guest, third, fourth, extra] = players;
+  const [host, guest] = players;
+  const members = players.slice(0,8);
+  const extra = players[8];
   await request(host, 'friends', {target:guest.name});
   await request(guest, 'friends', {target:host.name});
   const {code} = await request(host, 'rooms', {});
   const roomPath = 'rooms/' + code;
-  await request(host, roomPath+'/options', {map:'meadow', limit:4, party:true});
+  await request(host, roomPath+'/options', {map:'meadow', limit:9}, 400);
+  await request(host, roomPath+'/options', {map:'meadow', limit:8, party:true});
   await request(host, roomPath+'/invite', {target:guest.name});
   assert.equal((await request(guest, 'profile')).invites[0].code, code);
-  for (const user of [guest, third, fourth]) await request(user, roomPath+'/join', {});
+  for (const user of members.slice(1)) await request(user, roomPath+'/join', {});
   await request(extra, roomPath+'/join', {}, 400);
   await request(guest, roomPath+'/options', {map:'island', limit:4}, 403);
   await request(host, roomPath+'/ready', {ready:true}, 400);
-  for (const [index, avatar] of ['lime','berry','peach','blue'].entries()) {
-    const room = await request(players[index], roomPath+'/avatar', {avatar});
-    assert.equal(room.phase, 'lobby');
-  }
-  for (const user of [host, guest, third]) assert.equal((await request(user, roomPath+'/ready', {ready:true})).phase, 'lobby');
+  await request(host, roomPath+'/avatar', {avatar:'lime'});
+  await request(guest, roomPath+'/avatar', {avatar:'lime'}, 409);
+  for (const user of members.slice(1)) await request(user, roomPath+'/avatar', {avatar:'random'});
+  const roster = await request(host, roomPath);
+  assert.equal(new Set(roster.players.map(player => player.avatar)).size, 8);
+  assert.equal((await request(host, roomPath+'/avatar', {avatar:'random'})).players[0].avatar, 'lime');
+  for (const user of members.slice(0,-1)) assert.equal((await request(user, roomPath+'/ready', {ready:true})).phase, 'lobby');
   await request(host, roomPath+'/ready', {ready:false});
-  assert.equal((await request(fourth, roomPath+'/ready', {ready:true})).phase, 'lobby');
+  assert.equal((await request(members.at(-1), roomPath+'/ready', {ready:true})).phase, 'lobby');
   let room = await request(host, roomPath+'/ready', {ready:true});
   assert.equal(room.phase, 'game');
   await request(guest, roomPath+'/roll', {serial:0}, 409);

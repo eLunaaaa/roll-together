@@ -1,3 +1,4 @@
+import { characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -15,7 +16,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS friends (sender TEXT, receiver TEXT, accepted INTEGER DEFAULT 0, PRIMARY KEY(sender,receiver));
 `);
 const rooms = new Map();
-const avatars = ['lime', 'berry', 'peach', 'blue'];
+const avatars = Object.keys(characters);
 const maps = ['island', 'meadow'];
 const week = 7 * 24 * 60 * 60;
 const library = new Map(['three.module.js', 'three.core.js'].map(file => [
@@ -24,6 +25,7 @@ const library = new Map(['three.module.js', 'three.core.js'].map(file => [
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/board3d.js', ['board3d.js', 'text/javascript; charset=utf-8']],
+  ['/characters.js', ['characters.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
@@ -120,7 +122,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/rooms') {
       let code;
       do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
-      const room = {code, host:name, map:'island', limit:4, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null};
+      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null};
       rooms.set(code, room);
       return json(res, room);
     }
@@ -161,12 +163,16 @@ const server = createServer(async (req, res) => {
       if (room.phase !== 'lobby') fail('이미 게임이 시작됐어요.', 409);
       if (action === 'options') {
         if (room.host !== name) fail('방장만 옵션을 바꿀 수 있어요.', 403);
-        if (!maps.includes(input.map) || ![2,3,4].includes(input.limit) || input.limit < room.players.length) fail('맵 또는 정원을 확인해 주세요.');
+        if (!maps.includes(input.map) || (!Number.isInteger(input.limit) || input.limit < 2 || input.limit > maxPlayers) || input.limit < room.players.length) fail('맵 또는 정원을 확인해 주세요.');
         Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true});
         room.players.forEach(member => { member.ready = false; });
       } else if (action === 'avatar') {
-        if (!avatars.includes(input.avatar) || room.players.some(member => member !== player && member.avatar === input.avatar)) fail('다른 캐릭터를 골라 주세요.', 409);
-        player.avatar = input.avatar;
+        const available = avatars.filter(avatar => !room.players.some(member => member !== player && member.avatar === avatar));
+        const alternatives = available.filter(avatar => avatar !== player.avatar);
+        const pool = alternatives.length ? alternatives : available;
+        const selected = input.avatar === 'random' && pool.length ? pool[randomInt(pool.length)] : input.avatar;
+        if (!available.includes(selected)) fail('다른 캐릭터를 골라 주세요.', 409);
+        player.avatar = selected;
         player.ready = false;
       } else if (action === 'ready') {
         if (!player.avatar) fail('캐릭터를 먼저 골라 주세요.');

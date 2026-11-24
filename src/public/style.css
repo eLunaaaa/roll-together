@@ -43,3 +43,23 @@
 .mascot.blue:before{width:.49em;height:.69em;left:.12em;top:.22em;rotate:0;border:0;border-radius:50%;background:#fff2d8}
 .mascot.blue .silhouette{left:.05em;top:-.055em;width:.62em;height:.14em;background:#8ccbd6;border-radius:60% 60% 28% 28%;rotate:-10deg}
 .mascot.blue:after{left:.30em;bottom:.38em;width:.15em;height:.1em;border:0;border-radius:55% 55% 30% 30%;background:#f4a53e}
+
+.avatars{grid-template-columns:repeat(3,minmax(0,1fr))}
+.avatar{min-height:108px}
+.avatar-random{background:#fcebc0;--dice-size:42px}
+.pawn{translate:var(--offset) var(--offset-y,-10%)}
+.mascot.cat{--skin:#a79bd0;height:.71em}
+.mascot.cat:before,.mascot.cat .silhouette{width:.31em;height:.37em;top:-.21em;border:0;border-radius:0;background:#8371ae;clip-path:polygon(4% 0,100% 78%,7% 100%);rotate:0}
+.mascot.cat:before{left:.035em}.mascot.cat .silhouette{right:.035em;scale:-1 1}
+.mascot.cat:after{background:#ffeee8;border:0;left:.34em;width:.29em;height:.12em;box-shadow:inset 0 .031em #b46383}
+.mascot.bear{--skin:#b67b4e;height:.76em}
+.mascot.bear:before,.mascot.bear .silhouette{top:-.11em;width:.27em;height:.27em;border-radius:50%;rotate:0;background:#e4a982;border:.045em solid #9c653f}
+.mascot.bear:before{left:.035em}.mascot.bear .silhouette{right:.035em}
+.mascot.bear:after{background:#ffdcac;border:0;left:.29em;width:.36em;height:.17em;box-shadow:inset 0 .04em #4f3b31}
+.mascot.duck{--skin:#f9db69;height:.76em;width:.82em}
+.mascot.duck:before{left:.29em;top:-.12em;width:.18em;height:.18em;background:#f9db69;border:0;border-radius:70% 10%}
+.mascot.duck:after{background:#e99137;border:0;left:.15em;bottom:19%;width:.46em;height:.15em;border-radius:48%}
+.mascot.octopus{--skin:#ed877b;height:.78em;width:.86em}
+.mascot.octopus:before{display:none}
+.mascot.octopus .silhouette{left:-.06em;right:-.06em;bottom:-.14em;height:.22em;background:radial-gradient(circle at 50% 43%,#d86969 0 55%,transparent 58%) 0 0/.24em 100% repeat-x}
+@media(max-width:380px){.avatars{grid-template-columns:repeat(2,minmax(0,1fr))}}

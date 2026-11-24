@@ -87,6 +87,56 @@ const characterModels = {
     ball(model,0xdf7761,.12,.912,-.084,.072,.062,.073);
     return {foot:0xf2a956,width:.14};
   },
+  cat(model) {
+    ball(model,0xa79bd0,0,.40,0,.24,.3,.26);
+    ball(model,0xa79bd0,0,.73,.04,.33,.25,.27);
+    for (const side of [-1,1]) {
+      mesh(model,new T.ConeGeometry(.13,.31,4),0x8371ae,side*.21,.99,.04).rotation.z = -side*.18;
+      ball(model,0x373044,side*.12,.77,.295,.046,.046,.028);
+      ball(model,0xffeee8,side*.073,.67,.293,.078,.055,.047);
+    }
+    ball(model,0xb46383,0,.711,.332,.041,.025,.018);
+    const tail = mesh(model,new T.TorusGeometry(.19,.055,10,18,Math.PI*1.65),0x8371ae,.26,.49,-.2);
+    tail.rotation.z = -.65;
+    return {foot:0x8371ae,width:.135};
+  },
+  bear(model) {
+    ball(model,0x9c653f,0,.45,0,.34,.36,.27);
+    ball(model,0xb67b4e,0,.79,.02,.37,.28,.27);
+    for (const side of [-1,1]) {
+      ball(model,0x9c653f,side*.29,1.005,0,.12,.12,.09);
+      ball(model,0xe4a982,side*.29,1.005,.065,.075,.075,.04);
+      ball(model,0x40352e,side*.123,.83,.269,.041,.05,.025);
+    }
+    ball(model,0xffdcac,0,.733,.259,.17,.106,.076);
+    ball(model,0x4f3b31,0,.77,.321,.08,.043,.024);
+    return {foot:0x875639,width:.17};
+  },
+  duck(model) {
+    ball(model,0xf9db69,0,.38,-.05,.34,.26,.38);
+    ball(model,0xf9db69,0,.703,.16,.25,.25,.25);
+    for (const side of [-1,1]) {
+      ball(model,0xeeb54a,side*.27,.41,-.08,.11,.16,.23);
+      ball(model,0x484237,side*.1,.75,.375,.036,.048,.025);
+    }
+    ball(model,0xe99137,0,.66,.405,.15,.068,.135);
+    ball(model,0xf9db69,0,.44,-.34,.14,.14,.19).rotation.x = -.5;
+    return {foot:0xe99137,width:.16};
+  },
+  octopus(model) {
+    ball(model,0xed877b,0,.51,0,.34,.37,.31);
+    for (let index=0; index<6; index++) {
+      const angle = (index+.5)*Math.PI/3;
+      const arm = ball(model,0xd86969,Math.sin(angle)*.32,.14,Math.cos(angle)*.32,.10,.09,.22);
+      arm.rotation.y = angle;
+    }
+    for (const side of [-1,1]) {
+      ball(model,0x532e43,side*.115,.57,.286,.043,.056,.025);
+      ball(model,0xf8baaa,side*.18,.473,.263,.055,.031,.027);
+    }
+    ball(model,0x5b3744,0,.48,.31,.047,.024,.012);
+    return {foot:0xd86969,width:.14};
+  },
 };
 function token(scene,avatar) {
   const model = new T.Group();
@@ -200,8 +250,9 @@ export function createBoardScene(map, route, viewer) {
       const fraction = step-current;
       const destination = points[Math.min(current+1, points.length-1)];
       pawn.model.position.copy(points[current]).lerp(destination,fraction);
-      pawn.model.position.x += (index % 2 ? .24 : -.24);
-      pawn.model.position.z += index < 2 ? -.18 : .20;
+      const crowd = state.players.length > 4;
+      pawn.model.position.x += crowd ? (index % 4 - 1.5) * .31 : (index % 2 ? .24 : -.24);
+      pawn.model.position.z += index < (crowd ? 4 : 2) ? -.22 : .22;
       const swing = travelling ? Math.sin(fraction*Math.PI*2)*.095 : 0;
       pawn.left.position.z = .065 + swing;
       pawn.right.position.z = .065 - swing;
@@ -245,7 +296,7 @@ export function createBoardScene(map, route, viewer) {
         const stacked = state.players.slice(0,index).filter(other => pawns.get(other.name).model.position.distanceTo(model.position)<.92).length;
         label.style.left = (projected.x*.5+.5)*100 + '%';
         label.style.top = (projected.y*-.5+.5)*100 + '%';
-        label.style.marginTop = -stacked*18 + 'px';
+        label.style.marginTop = -stacked*16 + 'px';
         label.classList.toggle('in-focus', player.name === actor);
       }
     }
