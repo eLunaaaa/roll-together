@@ -35,3 +35,5 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 `npm ci` 후 `npm run setup:pose`로 MediaPipe Pose Landmarker Lite 모델을 설치합니다. 모델은 Google 공식 예제에 지정된 float16 버전 1을 받고 SHA-256으로 확인합니다. 앱에서 패키지와 모델을 로컬 서버를 통해 불러올 수 있습니다.
 
 [Google 공식 모델 설정 예제](https://github.com/google-ai-edge/mediapipe-samples-web/blob/main/src/tasks/pose-landmarker.ts)
+
+웹캠 인식은 [로컬 모션 인식 테스트](http://127.0.0.1:4173/pose-test)에서 확인할 수 있습니다. 카메라를 켜면 영상에 관절점과 골격선을 표시하고, 어깨·팔꿈치·손목의 3D 좌표와 가시성을 보여줍니다. 영상은 브라우저에서 처리합니다.

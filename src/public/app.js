@@ -46,7 +46,7 @@ camera.autoplay = true;
 camera.muted = true;
 camera.playsInline = true;
 function cameraPanel() {
-  return '<section class="camera-panel"><div id="camera-preview"></div><button data-action="camera">' + (localStream ? '카메라 끄기' : '내 카메라 테스트') + '</button></section>';
+  return '<section class="camera-panel"><div id="camera-preview"></div><button data-action="camera">' + (localStream ? '카메라 끄기' : '내 카메라 테스트') + '</button><a href="/pose-test" target="_blank" rel="noopener">관절 인식 테스트</a></section>';
 }
 function stopCamera() {
   localStream?.getTracks().forEach(track => track.stop());

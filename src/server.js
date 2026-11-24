@@ -33,6 +33,8 @@ for (const runtime of ['vision_wasm_internal', 'vision_wasm_module_internal']) {
 }
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/pose-test', ['pose-test.html', 'text/html; charset=utf-8']],
+  ['/pose/test.js', ['pose-test.js', 'text/javascript; charset=utf-8']],
   ['/board3d.js', ['board3d.js', 'text/javascript; charset=utf-8']],
   ['/series.js', ['series.js', 'text/javascript; charset=utf-8']],
   ['/characters.js', ['characters.js', 'text/javascript; charset=utf-8']],

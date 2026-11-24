@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모션 인식 테스트 · Roll Together</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/pose/test.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/">Roll Together</a></header>
+<main class="room pose-test">
+  <div class="room-heading"><div><h1>모션 인식 테스트</h1><p>어깨부터 손목까지 화면에 넣고 팔을 움직여 보세요.</p></div></div>
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="pose-preview"><video playsinline muted hidden></video><canvas aria-hidden="true"></canvas><p class="pose-placeholder">카메라를 켜면 여기에 영상이 표시돼요.</p></div>
+      <div class="row"><button id="pose-toggle" class="primary">카메라 켜기</button><span id="pose-status" role="status">대기 중</span></div>
+    </section>
+    <section class="panel">
+      <h2>상체 관절</h2>
+      <p>밝은 점은 잘 보이는 관절이에요. 아래 좌표는 골반 중앙 기준의 3D 추정값이에요.</p>
+      <div class="pose-metrics"><table><thead><tr><th scope="col">관절</th><th scope="col">X (m)</th><th scope="col">Y (m)</th><th scope="col">Z (m)</th><th scope="col">가시성</th></tr></thead><tbody id="pose-joints"></tbody></table></div>
+    </section>
+  </div>
+</main>
+</body></html>
