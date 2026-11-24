@@ -43,3 +43,5 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 맥에서 `brew install whisper-cpp ffmpeg`로 실행 도구를 준비합니다. 이어 `npm run setup:stt`로 Whisper base 다국어 모델을 설치합니다. 서버를 띄우고 [음성 인식 테스트](http://127.0.0.1:4173/stt-test)를 열면 인식 문장, 게임 명령 매칭, 응답 시간을 확인할 수 있습니다. 녹음은 로컬 서버에서 처리하고 임시 파일은 처리 후 삭제합니다.
 
 [whisper.cpp 공식 저장소](https://github.com/ggml-org/whisper.cpp)
+
+공통 3D 캐릭터 모션은 Kay Lousberg의 KayKit Character Animations Free 1.1(CC0)을 사용하도록 준비했습니다. 포함 파일과 후보 클립은 [모션 목록](src/assets/animations/kaykit/README.md)에 정리했습니다.
