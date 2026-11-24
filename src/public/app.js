@@ -63,19 +63,44 @@ const routes = {
   island: [[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[5,1],[4,1],[3,1],[2,1],[2,0],[3,0]],
   meadow: [[0,0],[1,0],[2,0],[3,0],[3,1],[2,1],[1,1],[1,2],[2,2],[3,2],[4,2],[5,2]],
 };
+let boardScene, boardCode, board3d, webglUnavailable = false;
+function syncBoardScene(animated) {
+  const container = app.querySelector('[data-board-scene]');
+  if (!container || boardCode !== room.code) {
+    boardScene?.dispose();
+    boardScene = undefined;
+    boardCode = room?.code;
+  }
+  if (!container || !board3d || webglUnavailable) return;
+  try {
+    boardScene ??= board3d.createBoardScene(room.map,routes[room.map]);
+    boardScene.attach(container);
+    boardScene.update(room,animated);
+  } catch {
+    boardScene?.dispose();
+    boardScene = undefined;
+    webglUnavailable = true;
+    container.classList.remove('has-3d');
+  }
+}
+import('/board3d.js').then(module => {
+  board3d = module;
+  syncBoardScene(null);
+}).catch(() => { /* Keep the playable 2D board if WebGL assets are unavailable. */ });
 function board() {
   const route = routes[room.map];
   const roll = room.roll;
   const animate = roll && roll.serial !== displayedRoll;
   displayedRoll = roll?.serial ?? 0;
   const current = room.players[room.turn];
-  return `<main class="room"><div class="room-heading"><div><div class="crumb">${mapNames[room.map]}</div><h1>${room.winner ? escape(room.winner) + '님이 도착했어요!' : escape(current.name) + '님의 차례'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="board ${room.map}"><div class="track">${route.map(([x,y], index) => `<div class="tile ${index === 11 ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${index === 0 ? '출발' : index === 11 ? '결승' : index+1}</span></div>`).join('')}${room.players.map((player,i) => `<div class="pawn" data-player="${escape(player.name)}" style="--x:${route[player.position][0]};--y:${route[player.position][1]};--offset:${i*7-8}px">${mascot(player.avatar)}<small>${escape(player.name)}</small></div>`).join('')}</div></section><aside class="panel dice-panel"><h2>주사위</h2><div class="${animate ? 'rolling' : ''}">${die(roll?.value ?? 1)}</div><p>${roll ? `${escape(roll.name)}님이 <b>${roll.value}</b>을 굴렸어요.` : '결승 칸까지 먼저 달려가요.'}</p>${room.winner ? '<button class="primary" data-action="home">대기 화면으로</button>' : `<button class="primary" data-action="roll" ${current.name === profile.name ? '' : 'disabled'}>주사위 굴리기</button>`}${cameraPanel()}</aside></div></main>`;
+  return `<main class="room"><div class="room-heading"><div><div class="crumb">${mapNames[room.map]}</div><h1>${room.winner ? escape(room.winner) + '님이 도착했어요!' : escape(current.name) + '님의 차례'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${mapNames[room.map]} 보드"><div class="track">${route.map(([x,y], index) => `<div class="tile ${index === 11 ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${index === 0 ? '출발' : index === 11 ? '결승' : index+1}</span></div>`).join('')}${room.players.map((player,i) => `<div class="pawn" data-player="${escape(player.name)}" style="--x:${route[player.position][0]};--y:${route[player.position][1]};--offset:${i*7-8}px">${mascot(player.avatar)}<small>${escape(player.name)}</small></div>`).join('')}</div></section><aside class="panel dice-panel"><h2>주사위</h2><div class="${animate ? 'rolling' : ''}">${die(roll?.value ?? 1)}</div><p>${roll ? `${escape(roll.name)}님이 <b>${roll.value}</b>을 굴렸어요.` : '결승 칸까지 먼저 달려가요.'}</p>${room.winner ? '<button class="primary" data-action="home">대기 화면으로</button>' : `<button class="primary" data-action="roll" ${current.name === profile.name ? '' : 'disabled'}>주사위 굴리기</button>`}<ul class="people board-players">${room.players.map(player => `<li><span>${mascot(player.avatar)} <b>${escape(player.name)}</b></span><small>${player.position === 11 ? '결승' : (player.position + 1) + '번 칸'}</small></li>`).join('')}</ul>${cameraPanel()}</aside></div></main>`;
 }
 function render() {
   const animated = room?.phase !== 'lobby' && room?.roll?.serial > displayedRoll ? room.roll : null;
   app.innerHTML = header() + (!profile ? auth() : !room ? dashboard() : room.phase === 'lobby' ? lobby() : board());
   if (localStream) document.querySelector('#camera-preview')?.append(camera);
-  if (!animated) return;
+  syncBoardScene(animated);
+  if (!animated || app.querySelector('.has-3d')) return;
   const pawn = [...app.querySelectorAll('.pawn')].find(element => element.dataset.player === animated.name);
   const route = routes[room.map];
   const [endX,endY] = route[animated.to];

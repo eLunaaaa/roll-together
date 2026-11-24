@@ -7,6 +7,7 @@
 Node.js 24 이상에서 저장소 루트에 아래 명령을 실행합니다.
 
 ```sh
+npm ci
 npm start
 ```
 
@@ -24,3 +25,7 @@ npm test
 ## AI 활용 내역
 
 Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS 기반 원본 캐릭터의 초안을 작성했습니다. 서버 API로 계정·초대·4인 준비·주사위 턴부터 결승까지 검증했습니다.
+
+## 3D 보드
+
+[Three.js](https://threejs.org/) (MIT)로 오리지널 섬, 목장, 캐릭터, 주사위를 그립니다. WebGL 2를 사용할 수 없으면 2D 보드를 표시합니다.

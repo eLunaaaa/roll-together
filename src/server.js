@@ -18,8 +18,12 @@ const rooms = new Map();
 const avatars = ['lime', 'berry', 'peach', 'blue'];
 const maps = ['island', 'meadow'];
 const week = 7 * 24 * 60 * 60;
+const library = new Map(['three.module.js', 'three.core.js'].map(file => [
+  '/' + file, new URL('../node_modules/three/build/' + file, import.meta.url),
+]));
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/board3d.js', ['board3d.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
@@ -66,6 +70,11 @@ const server = createServer(async (req, res) => {
     const lane = panel?.[1] ?? '';
     if (panel) path = panel[2];
     else if (debug) fail('디버그 패널을 찾을 수 없어요.', 404);
+    if (req.method === 'GET' && library.has(path)) {
+      const source = await readFile(library.get(path));
+      res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8','X-Content-Type-Options':'nosniff'});
+      return res.end(source);
+    }
     if (req.method === 'GET' && assets.has(path)) {
       const [file, type] = assets.get(path);
       const source = await readFile(new URL('./public/' + file, import.meta.url));

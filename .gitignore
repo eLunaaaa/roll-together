@@ -2,3 +2,5 @@
 .DS_Store
 
 .roll-together/
+
+node_modules/
