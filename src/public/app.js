@@ -57,6 +57,7 @@ selectionDialog.className = 'selection-dialog';
 selectionDialog.setAttribute('aria-labelledby', 'selection-title');
 document.body.append(selectionDialog);
 let selection;
+let resultsRoom, podiumTimer, rankingOpened = false;
 function previewSelection(value) {
   const self = room.players.find(player => player.name === profile.name);
   const available = Object.keys(characters).filter(key =>
@@ -148,12 +149,34 @@ function board() {
   const animate = roll && roll.serial !== displayedRoll;
   displayedRoll = roll?.serial ?? 0;
   const current = room.players[room.turn];
-  return `<main class="room"><div class="room-heading"><div><div class="crumb">${mapNames[room.map]}</div><h1>${room.winner ? escape(room.winner) + '님이 도착했어요!' : escape(current.name) + '님의 차례'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${mapNames[room.map]} 보드"><div class="track">${route.map(([x,y], index) => `<div class="tile ${index === 11 ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${index === 0 ? '출발' : index === 11 ? '결승' : index+1}</span></div>`).join('')}${room.players.map((player,i) => `<div class="pawn" data-player="${escape(player.name)}" style="--x:${route[player.position][0]};--y:${route[player.position][1]};--offset:${(i % 4 - 1.5)*9}px;--offset-y:${i < 4 ? -5 : 11}px">${mascot(player.avatar)}<small>${escape(player.name)}</small></div>`).join('')}</div></section><aside class="panel dice-panel"><h2>주사위</h2><div class="${animate ? 'rolling' : ''}">${die(roll?.value ?? 1)}</div><p>${roll ? `${escape(roll.name)}님이 <b>${roll.value}</b>을 굴렸어요.` : '결승 칸까지 먼저 달려가요.'}</p>${room.winner ? '<button class="primary" data-action="home">대기 화면으로</button>' : `<button class="primary" data-action="roll" ${current.name === profile.name ? '' : 'disabled'}>주사위 굴리기</button>`}<ul class="people board-players">${room.players.map(player => `<li><span>${mascot(player.avatar)} <b>${escape(player.name)}</b></span><small>${player.position === 11 ? '결승' : (player.position + 1) + '번 칸'}</small></li>`).join('')}</ul>${cameraPanel()}</aside></div></main>`;
+  return `<main class="room"><div class="room-heading"><div><div class="crumb">${mapNames[room.map]}</div><h1>${room.phase === 'finished' ? '경기 종료' : escape(current.name) + '님의 차례'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${mapNames[room.map]} 보드"><div class="track">${route.map(([x,y], index) => `<div class="tile ${index === 11 ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${index === 0 ? '출발' : index === 11 ? '결승' : index+1}</span></div>`).join('')}${room.players.map((player,i) => `<div class="pawn" data-player="${escape(player.name)}" style="--x:${route[player.position][0]};--y:${route[player.position][1]};--offset:${(i % 4 - 1.5)*9}px;--offset-y:${i < 4 ? -5 : 11}px">${mascot(player.avatar)}<small>${escape(player.name)}</small></div>`).join('')}</div></section><aside class="panel dice-panel"><h2>주사위</h2><div class="${animate ? 'rolling' : ''}">${die(roll?.value ?? 1)}</div><p>${roll ? `${escape(roll.name)}님이 <b>${roll.value}</b>을 굴렸어요.` : '결승 칸까지 먼저 달려가요.'}</p>${room.phase === 'finished' ? '<p>시상대를 준비하고 있어요.</p>' : `<button class="primary" data-action="roll" ${current.name === profile.name ? '' : 'disabled'}>주사위 굴리기</button>`}<ul class="people board-players">${room.players.map(player => `<li><span>${mascot(player.avatar)} <b>${escape(player.name)}</b></span><small>${player.position === 11 ? (room.ranking.indexOf(player.name)+1) + '위 · 도착' : (player.position + 1) + '번 칸'}</small></li>`).join('')}</ul>${cameraPanel()}</aside></div></main>`;
+}
+function results() {
+  const ranks = room.ranking.map(name => room.players.find(player => player.name === name));
+  if (rankingOpened) {
+    return `<main class="room results-screen"><h1>전체 순위</h1><ol class="panel final-ranking">${ranks.map((player,index) => `<li><strong>${index+1}위</strong>${mascot(player.avatar)}<span>${escape(player.name)}${player.name === profile.name ? ' (나)' : ''}</span></li>`).join('')}</ol><button class="primary" data-action="home">대기실로 돌아가기</button></main>`;
+  }
+  return `<main class="room results-screen"><div class="crumb">경기 종료</div><h1>시상대</h1><div class="podium ${ranks.length === 2 ? 'two-players' : ''}">${[1,0,2].filter(index => ranks[index]).map(index => {
+    const player = ranks[index];
+    return `<section class="podium-place place-${index+1}" aria-label="${index+1}위 ${escape(player.name)}">${mascot(player.avatar)}<strong>${escape(player.name)}</strong><div class="podium-block">${index+1}</div></section>`;
+  }).join('')}</div><button class="primary" data-action="ranking">확인</button></main>`;
 }
 function render() {
   if (selectionDialog.open && (room?.phase !== 'lobby' || room.code !== selection?.roomCode)) selectionDialog.close();
   const animated = room?.phase !== 'lobby' && room?.roll?.serial > displayedRoll ? room.roll : null;
-  app.innerHTML = header() + (!profile ? auth() : !room ? dashboard() : room.phase === 'lobby' ? lobby() : board());
+  if (room?.phase === 'finished' && resultsRoom !== room.code && !podiumTimer) {
+    const code = room.code;
+    if (animated && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // 마지막 주사위와 이동을 먼저 보여준 뒤 시상대를 연다.
+      podiumTimer = setTimeout(() => {
+        podiumTimer = undefined;
+        if (room?.code !== code) return;
+        resultsRoom = code;
+        render();
+      }, 850 + (animated.to-animated.from)*190);
+    } else resultsRoom = code;
+  }
+  app.innerHTML = header() + (!profile ? auth() : !room ? dashboard() : room.phase === 'lobby' ? lobby() : resultsRoom === room.code ? results() : board());
   if (localStream) document.querySelector('#camera-preview')?.append(camera);
   syncBoardScene(animated);
   if (!animated || app.querySelector('.has-3d')) return;
@@ -167,6 +190,9 @@ function render() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) pawn?.animate(frames, {duration: 260 + 150 * frames.length, delay:350, fill:'backwards'});
 }
 function openRoom(next, setup = false) {
+  clearTimeout(podiumTimer);
+  podiumTimer = resultsRoom = undefined;
+  rankingOpened = false;
   room = next;
   step = setup ? 'options' : 'avatar';
   displayedRoll = next.roll?.serial ?? 0;
@@ -208,6 +234,7 @@ app.addEventListener('click', event => {
       case 'signup': signup = !signup; break;
       case 'home': if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem(roomKey); history.replaceState(null,'',panelRoot); break;
       case 'logout': if (room?.phase === 'lobby') await act('leave', {}); await api('logout', {}); stopCamera(); profile = room = null; localStorage.removeItem(roomKey); break;
+      case 'ranking': rankingOpened = true; break;
       case 'refresh': profile = await api('profile'); break;
       case 'friend': profile = await api('friends', {target:value}); break;
       case 'create': return openRoom(await api('rooms', {}), true);

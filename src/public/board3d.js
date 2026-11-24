@@ -237,7 +237,8 @@ export function createBoardScene(map, route, viewer) {
     const walkingEnd = pending ? rollDuration+(pending.to-pending.from)*stepDuration : 0;
     const following = pending && elapsed < walkingEnd+focusHold;
     const rolling = following && !reduceMotion.matches && elapsed < rollDuration;
-    const actor = following ? pending.name : viewer;
+    const viewerFinished = state.players.find(player => player.name === viewer)?.position === points.length-1;
+    const actor = following ? pending.name : viewerFinished ? state.players[state.turn].name : viewer;
     die.model.position.y = rolling ? .72 + Math.abs(Math.sin(elapsed/rollDuration * Math.PI * 2))*1.24 : .72;
     if (rolling) die.model.rotation.set(elapsed*.019,elapsed*.013,elapsed*.011);
     else die.model.quaternion.copy(die.orientations.get(state.roll?.value ?? 1));

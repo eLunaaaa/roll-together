@@ -67,13 +67,20 @@ test('friends, eight-player room, ready gate and a complete shared game', { time
   let room = await request(host, roomPath+'/avatar', {avatar:'lime', ready:true});
   assert.equal(room.phase, 'game');
   await request(guest, roomPath+'/roll', {serial:0}, 409);
+  const finishOrder = [];
   while (room.phase === 'game') {
     const player = players[room.turn];
+    assert.ok(room.players[room.turn].position < 11, 'finished players no longer take turns');
     const serial = room.roll?.serial ?? 0;
     room = await request(player, roomPath+'/roll', {serial});
+    if (room.roll.to === 11) finishOrder.push(player.name);
     assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
     await request(player, roomPath+'/roll', {serial}, 409);
     assert.deepEqual(await request(guest, roomPath), room);
   }
-  assert.equal(room.players.find(player => player.name === room.winner).position, 11);
+  const remaining = room.players.filter(player => player.position < 11);
+  assert.equal(remaining.length, 1);
+  assert.equal(finishOrder.length, 7);
+  assert.deepEqual(room.ranking, [...finishOrder, remaining[0].name]);
+  assert.equal(room.winner, finishOrder[0]);
 });

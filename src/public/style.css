@@ -82,3 +82,16 @@
 .selection-error{color:#a02836;margin-top:.5rem}.selection-error:empty{display:none}
 @keyframes selection-in{from{opacity:0;transform:translateY(10px) scale(.97)}}
 @keyframes selection-portrait{from{opacity:0;transform:translateX(-22px) scale(.87)}}
+
+.results-screen{text-align:center;display:grid;justify-items:center;gap:1.25rem}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:clamp(5px,2vw,16px);width:min(100%,630px);background:#e2efd8;border:1px solid var(--line);border-radius:20px;padding:24px 12px 0;overflow:hidden}
+.podium.two-players{grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,460px)}
+.podium-place{display:grid;justify-items:center;gap:.55rem;min-width:0}
+.podium-place .mascot{font-size:clamp(35px,9vw,76px);margin-top:.3em}
+.podium-place strong{overflow-wrap:anywhere}
+.podium-block{width:100%;padding-top:.5rem;background:#d7e0e7;border:1px solid #9caeb8;border-radius:12px 12px 0 0;font-size:clamp(1.5rem,6vw,3rem);font-weight:900;min-height:82px}
+.place-1 .podium-block{background:#f6d46e;border-color:#bd9639;min-height:128px}
+.place-3 .podium-block{background:#dda57c;border-color:#b67e57;min-height:62px}
+.final-ranking{width:min(100%,500px);list-style:none;text-align:left}
+.final-ranking li{display:grid;grid-template-columns:3rem 2.7rem minmax(0,1fr);align-items:center;gap:.55rem;padding:.55rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.final-ranking .mascot{font-size:30px}

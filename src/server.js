@@ -122,7 +122,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/rooms') {
       let code;
       do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
-      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null};
+      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[]};
       rooms.set(code, room);
       return json(res, room);
     }
@@ -157,8 +157,17 @@ const server = createServer(async (req, res) => {
       const from = player.position;
       player.position = Math.min(11, from + value);
       room.roll = {name, value, from, to:player.position, serial:(room.roll?.serial ?? 0) + 1};
-      if (player.position === 11) { room.phase = 'finished'; room.winner = name; }
-      else room.turn = (room.turn + 1) % room.players.length;
+      if (player.position === 11) room.ranking.push(name);
+      const remaining = room.players.filter(member => member.position < 11);
+      if (remaining.length === 1) {
+        room.ranking.push(remaining[0].name);
+        room.phase = 'finished';
+        room.winner = room.ranking[0];
+      } else {
+        do {
+          room.turn = (room.turn + 1) % room.players.length;
+        } while (room.players[room.turn].position === 11);
+      }
     } else {
       if (room.phase !== 'lobby') fail('이미 게임이 시작됐어요.', 409);
       if (action === 'options') {
