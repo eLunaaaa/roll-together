@@ -34,8 +34,12 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 레오의 편집용 [Blender 모델](src/assets/characters/Leo.blend)은 175cm에 맞춘 인간 용사입니다. 애니풍 얼굴, 위로 올린 중세식 안면판 아래 드러나는 갈색 앞머리, 로열 블루 튜닉과 짧은 망토, 금색 방패 문장, 허리춤의 나무 검이 특징입니다. Blender 파일에서 걷기와 달리기를 재생할 수 있습니다. 투구의 `Helmet · visor control` 오브젝트에서 `Open angle` 값을 0으로 설정하면 안면판이 닫힙니다.
 
-- 에린과 레오의 몸과 리그는 **SebastianL**의 Simple Character (rigged)를 수정했습니다. 원본 머리와 모자를 제거하고, 몸의 의상 색과 캐릭터 비율을 수정했습니다. [BlendSwap 원본](https://blendswap.com/blend/14431) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+브록의 편집용 [Blender 모델](src/assets/characters/Brock.blend)은 190cm에 맞춘 오크 전사입니다. 넓은 어깨, 두꺼운 팔, 사각 턱과 엄니, 황토 주황 조끼와 챔피언 벨트가 특징입니다.
+
+- 에린·레오·브록의 몸과 리그는 **SebastianL**의 Simple Character (rigged)를 수정했습니다. 원본 머리와 모자를 제거하고, 몸의 의상 색과 캐릭터 비율을 수정했습니다. [BlendSwap 원본](https://blendswap.com/blend/14431) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 에린과 레오의 얼굴 메시와 텍스처는 **DANILKO**의 Base Female Model with Anime Face를 수정했습니다. 캐릭터 키에 맞춰 얼굴 전체의 크기를 균일하게 조정했습니다. 에린은 엘프 귀와 금발, 레오는 갈색 앞머리와 열린 투구를 적용했습니다. [BlendSwap 원본](https://blendswap.com/blend/22080) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+- 브록의 얼굴은 MakeHuman Community의 MPFB2 2.0.18 남성 베이스와 CC0 형태 타깃을 바탕으로 제작했습니다. [MPFB2 자산 라이선스](https://github.com/makehumancommunity/mpfb2/blob/v2.0.18/LICENSE.ASSETS.md)
 
 ## 모션 인식 개발 환경
 
