@@ -32,12 +32,10 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 에린의 편집용 [Blender 모델](src/assets/characters/Erin.blend)은 약 165cm·3.5등신에 맞췄습니다. 원본 몸의 관절과 웨이트를 이용하고, 금발과 엘프 귀, 숲 초록 튜닉, 망토, 활과 화살통을 에린에 맞게 제작했습니다. Blender 파일에는 걷기와 달리기 액션이 들어 있습니다. 게임 보드는 기존 KayKit 기반 에린 모델을 표시합니다.
 
-레오의 편집용 [Blender 모델](src/assets/characters/Leo.blend)은 175cm에 맞춘 인간 용사입니다. 짙은 밤색 앞머리, 로열 블루 튜닉과 짧은 망토, 금색 방패 문장, 허리춤의 나무 검이 특징입니다. Blender 파일에서 걷기와 달리기를 재생할 수 있습니다.
+레오의 편집용 [Blender 모델](src/assets/characters/Leo.blend)은 175cm에 맞춘 인간 용사입니다. 애니풍 얼굴, 위로 올린 중세식 안면판 아래 드러나는 갈색 앞머리, 로열 블루 튜닉과 짧은 망토, 금색 방패 문장, 허리춤의 나무 검이 특징입니다. Blender 파일에서 걷기와 달리기를 재생할 수 있습니다. 투구의 `Helmet · visor control` 오브젝트에서 `Open angle` 값을 0으로 설정하면 안면판이 닫힙니다.
 
 - 에린과 레오의 몸과 리그는 **SebastianL**의 Simple Character (rigged)를 수정했습니다. 원본 머리와 모자를 제거하고, 몸의 의상 색과 캐릭터 비율을 수정했습니다. [BlendSwap 원본](https://blendswap.com/blend/14431) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-- 에린의 얼굴 메시와 텍스처는 **DANILKO**의 Base Female Model with Anime Face를 수정했습니다. 원본 얼굴 비율은 유지하고 에린의 키에 맞춰 균일하게 크기를 조정했습니다. 엘프 귀와 앞머리, 색상을 적용했습니다. [BlendSwap 원본](https://blendswap.com/blend/22080) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
-
-- 레오의 얼굴은 MakeHuman Community의 MPFB2 2.0.18 CC0 베이스 메시와 형태 타깃에서 제작했습니다. [MPFB2 자산 라이선스](https://github.com/makehumancommunity/mpfb2/blob/v2.0.18/LICENSE.ASSETS.md)
+- 에린과 레오의 얼굴 메시와 텍스처는 **DANILKO**의 Base Female Model with Anime Face를 수정했습니다. 캐릭터 키에 맞춰 얼굴 전체의 크기를 균일하게 조정했습니다. 에린은 엘프 귀와 금발, 레오는 갈색 앞머리와 열린 투구를 적용했습니다. [BlendSwap 원본](https://blendswap.com/blend/22080) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## 모션 인식 개발 환경
 
