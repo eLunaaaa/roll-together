@@ -36,10 +36,12 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 브록의 편집용 [Blender 모델](src/assets/characters/Brock.blend)은 200cm에 맞춘 붉은 피부의 오크 전사입니다. 넓은 어깨, 두꺼운 팔, 사각 턱과 엄니, 황토 주황 조끼와 챔피언 벨트가 특징입니다.
 
-- 에린·레오·브록의 몸과 리그는 **SebastianL**의 Simple Character (rigged)를 수정했습니다. 원본 머리와 모자를 제거하고, 몸의 의상 색과 캐릭터 비율을 수정했습니다. [BlendSwap 원본](https://blendswap.com/blend/14431) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-- 에린과 레오의 얼굴 메시와 텍스처는 **DANILKO**의 Base Female Model with Anime Face를 수정했습니다. 캐릭터 키에 맞춰 얼굴 전체의 크기를 균일하게 조정했습니다. 에린은 엘프 귀와 금발, 레오는 갈색 앞머리와 열린 투구를 적용했습니다. [BlendSwap 원본](https://blendswap.com/blend/22080) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+나머지 편집용 캐릭터 모델은 [도르](src/assets/characters/Dor.blend), [루비](src/assets/characters/Ruby.blend), [핀](src/assets/characters/Finn.blend), [미라](src/assets/characters/Mira.blend), [본](src/assets/characters/Bon.blend)입니다. 모두 걷기와 달리기 액션이 들어 있습니다. 루비에는 날개와 꼬리를 움직이는 `Flutter` 액션이 있고, 미라 꼬리에는 별도의 관절이 있습니다.
 
-- 브록의 얼굴은 MakeHuman Community의 MPFB2 2.0.18 남성 베이스와 CC0 형태 타깃을 바탕으로 제작했습니다. [MPFB2 자산 라이선스](https://github.com/makehumancommunity/mpfb2/blob/v2.0.18/LICENSE.ASSETS.md)
+- 8개 편집용 모델의 공통 몸 리그는 **SebastianL**의 Simple Character (rigged)를 수정했습니다. 사람형 모델에는 원본 몸 메시의 웨이트를 사용했고, 루비의 몸과 머리, 날개와 꼬리는 새로 제작했습니다. [BlendSwap 원본](https://blendswap.com/blend/14431) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- 에린·레오·미라의 얼굴 메시와 텍스처는 **DANILKO**의 Base Female Model with Anime Face를 수정했습니다. 캐릭터 키에 맞춰 얼굴 전체의 크기를 균일하게 조정했습니다. 에린은 엘프 귀와 금발, 레오는 갈색 앞머리와 열린 투구, 미라는 자두색 머리와 마녀 모자를 적용했습니다. [BlendSwap 원본](https://blendswap.com/blend/22080) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+- 브록·도르·핀의 얼굴은 MakeHuman Community의 MPFB2 2.0.18 남성 베이스와 CC0 형태 타깃을 바탕으로 제작했습니다. [MPFB2 자산 라이선스](https://github.com/makehumancommunity/mpfb2/blob/v2.0.18/LICENSE.ASSETS.md)
 
 ## 모션 인식 개발 환경
 
