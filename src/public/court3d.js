@@ -84,6 +84,13 @@ function forest(s) {
     s.gem(0x9bd8e0,x,.37,z,.21,.50,-.18);
     s.gem(0xaf98db,x+.29,.20,z+.09,.14,.33,.34);
   }
+  for (const [x,z] of [[-4.85,-.85],[-3.21,-2.42],[-2.8,.74],[.12,-1.85],[3.7,.53],[1.33,2.35]]) {
+    for (const [dx,dz,h] of [[0,0,.18],[.2,.07,.12],[-.13,.16,.10]]) {
+      s.pillar(0xf5d9b4,x+dx,h*.39,z+dz,.035,.045,h*.78,7);
+      s.pillar(0xd97689,x+dx,h*.84,z+dz,.036,h*.67,h*.65,8);
+    }
+    s.gem(0x539777,x+.31,.12,z-.16,.066,.16,-.36);
+  }
 }
 function throne(s,x,z) {
   s.box(gold,x,.58,z,.82,.15,.61);
@@ -104,6 +111,34 @@ function seal(s,x,z) {
   }
   s.gem(0xc5a5ed,x,1.14,z,.30,.55);
 }
+// 한 장의 텍스처와 메시로 같은 장면의 칸 번호 또는 시상대 명패를 그린다.
+export function addLabels(scene, labels, faceUp) {
+  const cell = 128;
+  const columns = 4;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = columns * cell;
+  const ctx = canvas.getContext('2d');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const parts = labels.map(({text,x,y,z,width,height},i) => {
+    const column = i % columns, row = Math.floor(i / columns);
+    const cx = (column + .5) * cell, cy = (row + .5) * cell;
+    ctx.fillStyle = faceUp ? '#65546f' : '#3a304c';
+    ctx.font = 'bold ' + (text.length > 1 ? 63 : 86) + 'px system-ui, sans-serif';
+    ctx.fillText(text,cx,cy+3);
+    const geometry = new T.PlaneGeometry(width,height);
+    const uv = geometry.attributes.uv;
+    for (let j=0;j<uv.count;j++) uv.setXY(j,(column+uv.getX(j))/columns,1-(row+1-uv.getY(j))/columns);
+    if (faceUp) geometry.rotateX(-Math.PI/2);
+    return geometry.translate(x,y,z);
+  });
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const mat = new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});
+  const labelsMesh = new T.Mesh(mergeGeometries(parts),mat);
+  scene.add(labelsMesh);
+  parts.forEach(part => part.dispose());
+}
 export function buildArena(scene,id) {
   const moon = id === 'meadow';
   const s = scenery(scene);
@@ -122,5 +157,9 @@ export function buildArena(scene,id) {
     s.pillar(color,p.x,.254,p.z,.62,.65,.09,8);
   });
   s.finish();
+  addLabels(scene,path.map((p,i) => ({
+    text:i === 0 ? '출발' : i === path.length-1 ? '결승' : String(i+1),
+    x:p.x,y:.305,z:p.z,width:.76,height:.72,
+  })),true);
   return path;
 }

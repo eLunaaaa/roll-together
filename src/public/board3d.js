@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { champions, portraitUrl } from './characters.js';
 import { loadChampion } from './champion3d.js';
-import { buildArena } from './court3d.js';
+import { rollTiming, movementStart } from './series.js';
+import { buildArena, addLabels } from './court3d.js';
 
 const halfTurn = Math.PI / 2;
 const faces = [
@@ -33,6 +34,12 @@ function cylinder(parent,color,x,y,z,top,bottom,height,sides=24) {
 function token(scene,avatar) {
   const model = new T.Group();
   scene.add(model);
+  const contact = new T.Mesh(new T.CircleGeometry(.27,32),
+    new T.MeshBasicMaterial({color:0x352f4c,transparent:true,opacity:.17,depthWrite:false}));
+  contact.rotation.x=-Math.PI/2;
+  contact.scale.y=avatar === 'octopus' ? 2.3 : .75;
+  contact.position.y=.008;
+  model.add(contact);
   const pawn = {model};
   let disposed = false;
   // A portrait stays visible during loading and on a failed model request.
@@ -110,8 +117,9 @@ export function createBoardScene(map, viewer) {
   die.model.quaternion.copy(die.orientations.get(1));
   const pawns = new Map();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const rollDuration = 570;
-  const stepDuration = 190;
+  const stepDuration = rollTiming.step;
+  const spin = new T.Quaternion();
+  const tumble = new T.Euler();
   const focusHold = 850;
   let pending, state, started = 0, lastFrame, focusName;
   const resize = new ResizeObserver(([entry]) => {
@@ -127,19 +135,27 @@ export function createBoardScene(map, viewer) {
     if (!state || !canvas.isConnected || renderer.getContext().isContextLost()) return;
     const delta = lastFrame == null ? 0 : Math.min((time-lastFrame)/1000, .1);
     const elapsed = Math.max(0,time-started);
-    const walkingEnd = pending ? rollDuration+(pending.to-pending.from)*stepDuration : 0;
-    const following = pending && elapsed < walkingEnd+focusHold;
-    const rolling = following && !reduceMotion.matches && elapsed < rollDuration;
+    const walkingEnd = pending ? movementStart+(pending.to-pending.from)*stepDuration : 0;
+    const following = pending && elapsed < (reduceMotion.matches ? rollTiming.reveal : walkingEnd+focusHold);
+    const rolling = following && !reduceMotion.matches && elapsed < rollTiming.toss;
     const viewerFinished = state.players.find(player => player.name === viewer)?.position === points.length-1;
     const actor = following ? pending.name : viewerFinished ? state.players[state.turn].name : viewer;
-    die.model.position.y = rolling ? .72 + Math.abs(Math.sin(elapsed/rollDuration * Math.PI * 2))*1.24 : .72;
-    if (rolling) die.model.rotation.set(elapsed*.019,elapsed*.013,elapsed*.011);
-    else die.model.quaternion.copy(die.orientations.get(state.roll?.value ?? 1));
+    const landed = die.orientations.get(state.roll?.value ?? 1);
+    if (rolling) {
+      const t = elapsed / rollTiming.toss;
+      const progress = 1 - (1-t)**2;
+      die.model.position.y = .78 + 1.12*Math.sin(t*Math.PI) + .12*Math.abs(Math.sin(t*3*Math.PI))*(1-t);
+      tumble.set((1-progress)*Math.PI*2, (1-progress)*Math.PI*1.4, (1-progress)*Math.PI*.7);
+      die.model.quaternion.copy(landed).premultiply(spin.setFromEuler(tumble));
+    } else {
+      die.model.position.y = .78;
+      die.model.quaternion.copy(landed);
+    }
 
     for (const [index,player] of state.players.entries()) {
       const pawn = pawns.get(player.name);
       const travelling = !reduceMotion.matches && pending?.name === player.name && elapsed < walkingEnd;
-      const step = travelling ? Math.max(0,elapsed-rollDuration)/stepDuration + pending.from : player.position;
+      const step = travelling ? Math.max(0,elapsed-movementStart)/stepDuration + pending.from : player.position;
       const current = Math.floor(step);
       const fraction = step-current;
       const destination = points[Math.min(current+1, points.length-1)];
@@ -148,7 +164,7 @@ export function createBoardScene(map, viewer) {
       pawn.model.position.x += crowd ? (index % 4 - 1.5) * .31 : (index % 2 ? .24 : -.24);
       pawn.model.position.z += index < (crowd ? 4 : 2) ? -.22 : .22;
       if (pawn.animation) {
-        pawn.animation.play(travelling ? (elapsed < rollDuration ? 'Throw' : 'Walk') : 'Standing');
+        pawn.animation.play(travelling ? (elapsed < rollTiming.toss ? 'Throw' : elapsed < movementStart ? 'Standing' : 'Walk') : 'Standing');
         pawn.animation.update(reduceMotion.matches ? 0 : delta);
       }
       if (travelling && fraction > 0) {
@@ -173,7 +189,7 @@ export function createBoardScene(map, viewer) {
     }
     lastFrame = time;
 
-    die.model.visible = Boolean(following && elapsed < rollDuration+360);
+    die.model.visible = Boolean(following && elapsed < movementStart);
     if (die.model.visible && focus) {
       const origin = points[pending.from];
       die.model.position.x = origin.x + .77;
@@ -223,6 +239,7 @@ export function createBoardScene(map, viewer) {
       renderer.setAnimationLoop(null);
       for (const pawn of pawns.values()) pawn.dispose?.();
       scene.traverse(model => {
+        model.material?.map?.dispose();
         model.geometry?.dispose();
         model.material?.dispose();
       });
@@ -257,7 +274,7 @@ export function createPodiumScene(container,winners) {
   const canvas = renderer.domElement;
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   const scene = new T.Scene();
-  scene.background = new T.Color(0xbcdde9);
+  scene.background = new T.Color(0xe2dcf0);
   const camera = new T.OrthographicCamera(-4,4,2.6,-2.6,.1,50);
   camera.position.set(.35,3.45,10);
   camera.lookAt(0,1.08,0);
@@ -265,18 +282,20 @@ export function createPodiumScene(container,winners) {
   const key = new T.DirectionalLight(0xfff0c0,2.5);
   key.position.set(-3,5,4);
   scene.add(key);
-  cylinder(scene,0x597a8d,0,-.17,0,3.46,3.56,.33,64).scale.z=.7;
-  cylinder(scene,0x75aa98,0,-.015,0,3.26,3.28,.12,64).scale.z=.68;
+  cylinder(scene,0x615676,0,-.17,0,3.46,3.56,.33,64).scale.z=.7;
+  cylinder(scene,0xaba0c1,0,-.015,0,3.26,3.28,.12,64).scale.z=.68;
 
   const metals = [0xf9be4f,0xc9dce6,0xd38e58];
   const heights = [1.22,.77,.49];
   const awards = [];
   const podiumPawns = [];
+  const plaques = [];
   for (const [index,player] of winners.entries()) {
     const x = winners.length === 2 ? [1.04,-1.04][index] : [0,-2.03,2.03][index];
     const height = heights[index];
     mesh(scene,new T.BoxGeometry(1.74,height,1.55),metals[index],x,height/2,0);
     mesh(scene,new T.BoxGeometry(1.78,.08,1.58),0xfff1d1,x,height+.035,0);
+    plaques.push({text:String(index+1),x,y:height*.51,z:.781,width:.51,height:Math.min(.66,height*.88)});
     const pawn = token(scene,player.avatar);
     podiumPawns.push(pawn);
     const character = pawn.model;
@@ -286,6 +305,7 @@ export function createPodiumScene(container,winners) {
     if (index === 0) cup.scale.setScalar(1.24);
     awards.push(cup);
   }
+  addLabels(scene,plaques,false);
   for (let index=0; index<25; index++) {
     const x = Math.sin(index*2.4)*(1.8+(index%4)*.48);
     const y = 1.13+(index%8)*.28;
@@ -299,9 +319,9 @@ export function createPodiumScene(container,winners) {
     const delta = lastFrame == null ? 0 : Math.max(0, Math.min((time-lastFrame)/1000,.1));
     lastFrame = time;
     for (const pawn of podiumPawns) {
-      if (!pawn.animation || reduced) continue;
+      if (!pawn.animation) continue;
       pawn.animation.play('Salute');
-      pawn.animation.update(delta);
+      pawn.animation.update(reduced ? 0 : delta);
     }
     if (!reduced) awards.forEach((cup,index) => { cup.rotation.y = Math.sin(time*.0016+index)*.36; });
     renderer.render(scene,camera);
@@ -331,6 +351,7 @@ export function createPodiumScene(container,winners) {
     renderer.setAnimationLoop(null);
     for (const pawn of podiumPawns) pawn.dispose?.();
     scene.traverse(model => {
+      model.material?.map?.dispose();
       model.geometry?.dispose();
       model.material?.dispose();
     });
