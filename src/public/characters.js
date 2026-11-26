@@ -9,7 +9,7 @@ export const champions = Object.freeze({
   peach:  {name:'도르', model:'Dor', role:'드워프 장인', height:1.42, story:'왕국에서 밀려난 가문의 명예를 되찾으려 한다.'},
   octopus:{name:'루비', model:'Ruby', role:'드래곤 왕자', height:1.33, story:'왕좌에 걸맞은 드래곤 왕자임을 증명하러 왔다.'},
   duck:   {name:'핀', model:'Finn', role:'고블린 발명가', height:1.35, story:'왕이 되면 온 성을 자신이 만든 장치로 채울 생각이다.'},
-  berry:  {name:'미라', model:'Mira', role:'악마족 마녀', height:1.89, story:'왕실 도서관 깊숙이 잠든 마법책을 읽고 싶다.'},
+  berry:  {name:'미라', model:'Mira', role:'악마족 마녀', height:1.67, story:'왕실 도서관 깊숙이 잠든 마법책을 읽고 싶다.'},
   cat:    {name:'본', model:'Bon', role:'언데드 도적', height:1.85, story:'왕좌 아래 숨겨졌다는 전설의 보물을 노린다.'},
 });
 export const characters = Object.fromEntries(Object.entries(champions).map(([id, hero]) => [id, hero.name]));
