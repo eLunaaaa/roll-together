@@ -42,6 +42,7 @@ for (const runtime of ['vision_wasm_internal', 'vision_wasm_module_internal']) {
   poseAssets.set('/pose/wasm/' + runtime + '.wasm', ['../node_modules/@mediapipe/tasks-vision/wasm/' + runtime + '.wasm', 'application/wasm']);
 }
 const assets = new Map([
+  ['/favicon.ico', ['art/die.ico', 'image/x-icon']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/stt-test', ['stt-test.html', 'text/html; charset=utf-8']],
   ['/stt/test.js', ['stt-test.js', 'text/javascript; charset=utf-8']],
