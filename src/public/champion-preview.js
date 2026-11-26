@@ -1,5 +1,5 @@
 /**
- * 대표 3D 미리보기 페이지. URL의 id로 모델을 선택하고 해당 모델의 출처를 표시하며 카메라 각도와 재생 동작을 조절한다.
+ * 대표 3D 미리보기 페이지. URL로 대표를 선택하고 카메라 각도와 모션·표정을 조절한다.
  */
 import * as T from 'three';
 import { loadChampion } from './champion3d.js';
@@ -22,6 +22,7 @@ if (avatar === 'octopus') angle.value = 48;
 const status = document.querySelector('#erin-status');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const labels = {Standing:'대기',Walk:'걷기',Run:'달리기',Throw:'주사위 던지기',Salute:'승리 인사',Flutter:'날갯짓'};
+const expressions = {Face_Blink:'눈 깜빡임',Face_MouthOpen:'입 벌리기',Face_Smile:'웃음',Face_Surprised:'놀람',Face_Sad:'슬픔',Face_Angry:'화남'};
 
 /**
  * 모델과 조명을 불러와 미리보기 장면을 실행한다. 캔버스 크기가 변하면 카메라를 다시 맞추고 페이지를 떠날 때 렌더링 자원을 해제한다.
@@ -58,6 +59,8 @@ async function preview() {
   scene.add(band);
 
   const camera = new T.PerspectiveCamera(34,1,.1,30);
+  const faceControls = document.querySelector('#champion-expressions');
+  let faceClose = false;
 
   subject.model.traverse(part => {
     if (part.isMesh) part.castShadow = true;
@@ -66,11 +69,18 @@ async function preview() {
   viewport.append(renderer.domElement);
 
   /**
-   * 각도 슬라이더의 도 단위 값을 라디안으로 바꾸고, 화면 비율에 맞춰 카메라를 모델 주위로 옮긴다.
+   * 각도와 화면 비율을 기준으로 카메라를 배치한다. 표정 클립을 고르면 얼굴을 확대한다.
    */
   function poseCamera() {
     const radians = T.MathUtils.degToRad(Number(angle.value));
     const height = champions[avatar].height;
+    if (faceClose) {
+      const distance = Math.max(.90,.70/camera.aspect);
+      const faceHeight = height*.79;
+      camera.position.set(Math.sin(radians)*distance,faceHeight+.042,Math.cos(radians)*distance);
+      camera.lookAt(0,faceHeight,.04);
+      return;
+    }
     const halfWidth = avatar === 'octopus' ? 1.95 : 1.25;
     const halfHeight = Math.max(height * .62,1.05);
     const distance = .55 + Math.max(halfHeight,halfWidth/camera.aspect) / Math.tan(T.MathUtils.degToRad(camera.fov/2));
@@ -86,17 +96,21 @@ async function preview() {
   function play(clip) {
     subject.play(clip,true);
     for (const [key,button] of buttons) button.setAttribute('aria-pressed',String(key === clip));
-    status.textContent = labels[clip];
+    status.textContent = buttons.get(clip).textContent;
+    faceClose = Object.hasOwn(expressions,clip);
+    poseCamera();
   }
-  for (const [clip,label] of Object.entries(labels)) {
-    if (clip === 'Flutter' && !subject.motions.includes(clip)) continue;
+  for (const [clip,label] of Object.entries({...labels,...expressions})) {
+    const isFace = Object.hasOwn(expressions,clip);
+    if ((isFace || clip === 'Flutter') && !subject.motions.includes(clip)) continue;
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = label;
+    button.textContent = avatar === 'berry' && clip === 'Salute' ? '점프 환호' : label;
     button.addEventListener('click',() => play(clip));
-    controls.append(button);
+    (isFace ? faceControls : controls).append(button);
     buttons.set(clip,button);
   }
+  document.querySelector('#champion-face').hidden = !faceControls.childElementCount;
   play('Standing');
 
   const resize = new ResizeObserver(([entry]) => {

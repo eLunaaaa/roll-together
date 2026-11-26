@@ -87,6 +87,10 @@ function token(scene,avatar) {
     pawn.animation = champion;
     champion.model.scale.setScalar(.68);
     model.add(champion.model);
+    if (avatar === 'berry') {
+      const hands = ['Bone004_L003','Bone004_R003'].map(name => champion.model.getObjectByName(name));
+      if (hands.every(Boolean)) pawn.diceHands = hands;
+    }
     card.visible=false;
   }).catch(error => console.warn('대표 모델을 불러오지 못했어요.',error));
   pawn.dispose = () => {
@@ -159,6 +163,10 @@ export function createBoardScene(map, viewer) {
   const stepDuration = rollTiming.step;
   const spin = new T.Quaternion();
   const tumble = new T.Euler();
+  const gripPoint = new T.Vector3();
+  const secondHand = new T.Vector3();
+  // 미라의 Throw 액션에서 양손을 벌리는 시각과 GLB 기준 소품 위치다.
+  const handRelease = {time:680, x:0, y:1.16, z:.34};
   const focusHold = 850;
   let pending, state, started = 0, lastFrame, focusName;
   const resize = new ResizeObserver(([entry]) => {
@@ -212,7 +220,8 @@ export function createBoardScene(map, viewer) {
         pawn.model.rotation.y = Math.atan2(direction.x,direction.z);
       } else pawn.model.rotation.y = .27;
     }
-    const focus = pawns.get(actor)?.model;
+    const actorPawn = pawns.get(actor);
+    const focus = actorPawn?.model;
     if (focus) {
       const target = projected.copy(focus.position);
       target.y = .5;
@@ -230,10 +239,34 @@ export function createBoardScene(map, viewer) {
     lastFrame = time;
 
     die.model.visible = Boolean(following && elapsed < movementStart);
+    die.model.scale.setScalar(1);
     if (die.model.visible && focus) {
       const origin = points[pending.from];
       die.model.position.x = origin.x + .77;
       die.model.position.z = origin.z - .53;
+      if (rolling && actorPawn.diceHands) {
+        const held = elapsed < handRelease.time;
+        const flight = Math.max(0,(elapsed-handRelease.time)/(rollTiming.toss-handRelease.time));
+        const progress = 1-(1-flight)**2;
+        die.model.scale.setScalar(T.MathUtils.lerp(.19,1,progress));
+        if (held) {
+          // 손목 사이에서 손바닥 앞으로 살짝 내밀어 양손의 동작을 따라간다.
+          const [left,right] = actorPawn.diceHands;
+          left.getWorldPosition(gripPoint).lerp(right.getWorldPosition(secondHand),.5);
+          gripPoint.y += .037;
+          gripPoint.z += .028;
+          die.model.position.copy(gripPoint);
+          die.model.quaternion.copy(landed);
+          die.model.visible = elapsed >= 220;
+        } else {
+          const {x,y,z} = handRelease;
+          actorPawn.animation.model.localToWorld(gripPoint.set(x,y,z));
+          die.model.position.lerp(gripPoint,1-flight);
+          die.model.position.y = T.MathUtils.lerp(gripPoint.y,.78,flight)+.91*Math.sin(flight*Math.PI);
+          tumble.set(progress*4*Math.PI,progress*2*Math.PI,0);
+          die.model.quaternion.copy(landed).premultiply(spin.setFromEuler(tumble));
+        }
+      }
     }
     for (const [index,player] of state.players.entries()) {
       const {model,label} = pawns.get(player.name);

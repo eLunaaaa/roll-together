@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 대표 모델 미리보기. champion-preview.js가 대표, 카메라와 모션 버튼을 연결한다. -->
+<!-- 대표 모델 미리보기. champion-preview.js가 대표, 카메라와 모션·표정 버튼을 연결한다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12,5 +12,6 @@
 <main class="room"><div class="room-heading"><div><p class="crumb" id="role"></p><h1 id="champion-name">캐릭터 미리보기</h1></div></div>
 <div class="dashboard-grid"><section class="erin-stage" aria-label="캐릭터 3D 모델"><div id="erin-canvas"></div></section>
 <section class="panel erin-controls"><label for="champion-select">캐릭터</label><select id="champion-select"></select><h2>모션 재생</h2><div class="erin-motion-buttons" id="erin-motions"></div>
+<div id="champion-face" hidden><h2>얼굴 표정</h2><div class="erin-motion-buttons" id="champion-expressions"></div></div>
 <label>시점<input id="erin-angle" type="range" min="-180" max="180" value="18"></label><p id="erin-status" role="status">모델 불러오는 중…</p><p class="model-credit" id="ruby-credit" hidden>원작 <a href="https://www.blendswap.com/blends/view/93349">Dark Spyro · Dynamic123</a><br><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 비상업용 팬아트 기반</p>
 <p class="model-credit" id="mira-credit" hidden>머리카락 <a href="https://sketchfab.com/3d-models/anime-hair-8-1dfdb8070a8a42e1aab9fd38fa5630ac">Anime Hair 8 · neutralize</a><br><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 형태·재질·리깅 수정</p></section></div></main></body></html>
