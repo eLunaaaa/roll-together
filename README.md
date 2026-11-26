@@ -38,7 +38,8 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 나머지 편집용 캐릭터 모델은 [도르](src/assets/characters/Dor.blend), [루비](src/assets/characters/Ruby.blend), [핀](src/assets/characters/Finn.blend), [미라](src/assets/characters/Mira.blend), [본](src/assets/characters/Bon.blend)입니다. 모두 걷기와 달리기 액션이 들어 있습니다. 루비에는 날개와 꼬리를 움직이는 `Flutter` 액션이 있고, 미라 꼬리에는 별도의 관절이 있습니다.
 
-- 8개 편집용 모델의 공통 몸 리그는 **SebastianL**의 Simple Character (rigged)를 수정했습니다. 사람형 모델에는 원본 몸 메시의 웨이트를 사용했고, 루비의 몸과 머리, 날개와 꼬리는 새로 제작했습니다. [BlendSwap 원본](https://blendswap.com/blend/14431) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- 사람형 일곱 모델의 공통 몸 리그는 **SebastianL**의 Simple Character (rigged)를 수정했습니다. 원본 몸 메시의 웨이트를 사용했습니다. [BlendSwap 원본](https://blendswap.com/blend/14431) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- 루비의 Blender 모델, 게임 모델, 초상화와 로비 일러스트는 **Dynamic123**의 **Dark Spyro**를 바탕으로 합니다. 네발 체형을 사용하고 색, 뿔, 눈과 게임용 리그·모션을 수정했습니다. 제공된 파일의 이용 안내에 비상업용 팬아트로 표시되어 있습니다. [BlendSwap 원본](https://www.blendswap.com/blends/view/93349) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 에린·레오·미라의 얼굴 메시와 텍스처는 **DANILKO**의 Base Female Model with Anime Face를 수정했습니다. 캐릭터 키에 맞춰 얼굴 전체의 크기를 균일하게 조정했습니다. 에린은 엘프 귀와 금발, 레오는 갈색 앞머리와 열린 투구, 미라는 자두색 머리와 마녀 모자를 적용했습니다. [BlendSwap 원본](https://blendswap.com/blend/22080) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 - 브록·도르·핀의 얼굴은 MakeHuman Community의 MPFB2 2.0.18 남성 베이스와 CC0 형태 타깃을 바탕으로 제작했습니다. [MPFB2 자산 라이선스](https://github.com/makehumancommunity/mpfb2/blob/v2.0.18/LICENSE.ASSETS.md)
