@@ -1,6 +1,7 @@
 import { transcribe } from './stt.js';
 import { roundOptions, starsByPlace } from './public/series.js';
-import { characters, maxPlayers } from './public/characters.js';
+import { arenas } from './public/arenas.js';
+import { champions, characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -19,7 +20,7 @@ db.exec(`
 `);
 const rooms = new Map();
 const avatars = Object.keys(characters);
-const maps = ['island', 'meadow'];
+const maps = Object.keys(arenas);
 const week = 7 * 24 * 60 * 60;
 const library = new Map(['three.module.js', 'three.core.js'].map(file => [
   '/' + file, new URL('../node_modules/three/build/' + file, import.meta.url),
@@ -55,6 +56,17 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
+for (const module of ['champion3d', 'arenas', 'court3d', 'champion-preview']) {
+  assets.set('/' + module + '.js', [module + '.js', 'text/javascript; charset=utf-8']);
+}
+assets.set('/champion', ['champion.html', 'text/html; charset=utf-8']);
+for (const {model} of Object.values(champions)) {
+  assets.set('/champions/' + model + '.glb', ['../assets/characters/game/' + model + '.glb', 'model/gltf-binary']);
+  assets.set('/art/' + model + '.webp', ['art/' + model + '.webp', 'image/webp']);
+}
+for (const art of ['court','island','meadow']) {
+  assets.set('/art/' + art + '.webp', ['art/' + art + '.webp', 'image/webp']);
+}
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status });
 }

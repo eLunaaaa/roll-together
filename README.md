@@ -28,9 +28,9 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 ## 3D 보드
 
-[Three.js](https://threejs.org/) (MIT)로 오리지널 섬, 목장, 캐릭터, 주사위를 그립니다. WebGL 2를 사용할 수 없으면 2D 보드를 표시합니다.
+[Three.js](https://threejs.org/) (MIT)로 성 앞마당과 반짝숲, 여덟 캐릭터, 주사위를 그립니다. WebGL 2를 사용할 수 없으면 2D 보드를 표시합니다.
 
-에린의 편집용 [Blender 모델](src/assets/characters/Erin.blend)은 약 165cm·3.5등신에 맞췄습니다. 원본 몸의 관절과 웨이트를 이용하고, 금발과 엘프 귀, 숲 초록 튜닉, 망토, 활과 화살통을 에린에 맞게 제작했습니다. Blender 파일에는 걷기와 달리기 액션이 들어 있습니다. 게임 보드는 기존 KayKit 기반 에린 모델을 표시합니다.
+에린의 편집용 [Blender 모델](src/assets/characters/Erin.blend)은 약 165cm·3.5등신에 맞췄습니다. 원본 몸의 관절과 웨이트를 이용하고, 금발과 엘프 귀, 숲 초록 튜닉, 망토, 활과 화살통을 에린에 맞게 제작했습니다. Blender 파일에는 걷기와 달리기 액션이 들어 있습니다. 게임에는 편집용 모델에서 내보낸 GLB를 사용합니다.
 
 레오의 편집용 [Blender 모델](src/assets/characters/Leo.blend)은 175cm에 맞춘 인간 용사입니다. 애니풍 얼굴, 위로 올린 중세식 안면판 아래 드러나는 갈색 앞머리, 로열 블루 튜닉과 짧은 망토, 금색 방패 문장, 허리춤의 나무 검이 특징입니다. Blender 파일에서 걷기와 달리기를 재생할 수 있습니다. 투구의 `Helmet · visor control` 오브젝트에서 `Open angle` 값을 0으로 설정하면 안면판이 닫힙니다.
 

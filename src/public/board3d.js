@@ -1,6 +1,7 @@
-import * as T from '/three.module.js';
-import { erinAvatar } from './characters.js';
-import { createErin, loadErinAssets } from './erin.js';
+import * as T from 'three';
+import { champions, portraitUrl } from './characters.js';
+import { loadChampion } from './champion3d.js';
+import { buildArena } from './court3d.js';
 
 const halfTurn = Math.PI / 2;
 const faces = [
@@ -29,168 +30,38 @@ function ball(parent,color,x,y,z,sx,sy,sz) {
 function cylinder(parent,color,x,y,z,top,bottom,height,sides=24) {
   return mesh(parent,new T.CylinderGeometry(top,bottom,height,sides),color,x,y,z);
 }
-const characterModels = {
-  lime(model) {
-    // 모모는 납작한 머리와 튀어나온 두 눈으로 알아볼 수 있다.
-    const green = 0x7ab748;
-    ball(model,green,0,.38,0,.32,.27,.28);
-    ball(model,green,0,.65,.03,.44,.23,.32);
-    ball(model,0xffe7a6,0,.34,.22,.22,.18,.09);
-    for (const side of [-1,1]) {
-      ball(model,green,side*.25,.82,.08,.17,.19,.17);
-      ball(model,0xfff6dc,side*.25,.85,.207,.106,.11,.065);
-      ball(model,0x303d30,side*.25,.86,.261,.045,.063,.028);
-      ball(model,0xefad82,side*.31,.63,.256,.057,.036,.039);
-    }
-    ball(model,0x3f6332,0,.61,.345,.095,.021,.012);
-    return {foot:0x538736,width:.21};
-  },
-  berry(model) {
-    const pink = 0xf3bdc6;
-    ball(model,pink,0,.43,0,.25,.34,.24);
-    ball(model,pink,0,.79,.025,.32,.26,.28);
-    for (const side of [-1,1]) {
-      ball(model,pink,side*.15,1.10,0,.10,.29,.09).rotation.z = -side*.17;
-      ball(model,0xc56c87,side*.16,1.12,.06,.047,.19,.036).rotation.z = -side*.17;
-      ball(model,0x4a3043,side*.115,.82,.269,.038,.055,.024);
-    }
-    ball(model,0xffefe6,0,.73,.26,.105,.078,.068);
-    ball(model,0xa04f71,0,.766,.318,.04,.023,.022);
-    ball(model,0xffefe6,0,.35,-.23,.125,.125,.12);
-    ball(model,0x943b61,0,.53,.211,.235,.085,.067);
-    return {foot:0xd5869b,width:.14};
-  },
-  peach(model) {
-    const orange = 0xe58c44;
-    ball(model,orange,0,.42,0,.27,.32,.25);
-    ball(model,orange,0,.74,.03,.34,.26,.29);
-    for (const side of [-1,1]) {
-      const ear = mesh(model,new T.ConeGeometry(.135,.33,4),0xb55f34,side*.22,1.006,.015);
-      ear.rotation.z = -side*.23;
-      ball(model,0x4b342e,side*.118,.78,.284,.036,.045,.023);
-      ball(model,0xffedce,side*.107,.685,.281,.154,.097,.065);
-    }
-    ball(model,0x42332c,0,.703,.355,.053,.033,.033);
-    ball(model,orange,.29,.37,-.22,.16,.15,.36).rotation.y = -.82;
-    ball(model,0xffead1,.48,.39,-.39,.13,.125,.16).rotation.y = -.82;
-    return {foot:0x865443,width:.145};
-  },
-  blue(model) {
-    const navy = 0x405882;
-    ball(model,navy,0,.49,0,.34,.44,.29);
-    ball(model,0xfff2d8,0,.49,.222,.252,.34,.12);
-    for (const side of [-1,1]) {
-      ball(model,navy,side*.33,.47,.02,.11,.21,.098).rotation.z = side*.37;
-      ball(model,0x253451,side*.097,.675,.326,.038,.05,.03);
-    }
-    const beak = mesh(model,new T.ConeGeometry(.07,.16,4),0xf4a53e,0,.59,.35);
-    beak.rotation.x = Math.PI/2;
-    ball(model,0x8ccbd6,0,.866,-.065,.255,.082,.226).rotation.z = -.16;
-    ball(model,0xdf7761,.12,.912,-.084,.072,.062,.073);
-    return {foot:0xf2a956,width:.14};
-  },
-  cat(model) {
-    ball(model,0xa79bd0,0,.40,0,.24,.3,.26);
-    ball(model,0xa79bd0,0,.73,.04,.33,.25,.27);
-    for (const side of [-1,1]) {
-      mesh(model,new T.ConeGeometry(.13,.31,4),0x8371ae,side*.21,.99,.04).rotation.z = -side*.18;
-      ball(model,0x373044,side*.12,.77,.295,.046,.046,.028);
-      ball(model,0xffeee8,side*.073,.67,.293,.078,.055,.047);
-    }
-    ball(model,0xb46383,0,.711,.332,.041,.025,.018);
-    const tail = mesh(model,new T.TorusGeometry(.19,.055,10,18,Math.PI*1.65),0x8371ae,.26,.49,-.2);
-    tail.rotation.z = -.65;
-    return {foot:0x8371ae,width:.135};
-  },
-  bear(model) {
-    ball(model,0x9c653f,0,.45,0,.34,.36,.27);
-    ball(model,0xb67b4e,0,.79,.02,.37,.28,.27);
-    for (const side of [-1,1]) {
-      ball(model,0x9c653f,side*.29,1.005,0,.12,.12,.09);
-      ball(model,0xe4a982,side*.29,1.005,.065,.075,.075,.04);
-      ball(model,0x40352e,side*.123,.83,.269,.041,.05,.025);
-    }
-    ball(model,0xffdcac,0,.733,.259,.17,.106,.076);
-    ball(model,0x4f3b31,0,.77,.321,.08,.043,.024);
-    return {foot:0x875639,width:.17};
-  },
-  duck(model) {
-    ball(model,0xf9db69,0,.38,-.05,.34,.26,.38);
-    ball(model,0xf9db69,0,.703,.16,.25,.25,.25);
-    for (const side of [-1,1]) {
-      ball(model,0xeeb54a,side*.27,.41,-.08,.11,.16,.23);
-      ball(model,0x484237,side*.1,.75,.375,.036,.048,.025);
-    }
-    ball(model,0xe99137,0,.66,.405,.15,.068,.135);
-    ball(model,0xf9db69,0,.44,-.34,.14,.14,.19).rotation.x = -.5;
-    return {foot:0xe99137,width:.16};
-  },
-  octopus(model) {
-    ball(model,0xed877b,0,.51,0,.34,.37,.31);
-    ball(model,0xe67b72,0,.209,0,.227,.13,.214);
-    const arms = [];
-    for (let index=0; index<8; index++) {
-      const angle = (index+.5)*Math.PI/4;
-      const root = new T.Group();
-      root.position.set(Math.sin(angle)*.116,.185,Math.cos(angle)*.116);
-      root.rotation.y = angle;
-      model.add(root);
-      const arm = ball(root,0xe67b72,0,0,.083,.083,.072,.174);
-      arm.rotation.x = .18;
-      arms.push(root);
-    }
-    for (const side of [-1,1]) {
-      ball(model,0x532e43,side*.115,.57,.286,.043,.056,.025);
-      ball(model,0xf8baaa,side*.18,.473,.263,.055,.031,.027);
-    }
-    ball(model,0x5b3744,0,.48,.31,.047,.024,.012);
-    return {arms};
-  },
-};
 function token(scene,avatar) {
   const model = new T.Group();
   scene.add(model);
-  if (avatar === erinAvatar) {
-    const pawn = {model};
-    let disposed = false;
-    pawn.ready = loadErinAssets().then(assets => {
-      if (disposed) return;
-      pawn.animation = createErin(assets);
-      pawn.animation.model.scale.setScalar(.68);
-      pawn.animation.play('Idle_A');
-      model.add(pawn.animation.model);
-    }).catch(error => {
-      if (disposed) return;
-      console.error('Could not load Erin animation assets', error);
-      characterModels[avatar](model);
-    });
-    pawn.dispose = () => {
-      disposed = true;
-      pawn.animation?.model.removeFromParent();
-      pawn.animation?.dispose();
-    };
-    return pawn;
-  }
-  const {foot,width,arms} = characterModels[avatar](model);
-  if (arms) return {model,arms};
-  const left = ball(model,foot,-width,.105,.065,.12,.085,.16);
-  const right = ball(model,foot,width,.105,.065,.12,.085,.16);
-  return {model,left,right};
-}
-function decorate(scene, meadow) {
-  const grass = meadow ? 0xc4d874 : 0xa8d58c;
-  const base = meadow ? 0xaf805e : 0x5b9e81;
-  cylinder(scene,base,0,-.61,0,6.15,5.4,.95,56).scale.z=.65;
-  cylinder(scene,grass,0,-.16,0,6.22,6.12,.34,56).scale.z=.65;
-  for (const [x,z,height] of [[-4.55,-1.12,1],[4.5,-1.25,1.15],[-3.1,-2.65,.86],[3.05,2.45,.76]]) {
-    cylinder(scene,0x9b6745,x,.4,z,.09,.13,.8);
-    ball(scene,meadow?0x86ad49:0x56ad77,x,height,z,.4,.54,.4);
-    ball(scene,meadow?0xa7c64d:0x76c783,x+.21,height-.13,z+.1,.29,.35,.32);
-  }
-  for (const [x,z] of [[-4.9,1],[-2.8,2.65],[1.7,-2.8],[5,.6],[-.7,2.9]]) {
-    ball(scene,0x7ab478,x,.19,z,.3,.23,.28);
-    for (let i=0;i<3;i++) ball(scene,i%2?0xf59f94:0xffdf62,x+i*.12-.12,.37,z,.063,.05,.06);
-  }
+  const pawn = {model};
+  let disposed = false;
+  // A portrait stays visible during loading and on a failed model request.
+  const card = new T.Sprite(new T.SpriteMaterial({color:0xe9cc96}));
+  card.position.y=.46;
+  card.scale.set(.55,.65,1);
+  model.add(card);
+  const portrait = new T.TextureLoader().load(portraitUrl(avatar), texture => {
+    if (disposed) return;
+    texture.colorSpace=T.SRGBColorSpace;
+    card.material.map=texture;
+    card.material.color.set(0xffffff);
+    card.material.needsUpdate=true;
+  });
+  pawn.ready = loadChampion(avatar).then(champion => {
+    if (disposed) return champion.dispose();
+    pawn.animation = champion;
+    champion.model.scale.setScalar(.68);
+    model.add(champion.model);
+    card.visible=false;
+  }).catch(error => console.warn('대표 모델을 불러오지 못했어요.',error));
+  pawn.dispose = () => {
+    disposed=true;
+    pawn.animation?.dispose();
+    card.removeFromParent();
+    card.material.dispose();
+    portrait.dispose();
+  };
+  return pawn;
 }
 function makeDie(scene) {
   const model = new T.Group();
@@ -208,7 +79,7 @@ function makeDie(scene) {
   return {model,orientations};
 }
 
-export function createBoardScene(map, route, viewer) {
+export function createBoardScene(map, viewer) {
   const meadow = map === 'meadow';
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false});
   const canvas = renderer.domElement;
@@ -219,7 +90,7 @@ export function createBoardScene(map, route, viewer) {
   canvas.addEventListener('webglcontextrestored', () => canvas.parentElement?.classList.add('has-3d'));
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   const scene = new T.Scene();
-  scene.background = new T.Color(meadow ? 0xfeebbe : 0xbce6e4);
+  scene.background = new T.Color(meadow ? 0xcde4f8 : 0xc9eee8);
   const camera = new T.OrthographicCamera(-7,7,4,-4,.1,60);
   const cameraOffset = new T.Vector3(3.9,7.4,9);
   const cameraTarget = new T.Vector3();
@@ -233,17 +104,7 @@ export function createBoardScene(map, route, viewer) {
   const sun = new T.DirectionalLight(0xfff3d5,2);
   sun.position.set(-4,8,5);
   scene.add(sun);
-  decorate(scene,meadow);
-  const points = route.map(([x,z]) => new T.Vector3((x-2.5)*1.42,.28,(z-1)*1.48));
-  points.forEach(({x,y,z}, index) => {
-    const top = index === 0 ? 0xb3e0f6 : index === points.length-1 ? 0xf28c8a : 0xffdc91;
-    cylinder(scene,0xac8351,x,y-.17,z,.61,.67,.25);
-    cylinder(scene,top,x,y-.07,z,.62,.64,.14);
-    if (index === points.length-1) {
-      cylinder(scene,0xfcf3db,x-.31,.66,z,.028,.028,.76,10);
-      mesh(scene,new T.BoxGeometry(.31,.22,.035),0xe77072,x-.16,.95,z);
-    }
-  });
+  const points = buildArena(scene,map);
   const die = makeDie(scene);
   die.model.visible = false;
   die.model.quaternion.copy(die.orientations.get(1));
@@ -286,29 +147,13 @@ export function createBoardScene(map, route, viewer) {
       const crowd = state.players.length > 4;
       pawn.model.position.x += crowd ? (index % 4 - 1.5) * .31 : (index % 2 ? .24 : -.24);
       pawn.model.position.z += index < (crowd ? 4 : 2) ? -.22 : .22;
-      const swing = travelling ? Math.sin(fraction*Math.PI*2)*.095 : 0;
       if (pawn.animation) {
-        if (travelling && elapsed < rollDuration) {
-          pawn.animation.play('Throw', {speed:2.4, loop:false, fade:.065});
-        } else if (travelling) {
-          pawn.animation.play('Walking_A', {speed:2.8, fade:.08});
-        } else {
-          pawn.animation.play('Idle_A');
-        }
+        pawn.animation.play(travelling ? (elapsed < rollDuration ? 'Throw' : 'Walk') : 'Standing');
         pawn.animation.update(reduceMotion.matches ? 0 : delta);
-      } else if (pawn.arms) {
-        // 다리 끝만 움직이도록 몸 안에 고정된 뿌리를 회전한다.
-        pawn.arms.forEach((root,index) => {
-          root.rotation.x = (index % 2 ? -1 : 1) * swing * 1.6;
-        });
-      } else if (pawn.left) {
-        pawn.left.position.z = .065 + swing;
-        pawn.right.position.z = .065 - swing;
       }
       if (travelling && fraction > 0) {
         const direction = destination.clone().sub(points[current]);
         pawn.model.rotation.y = Math.atan2(direction.x,direction.z);
-        if (player.avatar !== erinAvatar) pawn.model.position.y += Math.sin(fraction*Math.PI)*.13;
       } else pawn.model.rotation.y = .27;
     }
     const focus = pawns.get(actor)?.model;
@@ -337,7 +182,7 @@ export function createBoardScene(map, route, viewer) {
     for (const [index,player] of state.players.entries()) {
       const {model,label} = pawns.get(player.name);
       projected.copy(model.position);
-      projected.y += player.avatar === 'berry' ? 1.50 : player.avatar === erinAvatar ? 1.42 : 1.27;
+      projected.y += champions[player.avatar].height * .68 + .09;
       projected.project(camera);
       const visible = Math.abs(projected.x)<.96 && Math.abs(projected.y)<.91;
       label.hidden = !visible;
@@ -412,7 +257,7 @@ export function createPodiumScene(container,winners) {
   const canvas = renderer.domElement;
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   const scene = new T.Scene();
-  scene.background = new T.Color(0x172f43);
+  scene.background = new T.Color(0xbcdde9);
   const camera = new T.OrthographicCamera(-4,4,2.6,-2.6,.1,50);
   camera.position.set(.35,3.45,10);
   camera.lookAt(0,1.08,0);
@@ -420,8 +265,8 @@ export function createPodiumScene(container,winners) {
   const key = new T.DirectionalLight(0xfff0c0,2.5);
   key.position.set(-3,5,4);
   scene.add(key);
-  cylinder(scene,0x365a61,0,-.17,0,3.46,3.56,.33,64).scale.z=.7;
-  cylinder(scene,0x678986,0,-.015,0,3.26,3.28,.12,64).scale.z=.68;
+  cylinder(scene,0x597a8d,0,-.17,0,3.46,3.56,.33,64).scale.z=.7;
+  cylinder(scene,0x75aa98,0,-.015,0,3.26,3.28,.12,64).scale.z=.68;
 
   const metals = [0xf9be4f,0xc9dce6,0xd38e58];
   const heights = [1.22,.77,.49];
@@ -455,7 +300,7 @@ export function createPodiumScene(container,winners) {
     lastFrame = time;
     for (const pawn of podiumPawns) {
       if (!pawn.animation || reduced) continue;
-      pawn.animation.play('Cheering', {loop:false});
+      pawn.animation.play('Salute');
       pawn.animation.update(delta);
     }
     if (!reduced) awards.forEach((cup,index) => { cup.rotation.y = Math.sin(time*.0016+index)*.36; });

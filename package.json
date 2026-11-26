@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "check": "node --check src/server.js && node --check src/public/app.js && node --check src/public/board3d.js && node --check src/public/erin.js && node --check src/public/erin-preview.js && node --check src/public/pose-test.js && node --check src/stt.js && node --check src/public/stt-test.js",
+    "check": "node --check src/server.js && node --check src/public/app.js && node --check src/public/board3d.js && node --check src/public/erin.js && node --check src/public/erin-preview.js && node --check src/public/pose-test.js && node --check src/stt.js && node --check src/public/stt-test.js && node --check src/public/champion3d.js && node --check src/public/champion-preview.js && node --check src/public/arenas.js && node --check src/public/court3d.js",
     "test": "node --test src/test/*.test.js",
     "setup:pose": "node scripts/setup-pose.js",
     "setup:stt": "node scripts/setup-stt.js"
