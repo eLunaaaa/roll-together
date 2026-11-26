@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>미니게임 연습 · Roll Together</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/three.module.js","three/addons/":"/three-addons/"}}</script>
+<script type="module" src="/practice.js"></script>
+<script type="module" src="/pose/test.js"></script>
+</head>
+<body>
+
+<main class="room pose-test">
+  <div class="room-heading"><div><label>연습 종목<select id="game"></select></label><p id="instruction"></p></div></div>
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="pose-preview"><video playsinline muted hidden></video><canvas aria-hidden="true"></canvas><p class="pose-placeholder">카메라를 켜면 여기에 영상이 표시돼요.</p></div>
+      <div class="row"><button id="pose-toggle" class="primary">카메라 켜기</button><span id="pose-status" role="status">대기 중</span></div>
+    </section>
+    <section class="panel">
+      <div id="practice-model" aria-label="내 동작을 따라 하는 캐릭터"></div><p id="tracking"></p>
+      <strong role="status" id="progress">카메라를 켜고 연습을 시작하세요.</strong><button id="again">다시 연습</button>
+    </section>
+  </div>
+</main>
+</body></html>

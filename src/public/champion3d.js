@@ -77,3 +77,35 @@ export async function loadChampion(id) {
     },
   };
 }
+
+// 카메라의 3D 관절 방향을 모델의 기본 자세 기준으로 변환한다.
+export function practiceRig(model, dragon) {
+  const bones = new Map();
+  model.traverse(b => { if (b.isBone) bones.set(b.name,b); });
+  const links = [];
+  for (const [side,offset] of [['L',0],['R',1]]) {
+    const joints = dragon ? [[offset ? 'Bone085' : 'Bone042',11,15]]
+      : [['Upper_Arm'+side,11,13],['Lower_Arm'+side,13,15]];
+    for (const [name,a,b] of joints) {
+      const bone = bones.get(name);
+      const child = bone?.children.find(o => o.isBone);
+      if (child) links.push({bone,rest:bone.quaternion.clone(),axis:child.position.clone().normalize(),a:a+offset,b:b+offset,offset});
+    }
+  }
+  return (points,world) => {
+    for (const {bone,rest,axis,a,b,offset} of links) {
+      bone.quaternion.copy(rest);
+      if (!(points?.[a]?.visibility >= .55 && points?.[b]?.visibility >= .55 && world?.[a] && world?.[b])) continue;
+      const from=world[a], to=world[b];
+      if (dragon) {
+        const lift = Math.atan2(from.y-to.y,Math.abs(to.x-from.x)+.02);
+        bone.rotateZ((offset ? -1 : 1)*lift*.45);
+      } else {
+        const direction = new T.Vector3(to.x-from.x,from.y-to.y,from.z-to.z);
+        if (direction.lengthSq()<.00001) continue;
+        direction.normalize().applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert());
+        bone.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(rest),direction));
+      }
+    }
+  };
+}

@@ -12,6 +12,7 @@ let stream, detector, frame, operation = 0;
 let lastVideoTime, lastInference, lastTable;
 
 function coordinates(world, image) {
+  if (!table) return;
   table.innerHTML = joints.map(([index,name]) => {
     const point = world?.[index];
     const visibility = image?.[index]?.visibility;
@@ -50,6 +51,7 @@ function draw(landmarks) {
 
 function stop(message = '카메라 꺼짐') {
   operation++;
+  document.dispatchEvent(new CustomEvent('pose-frame'));
   cancelAnimationFrame(frame);
   stream?.getTracks().forEach(track => track.stop());
   stream = undefined;
@@ -71,6 +73,7 @@ function processFrame(now) {
       const result = detector.detectForVideo(video,now);
       const image = result.landmarks[0];
       draw(image);
+      document.dispatchEvent(new CustomEvent('pose-frame',{detail:{points:image,world:result.worldLandmarks[0],now}}));
       if (now-lastTable >= 150) {
         lastTable = now;
         coordinates(result.worldLandmarks[0],image);

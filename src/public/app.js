@@ -67,6 +67,19 @@ function stopCamera() {
   localStream = undefined;
   camera.srcObject = null;
 }
+const practiceDialog = document.createElement('dialog');
+practiceDialog.className = 'practice-dialog';
+practiceDialog.setAttribute('aria-label','미니게임 연습');
+document.body.append(practiceDialog);
+practiceDialog.addEventListener('close',() => practiceDialog.replaceChildren());
+window.addEventListener('message',event => {
+  if (event.origin === location.origin && event.source === practiceDialog.querySelector('iframe')?.contentWindow && event.data === 'close-practice') practiceDialog.close();
+});
+function openPractice() {
+  const avatar = room.players.find(p => p.name === profile.name)?.avatar || 'lime';
+  practiceDialog.innerHTML = `<form method="dialog"><strong>미니게임 연습</strong><button autofocus>닫기</button></form><iframe title="개인 연습장" allow="camera" src="/practice?id=${avatar}"></iframe>`;
+  practiceDialog.showModal();
+}
 const selectionDialog = document.createElement('dialog');
 selectionDialog.className = 'selection-dialog';
 selectionDialog.setAttribute('aria-labelledby', 'selection-title');
@@ -160,7 +173,7 @@ function lobby() {
   const host = room.host === profile.name;
   const stage = step === 'options' && host;
   const friends = profile.links.filter(link => link.accepted).map(link => link.sender === profile.name ? link.receiver : link.sender);
-  return `<main class="room"><div class="room-heading"><div><div class="crumb">${stage ? '방 설정' : '캐릭터 선택'} · ${room.players.length}/${room.limit}명</div><h1>${stage ? '경기장 설정' : '대표 선택'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="panel">${stage ? `<form id="options"><div class="map-grid">${Object.entries(arenas).map(([key,arena]) => `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><img class="map-preview" src="/art/${key}.webp" alt=""><strong>${arena.name}</strong><small>${arena.description}</small></label>`).join('')}</div><label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number => `<option ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}</option>`).join('')}</select></label><label>전체 판수<select name="roundCount">${roundOptions.map(count => `<option value="${count}" ${count === room.roundCount ? 'selected' : ''}>${count}판</option>`).join('')}</select></label><label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}> 파티 미션 옵션</label><button class="primary">캐릭터 고르기</button></form>` : `<div class="avatars">${Object.entries(characters).map(([key,label]) => `<button class="avatar tone-${key} ${self.avatar === key ? (self.ready ? 'selected locked' : 'selected') : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${portrait(key)}<strong>${label}</strong>${self.avatar === key && self.ready ? '<span class="avatar-lock">✓ 준비 완료</span>' : ''}</button>`).join('')}<button class="avatar avatar-random" data-action="avatar" data-value="random">${die(5)}<strong>랜덤</strong></button></div><div class="row"><button class="primary" data-action="ready" ${self.avatar ? '' : 'disabled'}>${self.ready ? '준비 취소' : '준비하기'}</button>${host ? '<button data-action="options">맵과 옵션</button>' : ''}</div><p class="muted">2명 이상이 모이고 모두 준비되면 시작해요.</p>`}</section><aside class="panel"><h2>${arenas[room.map].name}</h2><p class="room-summary">총 ${room.roundCount}판 · ${room.players.filter(member => member.ready).length}/${room.players.length}명 준비</p><ul class="people">${room.players.map(player => `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot">?</i>'}<span><b>${escape(player.name)}</b><small>${player.name === room.host ? '방장 · ' : ''}${characters[player.avatar] || '선택 중'}</small></span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기'}</strong></li>`).join('')}</ul>${cameraPanel()}${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.filter(name => !room.players.some(player => player.name === name)).map(name => `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`).join('')}</ul>` : ''}</aside></div></main>`;
+  return `<main class="room"><div class="room-heading"><div><div class="crumb">${stage ? '방 설정' : '캐릭터 선택'} · ${room.players.length}/${room.limit}명</div><h1>${stage ? '경기장 설정' : '대표 선택'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="panel">${stage ? `<form id="options"><div class="map-grid">${Object.entries(arenas).map(([key,arena]) => `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><img class="map-preview" src="/art/${key}.webp" alt=""><strong>${arena.name}</strong><small>${arena.description}</small></label>`).join('')}</div><label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number => `<option ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}</option>`).join('')}</select></label><label>전체 판수<select name="roundCount">${roundOptions.map(count => `<option value="${count}" ${count === room.roundCount ? 'selected' : ''}>${count}판</option>`).join('')}</select></label><label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}> 파티 미션 옵션</label><button class="primary">캐릭터 고르기</button></form>` : `<div class="avatars">${Object.entries(characters).map(([key,label]) => `<button class="avatar tone-${key} ${self.avatar === key ? (self.ready ? 'selected locked' : 'selected') : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${portrait(key)}<strong>${label}</strong>${self.avatar === key && self.ready ? '<span class="avatar-lock">✓ 준비 완료</span>' : ''}</button>`).join('')}<button class="avatar avatar-random" data-action="avatar" data-value="random">${die(5)}<strong>랜덤</strong></button></div><div class="row"><button class="primary" data-action="ready" ${self.avatar ? '' : 'disabled'}>${self.ready ? '준비 취소' : '준비하기'}</button>${host ? '<button data-action="options">맵과 옵션</button>' : ''}</div><p class="muted">2명 이상이 모이고 모두 준비되면 시작해요.</p>`}</section><aside class="panel"><h2>${arenas[room.map].name}</h2><p class="room-summary">총 ${room.roundCount}판 · ${room.players.filter(member => member.ready).length}/${room.players.length}명 준비</p><ul class="people">${room.players.map(player => `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot">?</i>'}<span><b>${escape(player.name)}</b><small>${player.name === room.host ? '방장 · ' : ''}${characters[player.avatar] || '선택 중'}</small></span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기'}</strong></li>`).join('')}</ul><button data-action="practice">미니게임 연습</button>${cameraPanel()}${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.filter(name => !room.players.some(player => player.name === name)).map(name => `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`).join('')}</ul>` : ''}</aside></div></main>`;
 }
 let boardScene, boardCode, board3d, webglUnavailable = false;
 function syncBoardScene(animated) {
@@ -249,6 +262,7 @@ function results() {
   </div><button class="primary" data-action="ranking">확인</button></main>`;
 }
 function render() {
+  if (practiceDialog.open && room?.phase !== 'lobby') practiceDialog.close();
   if (selectionDialog.open && (room?.phase !== 'lobby' || room.code !== selection?.roomCode)) selectionDialog.close();
   const roundKey = room ? room.code + ':' + room.round : undefined;
   if (activeRound !== roundKey) {
@@ -322,6 +336,7 @@ app.addEventListener('click', event => {
   const {action,value} = button.dataset;
   run(async () => {
     switch (action) {
+      case 'practice': return openPractice();
       case 'password': {
         const input = button.previousElementSibling;
         const show = input.type === 'password';

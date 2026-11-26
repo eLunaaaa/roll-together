@@ -59,3 +59,9 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 [whisper.cpp 공식 저장소](https://github.com/ggml-org/whisper.cpp)
 
 공통 3D 캐릭터 모션은 Kay Lousberg의 KayKit Character Animations Free 1.1(CC0)을 사용하도록 준비했습니다. 포함 파일과 후보 클립은 [모션 목록](src/assets/animations/kaykit/README.md)에 정리했습니다.
+
+## 미니게임 연습
+
+방의 **미니게임 연습** 버튼에서 종목을 고른 뒤 카메라를 켭니다. 대표를 고르기 전에는 에린으로 연습합니다. 양손 들기는 두 손목을 어깨 위로 1초간 유지하면 성공합니다. 사람형은 양팔 방향, 루비는 양팔 높이를 날개에 반영합니다. 연습 결과는 해당 브라우저에서만 처리합니다.
+
+새 종목은 `src/public/minigames/`에 소문자·숫자·하이픈으로 이름을 붙인 JS 파일을 만들고 `registry.js`의 `games`에 등록합니다. 서버를 다시 시작하면 연습 목록에 나타납니다. 기존 `hand-raise.js`처럼 종목별 `id`, `title`, `instruction`, `create()`를 내보냅니다. `create()`는 연습을 시작하거나 재시작할 때마다 호출됩니다. 반환한 객체의 `update({points, world, now})`는 화면 관절점, 3D 추정 관절점, 밀리초 시각을 받아 안내 문구를 반환합니다. 미검출·카메라 종료 시 관절점이 비어 있으므로 연속 동작의 타이머를 초기화합니다. 자원을 할당한 종목은 `dispose()`를 구현합니다.

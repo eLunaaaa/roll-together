@@ -4,7 +4,7 @@ import { arenas } from './public/arenas.js';
 import { champions, characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
@@ -60,6 +60,11 @@ const assets = new Map([
 for (const module of ['champion3d', 'arenas', 'court3d', 'champion-preview']) {
   assets.set('/' + module + '.js', [module + '.js', 'text/javascript; charset=utf-8']);
 }
+for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) {
+  if (/^[a-z0-9-]+\.js$/.test(name)) assets.set('/minigames/'+name,['minigames/'+name,'text/javascript']);
+}
+assets.set('/practice',['practice.html','text/html; charset=utf-8']);
+assets.set('/practice.js',['practice.js','text/javascript']);
 assets.set('/champion', ['champion.html', 'text/html; charset=utf-8']);
 for (const {model} of Object.values(champions)) {
   assets.set('/champions/' + model + '.glb', ['../assets/characters/game/' + model + '.glb', 'model/gltf-binary']);
