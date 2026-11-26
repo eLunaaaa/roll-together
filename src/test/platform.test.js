@@ -70,6 +70,7 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const totals = new Map(members.map(member => [member.name,0]));
   for (const round of [1,2]) {
     const finishOrder = [];
+    let groupSessions = 0;
     while (room.phase === 'game') {
       const player = players[room.turn];
       assert.ok(room.players[room.turn].position < 11, 'finished players no longer take turns');
@@ -79,7 +80,28 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
       assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
       await request(player, roomPath+'/roll', {serial, round}, 409);
       assert.deepEqual(await request(guest, roomPath), room);
+      if (room.phase === 'practice') {
+        groupSessions++;
+        const token = {round,serial:room.roll.serial};
+        assert.equal(token.serial,8);
+        const turn = room.turn;
+        await request(host, roomPath+'/miniresult',{...token,result:'complete'},409);
+        for (const user of members.slice(0,-1)) assert.equal((await request(user,roomPath+'/miniready',{...token,ready:true})).phase,'practice');
+        await request(host,roomPath+'/miniready',{...token,ready:false});
+        await request(members.at(-1),roomPath+'/miniready',{...token,ready:true});
+        room = await request(host,roomPath+'/miniready',{...token,ready:true});
+        assert.equal(room.phase,'minigame');
+        await request(host,roomPath+'/miniready',{...token,ready:true},409);
+        await request(players[turn],roomPath+'/roll',token,409);
+        await request(host,roomPath+'/miniresult',{...token,round:round-1,result:'complete'},409);
+        for (const user of members.slice(0,-1)) assert.equal((await request(user,roomPath+'/miniresult',{...token,result:'complete'})).phase,'minigame');
+        room = await request(members.at(-1),roomPath+'/miniresult',{...token,result:'skip'});
+        assert.equal(room.phase,'game');
+        assert.equal(room.turn,turn);
+        assert.equal(room.roll.serial,token.serial);
+      }
     }
+    assert.equal(groupSessions,1);
     const remaining = room.players.filter(player => player.position < 11);
     assert.equal(remaining.length, 1);
     assert.equal(finishOrder.length, 7);

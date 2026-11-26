@@ -187,7 +187,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/rooms') {
       let code;
       do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
-      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:3, standings:[]};
+      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, groupPractice:true, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:3, standings:[]};
       rooms.set(code, room);
       return json(res, room);
     }
@@ -216,9 +216,24 @@ const server = createServer(async (req, res) => {
       }
       return json(res, {});
     }
-    if (action === 'next') {
+    if (action === 'miniready' || action === 'miniresult') {
+      const mini = room.minigame;
+      const practice = action === 'miniready';
+      if (!mini || room.phase !== (practice ? 'practice' : 'minigame') || input.round !== room.round || input.serial !== mini.serial) fail('이미 바뀐 미니게임 단계예요.',409);
+      const member = mini.members.find(entry => entry.name === name);
+      if (practice) {
+        if (typeof input.ready !== 'boolean') fail('준비 상태를 확인해 주세요.');
+        member.ready = input.ready;
+        if (mini.members.every(entry => entry.ready)) room.phase = 'minigame';
+      } else {
+        if (!['complete','skip'].includes(input.result)) fail('미니게임 결과를 확인해 주세요.');
+        member.result ??= input.result;
+        if (mini.members.every(entry => entry.result)) room.phase = 'game';
+      }
+    } else if (action === 'next') {
       if (room.host !== name) fail('방장만 다음 판을 시작할 수 있어요.', 403);
       if (room.phase !== 'finished' || room.round >= room.roundCount || input.round !== room.round) fail('다음 판을 시작할 수 없어요.', 409);
+      delete room.minigame;
       room.round++;
       room.phase = 'game';
       room.ranking = [];
@@ -254,15 +269,20 @@ const server = createServer(async (req, res) => {
         do {
           room.turn = (room.turn + 1) % room.players.length;
         } while (room.players[room.turn].position === 11);
+        if (room.groupPractice && room.roll.serial === room.players.length) {
+          room.phase = 'practice';
+          room.minigame = {game:'hand-raise',serial:room.roll.serial,members:room.players.map(({name}) => ({name,ready:false,result:null}))};
+        }
       }
     } else {
       if (room.phase !== 'lobby') fail('이미 게임이 시작됐어요.', 409);
       if (action === 'options') {
         if (room.host !== name) fail('방장만 옵션을 바꿀 수 있어요.', 403);
         if (!maps.includes(input.map) || (!Number.isInteger(input.limit) || input.limit < 2 || input.limit > maxPlayers) || input.limit < room.players.length) fail('맵 또는 정원을 확인해 주세요.');
+        if (input.groupPractice !== undefined && typeof input.groupPractice !== 'boolean') fail('단체 미니게임 옵션을 확인해 주세요.');
         const roundCount = input.roundCount ?? room.roundCount;
         if (!roundOptions.includes(roundCount)) fail('판수는 1~5판에서 골라 주세요.');
-        Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true, roundCount});
+        Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true, groupPractice:input.groupPractice ?? room.groupPractice, roundCount});
         room.players.forEach(member => { member.ready = false; });
       } else if (action === 'avatar') {
         const available = avatars.filter(avatar => !room.players.some(member => member !== player && member.avatar === avatar));

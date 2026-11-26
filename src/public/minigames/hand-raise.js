@@ -4,6 +4,7 @@ export const handRaise = {
   create() {
     let start, complete = false;
     return {
+      get complete() { return complete; },
       update({points, now}) {
         if (complete) return '연습 성공!';
         const visible = [11,12,13,14,15,16].every(i => points?.[i]?.visibility >= .55);
