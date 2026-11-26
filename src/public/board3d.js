@@ -1,3 +1,7 @@
+/**
+ * 서버 방 상태를 받아 3D 보드와 시상대를 그린다.
+ * 보드에서는 주사위 회전, 말의 경로 이동, 내 시점과 다른 참가자 관전을 처리한다. 화면이 바뀌면 렌더러를 정리한다.
+ */
 import * as T from 'three';
 import { champions, portraitUrl } from './characters.js';
 import { loadChampion } from './champion3d.js';
@@ -17,20 +21,44 @@ const pips = {
   6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]],
 };
 
+/**
+ * 도형과 단색 재질로 메시를 만들어 부모에 추가한다.
+ * @param {import("three").Object3D} parent 메시를 붙일 객체.
+ * @param {import("three").BufferGeometry} geometry 메시 도형.
+ * @param {number} color RGB 색상값.
+ * @param {number} x 부모 기준 X 좌표.
+ * @param {number} y 부모 기준 높이.
+ * @param {number} z 부모 기준 Z 좌표.
+ * @returns {import("three").Mesh} 장면에 추가한 메시.
+ */
 function mesh(parent, geometry, color, x, y, z) {
   const model = new T.Mesh(geometry, new T.MeshStandardMaterial({color, roughness:.8}));
   model.position.set(x,y,z);
   parent.add(model);
   return model;
 }
+/**
+ * 지정한 위치에 구를 추가한다. parent는 부모, color는 RGB 색상값, x/y/z는 부모 좌표, sx/sy/sz는 각 축의 크기다.
+ * @returns {import("three").Mesh} 크기를 조정한 구 메시.
+ */
 function ball(parent,color,x,y,z,sx,sy,sz) {
   const model = mesh(parent,new T.SphereGeometry(1,16,12),color,x,y,z);
   model.scale.set(sx,sy,sz);
   return model;
 }
+/**
+ * 지정한 위치에 원기둥을 추가한다. parent는 부모, color는 색상, x/y/z는 부모 좌표다. top과 bottom은 반지름, height는 높이, sides는 둘레 분할 수다.
+ * @returns {import("three").Mesh} 원기둥 메시.
+ */
 function cylinder(parent,color,x,y,z,top,bottom,height,sides=24) {
   return mesh(parent,new T.CylinderGeometry(top,bottom,height,sides),color,x,y,z);
 }
+/**
+ * 초상화로 말의 자리를 표시하고 모델이 준비되면 GLB로 교체한다.
+ * @param {import("three").Scene} scene 말을 추가할 장면.
+ * @param {string} avatar 대표 ID.
+ * @returns {{model:import("three").Group, ready:Promise, dispose:Function}} 말 그룹, 로딩 완료 신호와 정리 함수.
+ */
 function token(scene,avatar) {
   const model = new T.Group();
   scene.add(model);
@@ -70,6 +98,11 @@ function token(scene,avatar) {
   };
   return pawn;
 }
+/**
+ * 6면 주사위와 각 눈금을 위로 올리는 회전을 만든다.
+ * @param {import("three").Scene} scene 주사위를 넣을 장면.
+ * @returns {{model:import("three").Group,orientations:Map<number,import("three").Quaternion>}} 모델과 눈금별 목표 회전.
+ */
 function makeDie(scene) {
   const model = new T.Group();
   scene.add(model);
@@ -86,6 +119,12 @@ function makeDie(scene) {
   return {model,orientations};
 }
 
+/**
+ * 경기장, 카메라, 말 렌더 루프를 만든다. 클라이언트에서는 서버가 정한 눈금과 위치를 받아 연출한다.
+ * @param {string} map 경기장 ID.
+ * @param {string} viewer 이 화면을 보는 플레이어 이름.
+ * @returns {{attach:Function,update:Function,dispose:Function}} 캔버스 연결, 상태 반영, 자원 해제 API.
+ */
 export function createBoardScene(map, viewer) {
   const meadow = map === 'meadow';
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false});
@@ -131,6 +170,7 @@ export function createBoardScene(map, viewer) {
     camera.updateProjectionMatrix();
     renderer.setSize(width,height,false);
   });
+  // 프레임마다 눈금 공개와 말 이동을 같은 경과 시간에서 계산한다. 완주한 사용자는 현재 차례를 관전한다.
   renderer.setAnimationLoop(time => {
     if (!state || !canvas.isConnected || renderer.getContext().isContextLost()) return;
     const delta = lastFrame == null ? 0 : Math.min((time-lastFrame)/1000, .1);
@@ -213,12 +253,22 @@ export function createBoardScene(map, viewer) {
     renderer.render(scene,camera);
   });
   return {
+    /**
+     * 보드 화면을 다시 그렸을 때 기존 캔버스와 이름표를 새 DOM에 연결한다.
+     * @param {HTMLElement} container 보드 영역.
+     */
     attach(container) {
       resize.disconnect();
       container.append(canvas,overlay);
       if (!renderer.getContext().isContextLost()) container.classList.add('has-3d');
       resize.observe(container);
     },
+    /**
+     * 서버 스냅샷을 반영하고 새 주사위 기록이 있으면 연출 시작 시각을 기록한다.
+     * @param {object} next 참가자와 위치를 포함한 방 상태.
+     * @param {object
+     * null} roll 새 주사위 기록 또는 null.
+     */
     update(next, roll) {
       for (const player of next.players) {
         if (pawns.has(player.name)) continue;
@@ -234,6 +284,9 @@ export function createBoardScene(map, viewer) {
         started = performance.now();
       }
     },
+    /**
+     * 렌더 루프와 크기 감시를 종료하고 말과 장면의 GPU 자원을 해제한다.
+     */
     dispose() {
       resize.disconnect();
       renderer.setAnimationLoop(null);
@@ -249,6 +302,15 @@ export function createBoardScene(map, viewer) {
   };
 }
 
+/**
+ * 색상에 맞춘 손잡이 컵 트로피를 추가한다.
+ * @param {import("three").Scene} scene 트로피를 넣을 장면.
+ * @param {number} x 좌우 위치.
+ * @param {number} y 높이.
+ * @param {number} z 앞뒤 위치.
+ * @param {number} color 금속 RGB 색상값.
+ * @returns {import("three").Group} 트로피 전체를 담은 그룹.
+ */
 function trophy(scene,x,y,z,color) {
   const cup = new T.Group();
   cup.position.set(x,y,z);
@@ -269,6 +331,12 @@ function trophy(scene,x,y,z,color) {
   return cup;
 }
 
+/**
+ * 순위대로 대표, 단상과 트로피를 배치하고 승리 애니메이션을 재생한다.
+ * @param {HTMLElement} container 시상대 캔버스를 넣을 영역.
+ * @param {{avatar:string}[]} winners 순위 순서로 정렬한 최대 세 명.
+ * @returns {{dispose:Function}} 시상대 렌더러와 자원을 정리하는 API.
+ */
 export function createPodiumScene(container,winners) {
   const renderer = new T.WebGLRenderer({antialias:true});
   const canvas = renderer.domElement;

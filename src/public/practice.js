@@ -1,3 +1,8 @@
+/**
+ * 개인·단체 미니게임 화면. 종목의 판정 세션과 3D 캐릭터를 초기화한다.
+ * pose-test.js의 pose-frame 이벤트를 받아 내 모델의 자세와 종목의 판정을 각각 갱신한다.
+ * 단체 모드에서는 부모 화면이 현재 단계를 전달하고, 이 파일은 본게임 성공을 부모에 알린다.
+ */
 import * as T from 'three';
 import { loadChampion, practiceRig } from './champion3d.js';
 import { champions } from './characters.js';
@@ -23,6 +28,9 @@ if (fixedGame && games.some(game => game.id === fixedGame)) {
   window.parent.postMessage('group-loaded',location.origin);
 }
 let session, track;
+/**
+ * 현재 종목으로 새 판정 세션을 만들고 안내를 초기화한다. 연습 재시작과 단체 단계 전환에서 사용한다.
+ */
 function restart() {
   announced = false;
   session?.dispose?.();
@@ -34,6 +42,7 @@ function restart() {
 select.onchange = restart;
 document.querySelector('#again').onclick = restart;
 restart();
+// 같은 프레임을 모델에 전달하고 종목 판정에도 사용한다. 성공 신호는 본게임에서 세션당 한 번만 보낸다.
 document.addEventListener('pose-frame',event => {
   const frame = event.detail ?? {now:performance.now()};
   track?.(frame.points,frame.world);
@@ -47,6 +56,10 @@ document.addEventListener('pose-frame',event => {
 });
 const id = new URLSearchParams(location.search).get('id');
 const avatar = Object.hasOwn(champions,id) ? id : 'lime';
+/**
+ * 대표 GLB를 불러와 카메라 입력을 리그에 연결한다. 단체 모드에서는 동료 모델도 뒤편에 배치한다.
+ * @returns {Promise<void>} 내 모델과 렌더러 연결을 마치면 완료된다. 초기화 실패 시 호출부가 안내를 표시한다.
+ */
 async function showModel() {
   const panel = document.querySelector('#practice-model');
   const subject = await loadChampion(avatar);
@@ -67,6 +80,9 @@ async function showModel() {
     .filter(peer => peer !== avatar && Object.hasOwn(champions,peer)).slice(0,7) : [];
   const peers = new Map();
   let closed = false;
+  /**
+   * 뷰포트 비율과 대표의 키에 맞춰 카메라, 동료의 배치, 캔버스 크기를 갱신하고 다시 그린다.
+   */
   function layout() {
     camera.aspect = panel.clientWidth / panel.clientHeight;
     camera.position.set(0,h*.52,Math.max(h*2,5/camera.aspect));

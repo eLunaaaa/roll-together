@@ -1,3 +1,6 @@
+/**
+ * 양손 들기 판정의 1초 유지, 관절 미검출과 재시작을 합성 프레임으로 검증한다. 카메라와 WebGL 없이 실행된다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handRaise } from '../public/minigames/hand-raise.js';

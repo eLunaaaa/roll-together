@@ -1,3 +1,6 @@
+/**
+ * 임시 SQLite와 독립 포트에서 실제 HTTP 서버를 실행하는 통합 테스트. 계정, 8인 방, 단체 미니게임과 두 판의 누적 점수를 검증한다.
+ */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -26,6 +29,14 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const {port} = JSON.parse(line.slice(line.indexOf('{')));
   const players = Array.from({length:9}, (_, index) => ({name:'player'+index, cookie:''}));
 
+  /**
+   * 해당 사용자의 쿠키를 유지하면서 테스트 API에 요청한다.
+   * @param {{name:string,cookie:string}} user 요청을 보내는 테스트 계정.
+   * @param {string} path /api/ 아래의 경로.
+   * @param {object} [data] POST 본문. 없으면 GET을 사용한다.
+   * @param {number} [status=200] 기대하는 응답 코드.
+   * @returns {Promise<object>} 응답 JSON.
+   */
   async function request(user, path, data, status = 200) {
     const response = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
       method:data === undefined ? 'GET' : 'POST',

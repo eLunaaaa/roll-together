@@ -1,3 +1,6 @@
+/**
+ * 여덟 대표의 이름, 신장, 설명과 GLB 파일명을 제공한다. 기존 방의 대표 ID를 모델 이름과 연결한다.
+ */
 // Keep the room protocol IDs stable across game art revisions.
 export const champions = Object.freeze({
   lime:   {name:'에린', model:'Erin', role:'엘프 궁수', height:1.82, story:'숲을 대표해 엘프의 실력을 증명하러 왔다.'},
@@ -11,4 +14,9 @@ export const champions = Object.freeze({
 });
 export const characters = Object.fromEntries(Object.entries(champions).map(([id, hero]) => [id, hero.name]));
 export const maxPlayers = Object.keys(champions).length;
+/**
+ * 등록된 대표의 초상화 경로를 만든다.
+ * @param {string} id 대표 ID.
+ * @returns {string} 서버에서 제공하는 WebP URL.
+ */
 export const portraitUrl = id => '/art/' + champions[id].model + '.webp';

@@ -1,3 +1,7 @@
+/**
+ * 로컬 마이크 테스트에서 넘긴 녹음을 한국어 텍스트로 변환한다.
+ * 녹음을 임시 경로에 작성해 FFmpeg로 변환하고 whisper-cli로 추론한 뒤 임시 파일을 제거한다.
+ */
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,10 +14,20 @@ const model = fileURLToPath(new URL('./models/ggml-base.bin', import.meta.url));
 const maxBytes = 1024 * 1024;
 let transcribing = false;
 
+/**
+ * 음성 API가 사용할 요청 오류를 발생시킨다.
+ * @param {string} message 화면에 표시할 실패 이유.
+ * @param {number} status HTTP 상태 코드.
+ */
 function reject(message, status) {
   throw Object.assign(new Error(message), {status});
 }
 
+/**
+ * 지원되는 오디오 스트림을 한 번에 하나씩 처리한다. 처리 완료 후 임시 파일과 동시 실행 잠금을 정리한다.
+ * @param {import("node:http").IncomingMessage} req 콘텐츠 유형 헤더와 녹음 바이트를 담은 요청.
+ * @returns {Promise<{text:string,inferenceMs:number}>} 한국어 전사와 Whisper 처리 시간(ms).
+ */
 export async function transcribe(req) {
   if (!/^(audio\/(webm|mp4|ogg)|video\/webm)(?:;|$)/i.test(req.headers['content-type'] || '')) {
     reject('지원되는 마이크 녹음 형식이 필요해요.', 415);

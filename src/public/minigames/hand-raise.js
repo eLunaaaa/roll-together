@@ -1,10 +1,28 @@
+/**
+ * 양손 들기 미니게임 규칙. 개인 연습과 단체 본게임에서 같은 판정을 사용한다.
+ * 세션마다 손을 올리기 시작한 시각과 성공 여부를 별도로 보관한다.
+ */
 export const handRaise = {
   id:'hand-raise', title:'양손 들기',
   instruction:'두 손목을 어깨보다 높이 올려 1초 유지하세요.',
+  /**
+   * 양손 들기용 새 판정 세션을 만든다.
+   * @returns {{complete:boolean,update:Function}} 성공 여부와 프레임 판정 함수.
+   */
   create() {
     let start, complete = false;
     return {
+      /**
+       * 현재 세션이 성공했는지 반환한다. 성공하면 새 세션을 만들 때까지 true다.
+       */
       get complete() { return complete; },
+      /**
+       * 두 손목이 각 어깨보다 위에 있는 자세가 연속으로 1초 유지되는지 확인한다.
+       * @param {object} frame 현재 카메라 추론 프레임.
+       * @param {{y:number,visibility:number}[]} [frame.points] MediaPipe 화면 좌표. y는 아래로 증가하고, 관절 미검출이면 생략된다.
+       * @param {number} frame.now 추론 시각(ms).
+       * @returns {string} 대기·유지·성공 안내 문구.
+       */
       update({points, now}) {
         if (complete) return '연습 성공!';
         const visible = [11,12,13,14,15,16].every(i => points?.[i]?.visibility >= .55);

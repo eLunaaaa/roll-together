@@ -1,3 +1,7 @@
+/**
+ * KayKit 리그 위에 에린 시안의 머리와 의상을 조립한다. 에린 전용 미리보기에서 사용한다.
+ * GLB에서 리그와 클립을 읽고, 기본 자세의 장식을 해당 관절에 붙여 모션을 재생한다.
+ */
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -21,6 +25,10 @@ const palette = {
 };
 
 let assetsPromise;
+/**
+ * KayKit GLB에 들어 있는 리그와 공개 모션 클립을 모아 공유한다. 요청 실패 시 다음 호출에서 재시도한다.
+ * @returns {Promise<{rig:import("three").Object3D,clips:Map}>} 리그와 모션 이름으로 조회하는 클립 맵.
+ */
 export function loadErinAssets() {
   if (!assetsPromise) {
     const loader = new GLTFLoader();
@@ -40,6 +48,16 @@ export function loadErinAssets() {
   return assetsPromise;
 }
 
+/**
+ * 도형과 단색 재질로 메시를 만들어 부모에 추가한다.
+ * @param {import("three").Object3D} parent 메시를 붙일 객체.
+ * @param {import("three").BufferGeometry} geometry 메시 도형.
+ * @param {number} color RGB 색상값.
+ * @param {number} x 부모 기준 X 좌표.
+ * @param {number} y 부모 기준 높이.
+ * @param {number} z 부모 기준 Z 좌표.
+ * @returns {import("three").Mesh} 장면에 추가한 메시.
+ */
 function mesh(parent, geometry, color, x, y, z) {
   const model = new T.Mesh(geometry, new T.MeshStandardMaterial({color, roughness: .82}));
   model.position.set(x, y, z);
@@ -47,12 +65,20 @@ function mesh(parent, geometry, color, x, y, z) {
   return model;
 }
 
+/**
+ * parent의 x/y/z 위치에 RGB color 구를 만들고 sx/sy/sz 배율로 늘린다.
+ * @returns {import("three").Mesh} 장식에 사용할 타원형 메시.
+ */
 function oval(parent, color, x, y, z, sx, sy, sz) {
   const model = mesh(parent, new T.SphereGeometry(1, 20, 14), color, x, y, z);
   model.scale.set(sx, sy, sz);
   return model;
 }
 
+/**
+ * parent 좌표의 start/end 두 점을 잇는 원기둥을 만든다. color는 색상, startRadius/endRadius는 두 끝의 반지름이다.
+ * @returns {import("three").Mesh} 기울기까지 적용된 연결부.
+ */
 function link(parent, color, start, end, startRadius, endRadius) {
   const a = new T.Vector3(...start);
   const b = new T.Vector3(...end);
@@ -64,6 +90,10 @@ function link(parent, color, start, end, startRadius, endRadius) {
   return model;
 }
 
+/**
+ * 2D 윤곽 points를 depth만큼 돌출하고 bevel만큼 모서리를 깎는다. parent는 부모, color는 색상, x/y/z는 부모 좌표다.
+ * @returns {import("three").Mesh} 돌출한 장식 메시.
+ */
 function shaped(parent, color, points, depth, x, y, z, bevel = .012) {
   const shape = new T.Shape();
   shape.moveTo(...points[0]);
@@ -74,11 +104,18 @@ function shaped(parent, color, points, depth, x, y, z, bevel = .012) {
   }), color, x, y, z);
 }
 
+/**
+ * parent 좌표의 3D points를 지나가는 곡선에 radius 두께의 RGB color 관을 추가한다.
+ * @returns {import("three").Mesh} 곡선 장식 메시.
+ */
 function curve(parent, color, points, radius) {
   const path = new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)));
   return mesh(parent, new T.TubeGeometry(path, 24, radius, 8, false), color, 0, 0, 0);
 }
 
+/**
+ * 머리 그룹 rig에 얼굴, 머리카락과 귀 장식을 추가한다.
+ */
 function makeHead(rig) {
   oval(rig, palette.hair, 0, 1.524, -.038, .236, .273, .200);
   oval(rig, palette.skin, 0, 1.493, .051, .205, .227, .174);
@@ -111,6 +148,9 @@ function makeHead(rig) {
   }
 }
 
+/**
+ * 가슴 그룹 rig에 복장과 장비를 조립한다.
+ */
 function makeCostume(rig) {
   oval(rig, palette.skin, 0, 1.22, 0, .085, .09, .083);
   oval(rig, palette.tunic, 0, .951, 0, .241, .28, .154);
@@ -144,8 +184,17 @@ function makeCostume(rig) {
   }
 }
 
+/**
+ * 기본 자세에 장식을 배치한 뒤 해당 뼈에 연결한다.
+ * @param {import("three").Object3D} rig 복제한 에린 골격.
+ */
 function attachCostume(rig) {
   // Parts are drawn in the KayKit rest pose, then attached without shifting their placement.
+  /**
+   * 장식 그룹을 그린 뒤 기본 자세의 위치를 보존한 채 뼈에 붙인다.
+   * @param {string} bone KayKit 뼈 이름.
+   * @param {Function} draw 새 그룹에 장식을 추가하는 콜백.
+   */
   function attach(bone, draw) {
     const part = new T.Group();
     rig.add(part);
@@ -189,6 +238,11 @@ function attachCostume(rig) {
   }
 }
 
+/**
+ * 공유 골격에서 개별 에린을 만들고 의상과 애니메이션 믹서를 연결한다.
+ * @param {object} assets loadErinAssets가 돌려준 리그와 클립.
+ * @returns {{model:import("three").Group,play:Function,update:Function,dispose:Function}} 모델과 모션 제어 API.
+ */
 export function createErin(assets) {
   const model = new T.Group();
   model.name = 'Erin';
@@ -202,6 +256,11 @@ export function createErin(assets) {
   let current;
   return {
     model,
+    /**
+     * 이름으로 클립을 찾아 반복 또는 단발 모션으로 재생한다.
+     * @param {string} name 모션 이름.
+     * @param {object} [options] 속도 배율(speed), 반복(loop), 전환 시간(초, fade), 재시작 여부(restart).
+     */
     play(name, {speed = 1, loop = true, fade = .12, restart = false} = {}) {
       const clip = assets.clips.get(name);
       if (!clip) throw new Error('Unknown Erin animation: ' + name);
@@ -219,9 +278,15 @@ export function createErin(assets) {
       current = action;
       mixer.update(0);
     },
+    /**
+     * 프레임 간격 delta(초)만큼 믹서를 진행한다.
+     */
     update(delta) {
       mixer.update(delta);
     },
+    /**
+     * 모션을 정지하고 믹서, 모델의 기하와 재질을 해제한다.
+     */
     dispose() {
       mixer.stopAllAction();
       mixer.uncacheRoot(rig);

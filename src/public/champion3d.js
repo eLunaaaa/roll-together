@@ -1,3 +1,7 @@
+/**
+ * 대표 GLB의 로딩, 독립 골격 복제와 애니메이션 재생을 관리한다.
+ * 보드·시상대·미리보기는 재생 API를 사용하고, 연습 화면은 3D 관절 추정값을 모델 뼈에 적용한다.
+ */
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -6,6 +10,11 @@ import { champions } from './characters.js';
 const loader = new GLTFLoader();
 const templates = new Map();
 
+/**
+ * 대표 GLB의 로딩 결과를 공유하되, 사용하는 장면마다 별도 골격과 애니메이션 믹서를 만든다.
+ * @param {string} id characters.js에 등록된 대표 ID.
+ * @returns {Promise<{model:import("three").Object3D,motions:string[],play:Function,update:Function,dispose:Function}>} 모델과 재생·갱신·정리 API.
+ */
 export async function loadChampion(id) {
   if (!templates.has(id)) {
     const file = champions[id].model;
@@ -33,6 +42,9 @@ export async function loadChampion(id) {
     });
   });
   let state, clock = 0;
+  /**
+   * 현재 상태에 해당하는 GLB 클립이 없으면 기본 자세에서 팔을 움직여 대기·던지기·승리 동작을 만든다.
+   */
   function pose() {
     if (clips.has(state)) return;
     for (const {bone,rest,side,upper,forward,lateral} of arms) {
@@ -48,6 +60,11 @@ export async function loadChampion(id) {
       }
     }
   }
+  /**
+   * 재생할 동작을 바꾸고 나머지 클립과 이전 관절 회전을 초기화한다.
+   * @param {string} next 재생할 동작 이름.
+   * @param {boolean} [restart=false] 같은 동작을 처음부터 다시 재생할지 여부.
+   */
   function play(next, restart = false) {
     if (state === next && !restart) return;
     mixer.stopAllAction();
@@ -64,11 +81,18 @@ export async function loadChampion(id) {
   play('Standing');
   return {
     model, motions:[...clips.keys()], play,
+    /**
+     * 시간을 전진시키고 애니메이션이나 계산된 팔 자세를 모델에 반영한다.
+     * @param {number} delta 이전 프레임부터 흐른 시간(초).
+     */
     update(delta) {
       clock += delta;
       if (clips.has(state)) mixer.update(delta);
       else pose();
     },
+    /**
+     * 믹서와 복제한 골격을 정리하고 장면에서 모델을 분리한다.
+     */
     dispose() {
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
@@ -79,6 +103,12 @@ export async function loadChampion(id) {
 }
 
 // 카메라의 3D 관절 방향을 모델의 기본 자세 기준으로 변환한다.
+/**
+ * 카메라 관절 방향을 캐릭터 관절에 적용하는 함수를 만든다.
+ * @param {import("three").Object3D} model 복제한 캐릭터 모델.
+ * @param {boolean} dragon 루비의 양쪽 날개 관절을 사용할지 여부.
+ * @returns {function(object[]?, object[]?):void} 화면 관절의 가시성과 3D 관절 방향을 받아 현재 포즈를 적용하는 함수. 인식이 끊기면 기본 자세로 복원한다.
+ */
 export function practiceRig(model, dragon) {
   const bones = new Map();
   model.traverse(b => { if (b.isBone) bones.set(b.name,b); });

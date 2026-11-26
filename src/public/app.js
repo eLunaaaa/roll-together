@@ -1,3 +1,8 @@
+/**
+ * Roll Together 브라우저 진입점. 계정, 대기실, 보드, 단체 미니게임과 순위 화면을 관리한다.
+ * 서버 API로 받은 방 상태를 화면에 반영하고, 카메라와 주사위 연출은 각 브라우저에서 처리한다.
+ * 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 단체 연습 중에는 iframe을 유지해 카메라를 재사용한다.
+ */
 import { roundOptions, starsByPlace, rollTiming, movementStart, rollDuration } from '/series.js';
 import { arenas } from '/arenas.js';
 import { champions, characters, portraitUrl, maxPlayers } from '/characters.js';
@@ -8,11 +13,21 @@ const notice = document.querySelector('#notice');
 
 let profile, room, step = 'options', signup = false, displayedRoll = 0, toastTimer, revision = 0, busy = false;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+/**
+ * 알림을 표시하고 기존 제거 타이머를 교체한다.
+ * @param {string} text 사용자에게 보여 줄 문구.
+ */
 function message(text) {
   notice.textContent = text;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { notice.textContent = ''; }, 3800);
 }
+/**
+ * 현재 브라우저 패널의 API를 호출한다. data가 없으면 GET, 있으면 JSON POST를 보낸다.
+ * @param {string} path api/ 뒤에 붙이는 경로.
+ * @param {object} [data] POST 요청 본문.
+ * @returns {Promise<object>} 응답 JSON. HTTP 오류에서는 서버 메시지로 실패한다.
+ */
 async function api(path, data) {
   const response = await fetch(panelRoot + 'api/' + path, data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
   const value = await response.json();
@@ -21,6 +36,10 @@ async function api(path, data) {
 }
 const portrait = key => `<img class="portrait" alt="" src="${portraitUrl(key)}" decoding="async">`;
 const die = n => `<span class="die face-${n}" aria-hidden="true">${'<i></i>'.repeat(7)}</span>`;
+/**
+ * 대표별 초상화와 3D 미리보기 링크를 만든다.
+ * @returns {string} 로비와 대시보드에 삽입할 HTML.
+ */
 function characterStrip() {
   return `<section class="hero-roster" id="roster" aria-label="캐릭터 미리보기">
     <div class="section-heading"><h2>캐릭터 라인업</h2><span>8명의 대표</span></div>
@@ -28,12 +47,24 @@ function characterStrip() {
       `<a class="roster-card tone-${id}" href="/champion?id=${id}" target="_blank" rel="noopener" aria-label="${hero.name} 3D 미리보기">${portrait(id)}<strong>${hero.name}</strong></a>`
     ).join('')}</div></section>`;
 }
+/**
+ * 접속 화면에 쓰는 대회 이미지와 제목을 만든다.
+ * @returns {string} 표지 HTML.
+ */
 function artwork() {
   return `<figure class="court-cover"><img src="/art/court.webp" fetchpriority="high" alt="경기장에 나란히 선 에린, 루비, 레오"><figcaption><p>온라인 주사위 파티 · 2–8인</p><h1>왕좌를 건<br>주사위 한 판<span>.</span></h1></figcaption></figure>`;
 }
+/**
+ * 로그인 상태와 방 입장 여부에 맞는 상단 메뉴를 만든다.
+ * @returns {string} 상단 메뉴 HTML.
+ */
 function header() {
   return `<header><button class="brand" data-action="home" aria-label="Roll Together 홈"><span class="logo">${die(4)}</span>Roll Together</button>${!room ? '<a class="roster-nav" href="#roster">캐릭터 라인업</a>' : ''}${profile ? `<div class="account"><span>${escape(profile.name)}</span><button class="text-button" data-action="logout">로그아웃</button></div>` : ''}</header>`;
 }
+/**
+ * 현재 로그인·회원가입 모드에 해당하는 폼을 만든다.
+ * @returns {string} 비로그인 화면 HTML.
+ */
 function auth() {
   return `<main class="entry"><div class="landing">${artwork()}<section class="auth">
     <div class="auth-modes" aria-label="계정"><button data-action="signin" aria-pressed="${!signup}">로그인</button><button data-action="signup" aria-pressed="${signup}">회원가입</button></div>
@@ -43,6 +74,10 @@ function auth() {
     <p id="auth-error" role="alert"></p><button class="primary" type="submit">${signup ? '가입하고 입장하기' : '로그인하고 입장하기'} <span aria-hidden="true">→</span></button></form>
     </section></div>${characterStrip()}</main>`;
 }
+/**
+ * 프로필에서 친구와 초대를 읽고 방 생성·입장 화면을 만든다.
+ * @returns {string} 로그인 후 첫 화면 HTML.
+ */
 function dashboard() {
   const friends = profile.links.map(link => {
     const name = link.sender === profile.name ? link.receiver : link.sender;
@@ -50,6 +85,10 @@ function dashboard() {
   }).join('');
   return `<main class="dashboard"><section class="greeting"><h1>${escape(profile.name)}님, 같이 한 판 할까요?</h1><p>새 방을 열거나 친구에게 받은 코드로 들어가요.</p></section><div class="dashboard-grid"><section class="panel rooms"><div class="room-art"><img src="/art/island.webp" alt="성 앞마당"></div><h2>친구랑 플레이</h2><button class="primary" data-action="create">방 만들기</button><form id="join" class="inline"><label class="sr" for="room-code">방 코드</label><input id="room-code" name="code" required pattern="[a-fA-F0-9]{6}" maxlength="6" placeholder="방 코드 6자리" value="${escape(inviteCode())}"><button>방 찾기</button></form></section><section class="panel"><h2>친구</h2><form id="friend" class="inline"><label class="sr" for="friend-name">친구 닉네임</label><input id="friend-name" name="target" required placeholder="친구 닉네임"><button>요청</button></form><ul class="people">${friends || '<li class="muted">닉네임으로 친구를 추가해 보세요.</li>'}</ul><h3>받은 방 초대</h3><ul class="people">${profile.invites.map(({host,code}) => `<li><b>${escape(host)}</b><button data-action="join" data-value="${code}">입장</button></li>`).join('') || '<li class="muted">새로운 초대가 없어요.</li>'}</ul><button class="text-button" data-action="refresh">친구·초대 새로고침</button></section></div>${characterStrip()}</main>`;
 }
+/**
+ * URL의 room 쿼리에서 유효한 초대 코드를 읽는다.
+ * @returns {string} 16진수 6자리 방 코드 또는 빈 문자열.
+ */
 function inviteCode() {
   const value = new URLSearchParams(location.search).get('room') || '';
   return /^[a-f0-9]{6}$/i.test(value) ? value : '';
@@ -59,9 +98,16 @@ const camera = document.createElement('video');
 camera.autoplay = true;
 camera.muted = true;
 camera.playsInline = true;
+/**
+ * 보유한 로컬 영상 스트림에 맞춰 카메라 버튼 문구를 정한다.
+ * @returns {string} 카메라 패널 HTML.
+ */
 function cameraPanel() {
   return '<section class="camera-panel"><div id="camera-preview"></div><button data-action="camera">' + (localStream ? '카메라 끄기' : '내 카메라 테스트') + '</button><a href="/pose-test" target="_blank" rel="noopener">관절 인식 테스트</a></section>';
 }
+/**
+ * 카메라 트랙을 종료하고 재사용하는 video 요소에서 스트림을 분리한다.
+ */
 function stopCamera() {
   localStream?.getTracks().forEach(track => track.stop());
   localStream = undefined;
@@ -75,6 +121,9 @@ practiceDialog.addEventListener('close',() => practiceDialog.replaceChildren());
 window.addEventListener('message',event => {
   if (event.origin === location.origin && event.source === practiceDialog.querySelector('iframe')?.contentWindow && event.data === 'close-practice') practiceDialog.close();
 });
+/**
+ * 내가 고른 대표로 개인 연습 팝업을 열고 iframe을 생성한다. 선택 전에는 에린을 표시한다.
+ */
 function openPractice() {
   const avatar = room.players.find(p => p.name === profile.name)?.avatar || 'lime';
   practiceDialog.innerHTML = `<form method="dialog"><strong>미니게임 연습</strong><button autofocus>닫기</button></form><iframe title="개인 연습장" allow="camera" src="/practice?id=${avatar}"></iframe>`;
@@ -87,14 +136,27 @@ document.body.append(selectionDialog);
 let selection;
 let resultsRoom, activeRound, podiumScene, rankingOpened = false;
 let presentation, revealTimer, finishTimer;
+/**
+ * 이전 주사위의 눈금 공개·연출 종료 타이머를 취소한다. 방이나 판을 바꿀 때도 호출된다.
+ */
 function resetPresentation() {
   clearTimeout(revealTimer);
   clearTimeout(finishTimer);
   presentation = undefined;
 }
+/**
+ * 서버 주사위 결과를 읽을 수 있는 문장으로 바꾼다.
+ * @param {object
+ * null} roll 주사위를 굴린 참가자 이름과 눈금(value).
+ * @returns {string} 주사위 결과 또는 라운드 시작 안내 HTML.
+ */
 function rollText(roll) {
   return roll ? `${escape(roll.name)}님이 주사위를 굴려 <b>${roll.value}</b>칸이 나왔어요.` : '결승에 먼저 도착하면 이겨요.';
 }
+/**
+ * 눈금 공개와 화면 전환을 보드 연출 시간에 맞춘다. 연출 중에는 다음 주사위 입력이 잠긴다.
+ * @param {object} roll 눈금과 출발·도착 칸을 가진 서버 주사위 기록.
+ */
 function presentRoll(roll) {
   resetPresentation();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -116,6 +178,10 @@ function presentRoll(roll) {
     render();
   }, reduced ? rollTiming.reveal : rollDuration(roll));
 }
+/**
+ * 다른 플레이어가 이미 고른 대표를 빼고 캐릭터 선택 확인 팝업을 연다.
+ * @param {string} value 대표 ID 또는 random.
+ */
 function previewSelection(value) {
   const self = room.players.find(player => player.name === profile.name);
   const available = Object.keys(characters).filter(key =>
@@ -168,6 +234,10 @@ selectionDialog.addEventListener('click', event => {
     }
   });
 });
+/**
+ * 서버 방 상태와 현재 설정 단계에 맞춰 경기장 설정 또는 대표 선택 화면을 만든다.
+ * @returns {string} 준비 인원과 초대를 포함한 대기실 HTML.
+ */
 function lobby() {
   const self = room.players.find(player => player.name === profile.name);
   const host = room.host === profile.name;
@@ -176,6 +246,11 @@ function lobby() {
   return `<main class="room"><div class="room-heading"><div><div class="crumb">${stage ? '방 설정' : '캐릭터 선택'} · ${room.players.length}/${room.limit}명</div><h1>${stage ? '경기장 설정' : '대표 선택'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="panel">${stage ? `<form id="options"><div class="map-grid">${Object.entries(arenas).map(([key,arena]) => `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><img class="map-preview" src="/art/${key}.webp" alt=""><strong>${arena.name}</strong><small>${arena.description}</small></label>`).join('')}</div><label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number => `<option ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}</option>`).join('')}</select></label><label>전체 판수<select name="roundCount">${roundOptions.map(count => `<option value="${count}" ${count === room.roundCount ? 'selected' : ''}>${count}판</option>`).join('')}</select></label><label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}> 한 바퀴 후 단체 미니게임</label><label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}> 파티 미션 옵션</label><button class="primary">캐릭터 고르기</button></form>` : `<div class="avatars">${Object.entries(characters).map(([key,label]) => `<button class="avatar tone-${key} ${self.avatar === key ? (self.ready ? 'selected locked' : 'selected') : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${portrait(key)}<strong>${label}</strong>${self.avatar === key && self.ready ? '<span class="avatar-lock">✓ 준비 완료</span>' : ''}</button>`).join('')}<button class="avatar avatar-random" data-action="avatar" data-value="random">${die(5)}<strong>랜덤</strong></button></div><div class="row"><button class="primary" data-action="ready" ${self.avatar ? '' : 'disabled'}>${self.ready ? '준비 취소' : '준비하기'}</button>${host ? '<button data-action="options">맵과 옵션</button>' : ''}</div><p class="muted">2명 이상이 모이고 모두 준비되면 시작해요.</p>`}</section><aside class="panel"><h2>${arenas[room.map].name}</h2><p class="room-summary">총 ${room.roundCount}판 · ${room.players.filter(member => member.ready).length}/${room.players.length}명 준비</p><ul class="people">${room.players.map(player => `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot">?</i>'}<span><b>${escape(player.name)}</b><small>${player.name === room.host ? '방장 · ' : ''}${characters[player.avatar] || '선택 중'}</small></span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기'}</strong></li>`).join('')}</ul><button data-action="practice">미니게임 연습</button>${cameraPanel()}${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.filter(name => !room.players.some(player => player.name === name)).map(name => `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`).join('')}</ul>` : ''}</aside></div></main>`;
 }
 let boardScene, boardCode, board3d, webglUnavailable = false;
+/**
+ * 보드가 있을 때 3D 캔버스를 연결하고, 보드를 떠나면 GPU 자원을 해제한다.
+ * @param {object
+ * null} animated 새로 재생할 서버 주사위 기록 또는 null.
+ */
 function syncBoardScene(animated) {
   const container = app.querySelector('[data-board-scene]');
   if (!container || boardCode !== room.code) {
@@ -200,6 +275,10 @@ import('/board3d.js').then(module => {
   syncBoardScene(null);
   syncPodium();
 }).catch(() => { /* Keep the playable 2D board if WebGL assets are unavailable. */ });
+/**
+ * 방의 턴과 주사위 상태를 표시하며 WebGL 없이도 쓸 수 있는 타일과 말을 만든다.
+ * @returns {string} 보드 화면 HTML.
+ */
 function board() {
   const route = arenas[room.map].route;
   const roll = room.roll;
@@ -231,6 +310,9 @@ function board() {
       <button class="primary" data-action="roll" ${current.name === profile.name && !presentation && room.phase === 'game' ? '' : 'disabled'}>${presentation ? '차례 진행 중' : '주사위 굴리기'}</button>
       <ul class="people board-players">${standings.join('')}</ul>${cameraPanel()}</aside></div></main>`;
 }
+/**
+ * 순위 화면에서 3D 시상대를 연결한다. WebGL 초기화에 실패하면 기존 HTML 시상대를 사용한다.
+ */
 function syncPodium() {
   podiumScene?.dispose();
   podiumScene = undefined;
@@ -241,6 +323,10 @@ function syncPodium() {
     podiumScene = board3d.createPodiumScene(container,winners);
   } catch { /* Keep the illustrated podium if WebGL is unavailable. */ }
 }
+/**
+ * 판 종료 직후에는 시상대를, 확인을 누른 뒤에는 해당 판과 누적 순위를 만든다.
+ * @returns {string} 게임 결과 화면 HTML.
+ */
 function results() {
   const ranks = room.ranking.map(name => room.players.find(player => player.name === name));
   const final = room.round === room.roundCount;
@@ -262,8 +348,21 @@ function results() {
   </div><button class="primary" data-action="ranking">확인</button></main>`;
 }
 let passedLocally = false;
+/**
+ * 같은 단체 미니게임의 연습과 본게임에서 iframe을 재사용할 때 쓰는 식별자를 만든다.
+ * @returns {string} 방 코드·판 번호·주사위 일련번호의 조합.
+ */
 function groupKey() { return [room.code,room.round,room.minigame.serial].join('-'); }
+/**
+ * 현재 단체 미니게임의 내 플레이 화면을 찾는다.
+ * @returns {HTMLIFrameElement
+ * null} 현재 iframe 또는 null.
+ */
 function groupFrame() { return app.querySelector('#group-practice iframe'); }
+/**
+ * 단체 미니게임의 단계, 참가자별 준비·결과, 내 버튼 상태를 서버 상태와 맞춘다.
+ * 같은 미니게임에서는 명단만 갱신하고 iframe을 유지해 카메라와 모델이 다시 로드되지 않게 한다.
+ */
 function updateGroup() {
   const {minigame} = room;
   const key = groupKey();
@@ -295,6 +394,7 @@ function updateGroup() {
     : self.result ? '<p>다른 참가자를 기다리고 있어요.</p>'
     : `<button class="primary" data-action="miniresult" data-value="complete" ${passedLocally ? '' : 'disabled'}>성공 기록하기</button><button data-action="miniresult" data-value="skip">이번 도전 건너뛰기</button>`;
 }
+// 현재 단체 연습 iframe의 메시지만 받는다. 본게임 성공 신호는 제출 버튼을 활성화한다.
 window.addEventListener('message',event => {
   const frame = groupFrame();
   if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
@@ -304,6 +404,10 @@ window.addEventListener('message',event => {
     updateGroup();
   }
 });
+/**
+ * 로그인과 서버 방 단계에 따라 앱 화면을 갱신한다.
+ * 새 주사위 기록이면 이동부터 재생한다. 해당 연출이 끝나면 단체 연습이나 시상대로 넘어간다.
+ */
 function render() {
   if (practiceDialog.open && room?.phase !== 'lobby') practiceDialog.close();
   if (selectionDialog.open && (room?.phase !== 'lobby' || room.code !== selection?.roomCode)) selectionDialog.close();
@@ -338,6 +442,11 @@ function render() {
 
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) pawn?.animate(frames, {duration: rollTiming.step*(animated.to-animated.from), delay:movementStart, fill:'backwards'});
 }
+/**
+ * 서버 응답으로 현재 방을 전환하고 새로고침 복귀용 방 코드를 저장한다.
+ * @param {object} next 입장 또는 생성 API가 반환한 방 상태.
+ * @param {boolean} [setup=false] 경기장 설정부터 표시할지 여부.
+ */
 function openRoom(next, setup = false) {
   resetPresentation();
   resultsRoom = undefined;
@@ -348,9 +457,20 @@ function openRoom(next, setup = false) {
   localStorage.setItem(roomKey, next.code);
   render();
 }
+/**
+ * 현재 방의 상태 변경 API를 호출한다.
+ * @param {string} action 방 코드 뒤에 붙이는 API 동작 이름.
+ * @param {object} value JSON 본문.
+ * @returns {Promise<object>} 서버가 반환한 JSON.
+ */
 function act(action, value) {
   return api(`rooms/${room.code}/${action}`, value);
 }
+/**
+ * 한 브라우저에서 상태 변경 요청이 겹치지 않도록 실행을 조정한다.
+ * @param {() => Promise<void>} work 실행할 비동기 작업. 실패 메시지는 폼이나 알림에 표시한다.
+ * @returns {Promise<void>} 요청 처리와 입력 잠금 해제가 끝나면 완료된다.
+ */
 async function run(work) {
   if (busy) return;
   busy = true;
@@ -361,6 +481,7 @@ async function run(work) {
   }
   finally { busy = false; }
 }
+// 폼마다 요청 본문을 구성해 서버에 저장하고, 성공 응답으로 화면을 갱신한다.
 app.addEventListener('submit', event => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(event.target));
@@ -377,6 +498,7 @@ app.addEventListener('submit', event => {
     render();
   });
 });
+// 버튼의 data-action을 읽는다. 클릭한 시점에 허용되는 동작은 서버에서 다시 검증한다.
 app.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
@@ -452,6 +574,7 @@ try {
   }
   render();
 } catch { /* 로그인 화면을 유지한다. */ }
+// 900ms마다 방의 최신 상태를 읽는다. 조회 도중 내 요청으로 상태가 바뀌면 오래된 응답은 반영하지 않는다.
 setInterval(async () => {
   if (!room || busy) return;
   const id = revision;

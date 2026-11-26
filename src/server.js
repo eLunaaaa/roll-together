@@ -1,3 +1,8 @@
+/**
+ * HTTP 서버 진입점. 정적 자산, 계정·친구·초대 API, 로컬 음성 테스트와 게임 방을 제공한다.
+ * 계정·세션·친구는 SQLite에 저장하고 진행 중인 방은 프로세스 메모리에서 관리한다.
+ * 방 API는 로그인 계정과 방 소속을 확인한 뒤 현재 단계, 판 번호, 차례에 따라 상태를 갱신한다.
+ */
 import { transcribe } from './stt.js';
 import { roundOptions, starsByPlace } from './public/series.js';
 import { arenas } from './public/arenas.js';
@@ -73,9 +78,20 @@ for (const {model} of Object.values(champions)) {
 for (const art of ['court','island','meadow']) {
   assets.set('/art/' + art + '.webp', ['art/' + art + '.webp', 'image/webp']);
 }
+/**
+ * 요청을 중단하고 HTTP 오류 응답에 쓸 메시지를 전달한다.
+ * @param {string} message 사용자에게 돌려줄 오류 메시지.
+ * @param {number} [status=400] HTTP 상태 코드.
+ * @throws {Error} status 속성이 붙은 요청 오류.
+ */
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status });
 }
+/**
+ * 요청 스트림에서 JSON 텍스트를 읽는다.
+ * @param {import("node:http").IncomingMessage} req 요청 스트림.
+ * @returns {Promise<unknown>} 파싱한 JSON 값. 비어 있으면 빈 객체, 읽은 문자열이 4096자를 초과하면 413 오류.
+ */
 async function body(req) {
   let raw = '';
   for await (const chunk of req) {
@@ -84,13 +100,31 @@ async function body(req) {
   }
   try { return JSON.parse(raw || '{}'); } catch { fail('요청 형식이 올바르지 않습니다.'); }
 }
+/**
+ * JSON 성공 응답을 쓰고 HTTP 응답을 종료한다.
+ * @param {import("node:http").ServerResponse} res 응답 객체.
+ * @param {*} value JSON으로 변환할 값.
+ * @param {string} [cookie] 함께 보낼 Set-Cookie 값.
+ */
 function json(res, value, cookie) {
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(cookie && {'Set-Cookie': cookie}) });
   res.end(JSON.stringify(value));
 }
+/**
+ * 일반 화면과 두 창 디버그의 로그인 세션을 경로별로 나눈다.
+ * @param {string} token 세션 토큰. 비어 있으면 만료 처리에 사용한다.
+ * @param {number} age 쿠키 수명(초).
+ * @param {string} lane 일반 화면은 빈 문자열, 디버그 패널은 a 또는 b.
+ * @returns {string} Set-Cookie 헤더 값.
+ */
 function sessionCookie(token, age, lane) {
   return `rt${lane}=${token}; Path=${lane ? "/debug/" + lane + "/" : "/"}; HttpOnly; SameSite=Lax; Max-Age=${age}${process.env.ROLL_HTTPS === '1' ? '; Secure' : ''}`;
 }
+/**
+ * 해당 사용자의 친구 관계와 현재 입장 가능한 초대를 조회한다.
+ * @param {string} name 로그인한 계정 이름.
+ * @returns {{name:string, links:object[], invites:object[]}} 대시보드에 표시할 프로필.
+ */
 function profile(name) {
   const links = db.prepare('SELECT * FROM friends WHERE sender=? OR receiver=?').all(name, name);
   return {
@@ -99,6 +133,12 @@ function profile(name) {
     invites: [...rooms.values()].filter(room => room.phase === 'lobby' && room.invited.includes(name) && !room.players.some(player => player.name === name)).map(({code, host}) => ({code, host})),
   };
 }
+/**
+ * 요청을 경로와 메서드에 따라 분기한다.
+ * 정적 자산과 로컬 진단을 먼저 처리하고, 계정·방 요청은 쿠키와 본문을 확인한다.
+ * @param {import("node:http").IncomingMessage} req 클라이언트의 요청.
+ * @param {import("node:http").ServerResponse} res 성공 JSON, 오류 JSON 또는 정적 자산을 보내는 응답.
+ */
 const server = createServer(async (req, res) => {
   try {
     let path = new URL(req.url, 'http://localhost').pathname;
@@ -216,6 +256,7 @@ const server = createServer(async (req, res) => {
       }
       return json(res, {});
     }
+    // 단체 연습과 본게임은 같은 판·일련번호를 사용한다. 단계도 확인해야 늦게 도착한 준비 요청이 본게임에 반영되지 않는다.
     if (action === 'miniready' || action === 'miniresult') {
       const mini = room.minigame;
       const practice = action === 'miniready';
@@ -227,6 +268,7 @@ const server = createServer(async (req, res) => {
         if (mini.members.every(entry => entry.ready)) room.phase = 'minigame';
       } else {
         if (!['complete','skip'].includes(input.result)) fail('미니게임 결과를 확인해 주세요.');
+        // 같은 결과 요청이 재전송돼도 최초 제출을 유지한다. 전원 제출 후에는 이미 계산해 둔 보드 차례로 복귀한다.
         member.result ??= input.result;
         if (mini.members.every(entry => entry.result)) room.phase = 'game';
       }
@@ -242,6 +284,7 @@ const server = createServer(async (req, res) => {
       room.turn = (room.round - 1) % room.players.length;
       room.players.forEach(member => { member.position = 0; });
     } else if (action === 'roll') {
+      // 차례와 직전 일련번호가 모두 맞아야 새 주사위를 계산한다. 중복 요청은 이전 일련번호를 보내므로 거절된다.
       if (room.phase !== 'game' || room.players[room.turn] !== player || (input.round ?? 1) !== room.round || input.serial !== (room.roll?.serial ?? 0)) fail('현재 주사위를 굴릴 수 없어요.', 409);
       const value = randomInt(1, 7);
       const from = player.position;
@@ -266,6 +309,7 @@ const server = createServer(async (req, res) => {
           entry.place = previous?.stars === entry.stars && previous.wins === entry.wins ? previous.place : index+1;
         });
       } else {
+        // 결승에 도달한 말을 건너뛰고 다음 차례를 계산한 뒤 단체 연습에 들어간다.
         do {
           room.turn = (room.turn + 1) % room.players.length;
         } while (room.players[room.turn].position === 11);
@@ -300,6 +344,7 @@ const server = createServer(async (req, res) => {
         if (!friend || input.target === name) fail('등록된 친구만 초대할 수 있어요.');
         if (!room.invited.includes(input.target)) room.invited.push(input.target);
       } else fail('알 수 없는 작업이에요.', 404);
+      // 대표 선택이나 준비 변경 후 전원 준비 여부를 서버에서 다시 확인한다.
       if (room.players.length >= 2 && room.players.every(member => member.ready)) room.phase = 'game';
     }
     json(res, room);

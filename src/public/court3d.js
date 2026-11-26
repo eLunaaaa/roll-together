@@ -1,3 +1,7 @@
+/**
+ * 경기장 배경, 경로 발판, 결승 장식을 조립한다.
+ * 같은 색의 고정 도형은 합쳐서 그린다. 3D 보드와 시상대는 공통 텍스처에 번호를 그려 사용한다.
+ */
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { arenas } from './arenas.js';
@@ -5,11 +9,24 @@ import { arenas } from './arenas.js';
 const gold = 0xe7b761;
 const stone = 0xe7ce9e;
 const wheel = Math.PI * 2;
+/**
+ * 논리 격자의 열·행 [x,z]를 3D 세계의 발판 높이와 중심으로 변환한다.
+ * @param {[number,number]} grid 맵 격자 좌표.
+ * @returns {import("three").Vector3} 발판 위 말의 시작 좌표.
+ */
 export const arenaPoint = ([x,z]) => new T.Vector3((x-2.5)*1.60,.30,(z-1)*1.66);
 
 // All static pieces of one material share a draw call.
+/**
+ * 다른 장식 함수가 등록한 정적 도형을 색상별로 묶는다.
+ * @param {import("three").Scene} scene 합친 메시가 들어갈 장면.
+ * @returns {{box:Function,pillar:Function,gem:Function,finish:Function}} 도형 등록과 메시 합치기 API.
+ */
 function scenery(scene) {
   const batches = new Map();
+  /**
+   * geometry를 RGB color 묶음에 등록한다. x/y/z는 세계 좌표, rx/ry/rz는 라디안 회전이다. 인덱스를 풀고 월드 변환을 메시 정점에 적용한다.
+   */
   function piece(geometry, color, x,y,z, rx=0,ry=0,rz=0) {
     const rotation = new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz));
     const matrix = new T.Matrix4().compose(new T.Vector3(x,y,z),rotation,new T.Vector3(1,1,1));
@@ -27,6 +44,9 @@ function scenery(scene) {
       geo.scale(1,h/r,1);
       piece(geo,color,x,y,z,0,.36,rz);
     },
+    /**
+     * 색상별 도형을 메시로 합쳐 장면에 추가하고 합치기 전의 도형을 해제한다.
+     */
     finish() {
       for (const [color,parts] of batches) {
         const geo = mergeGeometries(parts);
@@ -37,12 +57,18 @@ function scenery(scene) {
     },
   };
 }
+/**
+ * 장식 도구 s에 위치 x/z의 깃발을 등록한다. color는 천의 색상이다.
+ */
 function banner(s,x,z,color) {
   s.box(gold,x,1.93,z,1.06,.07,.08);
   s.box(color,x,1.57,z,.76,.66,.045);
   s.box(color,x,1.23,z,.53,.53,.04,Math.PI/4);
   s.box(gold,x,1.55,z+.031,.21,.21,.035,Math.PI/4);
 }
+/**
+ * 장식 도구 s에 월드 좌표 x/z를 중심으로 성벽 망루를 등록한다.
+ */
 function turret(s,x,z) {
   s.pillar(0xbea68a,x,.90,z,.60,.68,2.05,8);
   s.pillar(stone,x,1.83,z,.68,.62,.32,8);
@@ -52,6 +78,9 @@ function turret(s,x,z) {
   }
   s.box(0x554955,x,1.28,z+.59,.12,.38,.04);
 }
+/**
+ * 성 앞마당의 바닥, 성벽과 깃발을 장식 도구 s에 등록한다.
+ */
 function court(s) {
   s.box(0xac8c7b,0,-.40,0,11.7,.80,7.6);
   s.box(0xd6b88d,0,-.04,0,11.82,.21,7.7);
@@ -71,6 +100,9 @@ function court(s) {
     s.box(0xc79b70,x,.108,-2.52,1.38,.035,.07);
   }
 }
+/**
+ * 반짝숲의 바닥, 나무와 수정을 장식 도구 s에 등록한다.
+ */
 function forest(s) {
   s.pillar(0x6d708e,0,-.55,0,6.9,5.8,.78,10);
   s.pillar(0x8e83ae,0,-.20,0,6.92,6.82,.22,10);
@@ -92,6 +124,9 @@ function forest(s) {
     s.gem(0x539777,x+.31,.12,z-.16,.066,.16,-.36);
   }
 }
+/**
+ * 장식 도구 s에 월드 좌표 x/z의 결승 왕좌를 등록한다.
+ */
 function throne(s,x,z) {
   s.box(gold,x,.58,z,.82,.15,.61);
   s.box(0xdd6776,x,.70,z,.67,.18,.50);
@@ -103,6 +138,9 @@ function throne(s,x,z) {
     s.box(0x7c574d,x+side*.31,.39,z,.11,.38,.43);
   }
 }
+/**
+ * 장식 도구 s에 월드 좌표 x/z의 결승 수정 봉인을 등록한다.
+ */
 function seal(s,x,z) {
   s.pillar(0x454767,x,.29,z,.63,.73,.45,8);
   for (const side of [-1,1]) {
@@ -112,6 +150,12 @@ function seal(s,x,z) {
   s.gem(0xc5a5ed,x,1.14,z,.30,.55);
 }
 // 한 장의 텍스처와 메시로 같은 장면의 칸 번호 또는 시상대 명패를 그린다.
+/**
+ * 명패의 텍스트를 공유 텍스처로 만들고 장면에 배치한다.
+ * @param {import("three").Scene} scene 명패를 추가할 장면.
+ * @param {{text:string,x:number,y:number,z:number,width:number,height:number}[]} labels 텍스트, 세계 좌표와 평면 크기. 최대 16개.
+ * @param {boolean} faceUp 바닥에 눕혀 그릴지 여부. false면 정면을 향한다.
+ */
 export function addLabels(scene, labels, faceUp) {
   const cell = 128;
   const columns = 4;
@@ -139,6 +183,12 @@ export function addLabels(scene, labels, faceUp) {
   scene.add(labelsMesh);
   parts.forEach(part => part.dispose());
 }
+/**
+ * 지정한 경기장을 조립하고 말 이동에 사용할 좌표를 구한다.
+ * @param {import("three").Scene} scene 배경과 발판을 추가할 장면.
+ * @param {string} id arenas.js에 등록된 경기장 ID.
+ * @returns {import("three").Vector3[]} 출발부터 결승까지의 발판 중심.
+ */
 export function buildArena(scene,id) {
   const moon = id === 'meadow';
   const s = scenery(scene);

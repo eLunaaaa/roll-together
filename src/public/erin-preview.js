@@ -1,3 +1,6 @@
+/**
+ * KayKit 리그를 사용한 에린 모션 데모 페이지. 키와 장비를 적용한 시안을 돌려 보고 움직임을 재생한다.
+ */
 import * as T from 'three';
 import { createErin, erinMotions, loadErinAssets } from './erin.js';
 
@@ -8,6 +11,10 @@ const status = document.querySelector('#erin-status');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const loopClips = new Set(['Idle_A', 'Walking_A']);
 
+/**
+ * 모델과 조명을 불러와 미리보기 장면을 실행한다. 캔버스 크기가 변하면 카메라를 다시 맞추고 페이지를 떠날 때 렌더링 자원을 해제한다.
+ * @returns {Promise<void>} 미리보기 초기화가 끝나면 완료된다.
+ */
 async function preview() {
   const assets = await loadErinAssets();
   const renderer = new T.WebGLRenderer({antialias:true});
@@ -46,6 +53,9 @@ async function preview() {
   scene.add(subject.model);
   viewport.append(renderer.domElement);
 
+  /**
+   * 각도 슬라이더의 도 단위 값을 라디안으로 바꾸고, 화면 비율에 맞춰 카메라를 모델 주위로 옮긴다.
+   */
   function poseCamera() {
     const radians = T.MathUtils.degToRad(Number(angle.value));
     const distance = Math.max(4.05,2.9/camera.aspect);
@@ -54,6 +64,10 @@ async function preview() {
   }
 
   const buttons = new Map();
+  /**
+   * 선택한 모션을 재생하고 활성 버튼과 상태 문구를 갱신한다.
+   * @param {string} clip 버튼과 연결된 애니메이션 이름.
+   */
   function play(clip) {
     subject.play(clip,{loop:loopClips.has(clip),fade:reduceMotion.matches ? 0 : .1,restart:true});
     for (const [key,button] of buttons) button.setAttribute('aria-pressed',String(key === clip));

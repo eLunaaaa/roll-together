@@ -1,3 +1,8 @@
+/**
+ * 카메라 진단과 미니게임에서 공유하는 MediaPipe 입력 처리.
+ * 카메라 프레임을 추론해 화면에 골격을 그리고, pose-frame 이벤트로 화면 좌표·3D 추정 좌표·시각을 전달한다.
+ * 진단 화면에 관절 표가 있으면 좌표와 가시성을 표시한다.
+ */
 import { FilesetResolver, PoseLandmarker } from '/pose/vision_bundle.mjs';
 
 const video = document.querySelector('video');
@@ -11,6 +16,11 @@ const visibilityThreshold = .55;
 let stream, detector, frame, operation = 0;
 let lastVideoTime, lastInference, lastTable;
 
+/**
+ * 어깨부터 손목까지의 추정 좌표와 가시성을 진단 표에 표시한다.
+ * @param {object[]} [world] 골반 중앙을 기준으로 한 미터 단위 관절 추정 좌표.
+ * @param {object[]} [image] 정규화된 화면 관절 좌표와 가시성.
+ */
 function coordinates(world, image) {
   if (!table) return;
   table.innerHTML = joints.map(([index,name]) => {
@@ -23,6 +33,10 @@ function coordinates(world, image) {
 }
 coordinates();
 
+/**
+ * 영상의 크기에 맞춰 캔버스를 지우고 조건을 만족하는 골격과 관절 점을 그린다.
+ * @param {object[]} [landmarks] 영상 기준 정규화 좌표. 미검출이면 기존 골격만 지운다.
+ */
 function draw(landmarks) {
   const {videoWidth:width, videoHeight:height} = video;
   if (canvas.width !== width) canvas.width = width;
@@ -49,6 +63,10 @@ function draw(landmarks) {
   }
 }
 
+/**
+ * 추론 요청과 스트림을 종료하고 화면과 구독자에게 관절 입력이 끊겼음을 알린다.
+ * @param {string} [message] 종료 상태에 표시할 문구.
+ */
 function stop(message = '카메라 꺼짐') {
   operation++;
   document.dispatchEvent(new CustomEvent('pose-frame'));
@@ -64,6 +82,10 @@ function stop(message = '카메라 꺼짐') {
   status.textContent = message;
 }
 
+/**
+ * 새 카메라 프레임이고 최소 추론 간격이 지났으면 MediaPipe를 실행한 뒤 다음 화면 프레임을 예약한다.
+ * @param {number} now requestAnimationFrame의 시각(ms).
+ */
 function processFrame(now) {
   if (!stream) return;
   try {
@@ -89,6 +111,7 @@ function processFrame(now) {
   }
 }
 
+// 영상 추론 모델을 먼저 준비한다. 권한 승인 전에 화면이 닫히면 operation 번호로 늦게 도착한 작업을 정리한다.
 toggle.addEventListener('click', async () => {
   if (stream) return stop();
   if (!navigator.mediaDevices?.getUserMedia || !context) {
