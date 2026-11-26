@@ -5,10 +5,16 @@ const selected = new URLSearchParams(location.search).get('id');
 const avatar = Object.hasOwn(champions,selected) ? selected : 'lime';
 document.querySelector('#champion-name').textContent = champions[avatar].name;
 document.querySelector('#role').textContent = champions[avatar].role;
+document.querySelector('#ruby-credit').hidden = avatar !== 'octopus';
+const selector = document.querySelector('#champion-select');
+for (const [id,hero] of Object.entries(champions)) selector.add(new Option(hero.name,id));
+selector.value = avatar;
+selector.addEventListener('change',() => location.assign('/champion?id=' + selector.value));
 
 const viewport = document.querySelector('#erin-canvas');
 const controls = document.querySelector('#erin-motions');
 const angle = document.querySelector('#erin-angle');
+if (avatar === 'octopus') angle.value = 48;
 const status = document.querySelector('#erin-status');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const labels = {Standing:'대기',Walk:'걷기',Run:'달리기',Throw:'주사위 던지기',Salute:'승리 인사',Flutter:'날갯짓'};
@@ -53,14 +59,17 @@ async function preview() {
 
   function poseCamera() {
     const radians = T.MathUtils.degToRad(Number(angle.value));
-    const distance = Math.max(4.05,2.9/camera.aspect);
-    camera.position.set(Math.sin(radians)*distance,1.67,Math.cos(radians)*distance);
-    camera.lookAt(0,.84,0);
+    const height = champions[avatar].height;
+    const halfWidth = avatar === 'octopus' ? 1.95 : 1.25;
+    const halfHeight = Math.max(height * .62,1.05);
+    const distance = .55 + Math.max(halfHeight,halfWidth/camera.aspect) / Math.tan(T.MathUtils.degToRad(camera.fov/2));
+    camera.position.set(Math.sin(radians)*distance,height*.52+distance*.19,Math.cos(radians)*distance);
+    camera.lookAt(0,height*.52,0);
   }
 
   const buttons = new Map();
   function play(clip) {
-    subject.play(clip);
+    subject.play(clip,true);
     for (const [key,button] of buttons) button.setAttribute('aria-pressed',String(key === clip));
     status.textContent = labels[clip];
   }

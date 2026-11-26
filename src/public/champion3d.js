@@ -18,42 +18,56 @@ export async function loadChampion(id) {
   const model = clone(scene);
   const mixer = new T.AnimationMixer(model);
   const clips = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
-  // The exported rest pose is an A-pose. Freeze a balanced frame for standing.
-  const shoulders = [];
-  model.traverse(part => {
-    if (part.isBone && /^Upper_?Arm[LR]$/i.test(part.name)) shoulders.push(part);
+  // Keep both soles on the tile when standing. Pose each arm around the
+  // character's horizontal axes, accounting for the original bone roll.
+  const arms = [];
+  const rotation = new T.Quaternion();
+  model.traverse(bone => {
+    if (!bone.isBone || !/^(Upper|Lower)_Arm[LR]$/.test(bone.name)) return;
+    const inverse = bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
+    arms.push({
+      bone, rest:bone.quaternion.clone(), side:bone.name.endsWith('R') ? 1 : -1,
+      upper:bone.name.startsWith('Upper'),
+      forward:new T.Vector3(1,0,0).applyQuaternion(inverse),
+      lateral:new T.Vector3(0,0,1).applyQuaternion(inverse),
+    });
   });
-  const neutral = new Map();
   let state, clock = 0;
-  function play(next) {
-    if (state === next) return;
+  function pose() {
+    if (clips.has(state)) return;
+    for (const {bone,rest,side,upper,forward,lateral} of arms) {
+      const breath = .012 * Math.sin(clock * 2.2);
+      const salute = state === 'Salute' && side === 1 ? 2.19 + .08*Math.sin(clock*3.5) : 0;
+      const toss = state === 'Throw' && side === 1 ? Math.sin(Math.min(1,clock/1.25)*Math.PI) : 0;
+      bone.quaternion.copy(rest);
+      if (upper) {
+        bone.quaternion.premultiply(rotation.setFromAxisAngle(lateral,side*(.30+breath-salute)));
+        bone.quaternion.premultiply(rotation.setFromAxisAngle(forward,-.09-.95*toss));
+      } else {
+        bone.quaternion.premultiply(rotation.setFromAxisAngle(forward,-.16-.52*toss-.41*salute));
+      }
+    }
+  }
+  function play(next, restart = false) {
+    if (state === next && !restart) return;
+    mixer.stopAllAction();
+    for (const {bone,rest} of arms) bone.quaternion.copy(rest);
     state = next;
     clock = 0;
-    mixer.stopAllAction();
-    const standing = !clips.has(next);
-    const action = clips.get(next) ?? clips.get('Walk');
-    action.reset().play();
-    action.timeScale = standing ? 0 : next === 'Walk' ? 1.55 : 1;
-    if (standing) action.time = .10;
-    mixer.update(0);
-    for (const arm of shoulders) neutral.set(arm, arm.quaternion.clone());
+    const action = clips.get(next);
+    if (action) {
+      action.reset().play();
+      action.timeScale = next === 'Walk' ? 1.15 : 1;
+      mixer.update(0);
+    } else pose();
   }
   play('Standing');
   return {
     model, motions:[...clips.keys()], play,
     update(delta) {
       clock += delta;
-      mixer.update(delta);
-      // Use the actual shoulder rig for a short windup and victory salute.
-      if (state === 'Throw' || state === 'Salute') {
-        for (const arm of shoulders) {
-          const right = arm.name.endsWith('R');
-          if (!right && state === 'Throw') continue;
-          const angle = state === 'Throw' ? Math.sin(Math.min(1,clock/.55)*Math.PI)*.9 : .82+.12*Math.sin(clock*4);
-          arm.quaternion.copy(neutral.get(arm));
-          arm.rotateZ((right ? -1 : 1)*angle);
-        }
-      }
+      if (clips.has(state)) mixer.update(delta);
+      else pose();
     },
     dispose() {
       mixer.stopAllAction();
