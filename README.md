@@ -42,7 +42,8 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 - 루비의 Blender 모델, 게임 모델, 초상화와 로비 일러스트는 **Dynamic123**의 **Dark Spyro**를 바탕으로 합니다. 네발 체형을 사용하고 색, 뿔, 눈과 게임용 리그·모션을 수정했습니다. 제공된 파일의 이용 안내에 비상업용 팬아트로 표시되어 있습니다. [BlendSwap 원본](https://www.blendswap.com/blends/view/93349) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 에린·레오의 얼굴 메시와 텍스처는 **DANILKO**의 Base Female Model with Anime Face를 수정했습니다. 캐릭터 키에 맞춰 얼굴 전체의 크기를 균일하게 조정했습니다. 에린은 엘프 귀와 금발, 레오는 갈색 앞머리와 열린 투구를 적용했습니다. [BlendSwap 원본](https://blendswap.com/blend/22080) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 
-- 미라는 **girl. woman, mesh base.**의 몸·얼굴·눈·상의와 팔 웨이트를 사용합니다. 은백색 머리, 뿔, 날개, 치마와 게임 동작을 새로 만들었습니다. [원본 메시](https://www.blendswap.com/blends/view/84698) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) · [원본 얼굴과 리뉴얼 비교](results/mira-renewal.webp)
+- 미라는 **girl. woman, mesh base.**의 몸·얼굴·눈·상의와 팔 웨이트를 사용합니다. 뿔, 날개, 치마와 게임 동작을 새로 만들었습니다. [원본 메시](https://www.blendswap.com/blends/view/84698) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/) · [원본 얼굴과 리뉴얼 비교](results/mira-renewal.webp)
+- 미라의 머리카락은 **neutralize**의 *Anime Hair 8*을 사용했습니다. 미라의 이마·뿔에 맞춰 위치와 길이를 조정하고 은백색 재질과 머리뼈 웨이트를 적용했습니다. [머리카락 원본](https://sketchfab.com/3d-models/anime-hair-8-1dfdb8070a8a42e1aab9fd38fa5630ac) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [세 방향에서 본 미라](results/mira-hair.webp)
 
 - 브록·도르·핀의 얼굴은 MakeHuman Community의 MPFB2 2.0.18 남성 베이스와 CC0 형태 타깃을 바탕으로 제작했습니다. [MPFB2 자산 라이선스](https://github.com/makehumancommunity/mpfb2/blob/v2.0.18/LICENSE.ASSETS.md)
 

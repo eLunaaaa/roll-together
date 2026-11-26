@@ -1,5 +1,5 @@
 /**
- * 대표 3D 미리보기 페이지. URL의 id로 모델을 선택하고 카메라 각도와 재생 동작을 조절한다.
+ * 대표 3D 미리보기 페이지. URL의 id로 모델을 선택하고 해당 모델의 출처를 표시하며 카메라 각도와 재생 동작을 조절한다.
  */
 import * as T from 'three';
 import { loadChampion } from './champion3d.js';
@@ -9,6 +9,7 @@ const avatar = Object.hasOwn(champions,selected) ? selected : 'lime';
 document.querySelector('#champion-name').textContent = champions[avatar].name;
 document.querySelector('#role').textContent = champions[avatar].role;
 document.querySelector('#ruby-credit').hidden = avatar !== 'octopus';
+document.querySelector('#mira-credit').hidden = avatar !== 'berry';
 const selector = document.querySelector('#champion-select');
 for (const [id,hero] of Object.entries(champions)) selector.add(new Option(hero.name,id));
 selector.value = avatar;
