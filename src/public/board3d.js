@@ -7,6 +7,7 @@ import { champions, portraitUrl } from './characters.js';
 import { loadChampion } from './champion3d.js';
 import { rollTiming, movementStart } from './series.js';
 import { buildArena, addLabels } from './court3d.js';
+import { heldDieScale, poseDieFlight, throwRelease } from './kenney-throw.js';
 
 const halfTurn = Math.PI / 2;
 const faces = [
@@ -57,23 +58,24 @@ function cylinder(parent,color,x,y,z,top,bottom,height,sides=24) {
  * 초상화로 말의 자리를 표시하고 모델이 준비되면 GLB로 교체한다.
  * @param {import("three").Scene} scene 말을 추가할 장면.
  * @param {string} avatar 대표 ID.
+ * @param {number} scale 말에 적용할 월드 크기 배율.
  * @returns {{model:import("three").Group, ready:Promise, dispose:Function}} 말 그룹, 로딩 완료 신호와 정리 함수.
  */
-function token(scene,avatar) {
+function token(scene,avatar,scale) {
   const model = new T.Group();
   scene.add(model);
   const contact = new T.Mesh(new T.CircleGeometry(.27,32),
     new T.MeshBasicMaterial({color:0x352f4c,transparent:true,opacity:.17,depthWrite:false}));
   contact.rotation.x=-Math.PI/2;
-  contact.scale.y=avatar === 'octopus' ? 2.3 : .75;
+  contact.scale.set(scale,scale*.75,1);
   contact.position.y=.008;
   model.add(contact);
-  const pawn = {model};
+  const pawn = {model,scale};
   let disposed = false;
   // A portrait stays visible during loading and on a failed model request.
   const card = new T.Sprite(new T.SpriteMaterial({color:0xe9cc96}));
-  card.position.y=.46;
-  card.scale.set(.55,.65,1);
+  card.position.y=.43*scale;
+  card.scale.set(.60*scale,.60*scale,1);
   model.add(card);
   const portrait = new T.TextureLoader().load(portraitUrl(avatar), texture => {
     if (disposed) return;
@@ -85,12 +87,8 @@ function token(scene,avatar) {
   pawn.ready = loadChampion(avatar).then(champion => {
     if (disposed) return champion.dispose();
     pawn.animation = champion;
-    champion.model.scale.setScalar(.68);
+    champion.model.scale.setScalar(scale);
     model.add(champion.model);
-    if (avatar === 'berry') {
-      const hands = ['Bone004_L003','Bone004_R003'].map(name => champion.model.getObjectByName(name));
-      if (hands.every(Boolean)) pawn.diceHands = hands;
-    }
     card.visible=false;
   }).catch(error => console.warn('대표 모델을 불러오지 못했어요.',error));
   pawn.dispose = () => {
@@ -99,6 +97,9 @@ function token(scene,avatar) {
     card.removeFromParent();
     card.material.dispose();
     portrait.dispose();
+    contact.geometry.dispose();
+    contact.material.dispose();
+    model.removeFromParent();
   };
   return pawn;
 }
@@ -139,6 +140,8 @@ export function createBoardScene(map, viewer) {
   });
   canvas.addEventListener('webglcontextrestored', () => canvas.parentElement?.classList.add('has-3d'));
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.07;
   const scene = new T.Scene();
   scene.background = new T.Color(meadow ? 0xcde4f8 : 0xc9eee8);
   const camera = new T.OrthographicCamera(-7,7,4,-4,.1,60);
@@ -154,19 +157,19 @@ export function createBoardScene(map, viewer) {
   const sun = new T.DirectionalLight(0xfff3d5,2);
   sun.position.set(-4,8,5);
   scene.add(sun);
-  const points = buildArena(scene,map);
+  const arena = buildArena(scene,map);
+  const {points} = arena;
   const die = makeDie(scene);
   die.model.visible = false;
   die.model.quaternion.copy(die.orientations.get(1));
   const pawns = new Map();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const stepDuration = rollTiming.step;
-  const spin = new T.Quaternion();
-  const tumble = new T.Euler();
-  const gripPoint = new T.Vector3();
-  const secondHand = new T.Vector3();
-  // 미라의 Throw 액션에서 양손을 벌리는 시각과 GLB 기준 소품 위치다.
-  const handRelease = {time:680, x:0, y:1.16, z:.34};
+  const grip = new T.Vector3();
+  const flightEnd = new T.Vector3(.29,.88*heldDieScale/2,.57);
+  const landingPoint = new T.Vector3();
+  const landing = new T.Vector3();
+  const faceRotation = new T.Quaternion();
   const focusHold = 850;
   let pending, state, started = 0, lastFrame, focusName;
   const resize = new ResizeObserver(([entry]) => {
@@ -185,21 +188,9 @@ export function createBoardScene(map, viewer) {
     const elapsed = Math.max(0,time-started);
     const walkingEnd = pending ? movementStart+(pending.to-pending.from)*stepDuration : 0;
     const following = pending && elapsed < (reduceMotion.matches ? rollTiming.reveal : walkingEnd+focusHold);
-    const rolling = following && !reduceMotion.matches && elapsed < rollTiming.toss;
     const viewerFinished = state.players.find(player => player.name === viewer)?.position === points.length-1;
     const actor = following ? pending.name : viewerFinished ? state.players[state.turn].name : viewer;
     const landed = die.orientations.get(state.roll?.value ?? 1);
-    if (rolling) {
-      const t = elapsed / rollTiming.toss;
-      const progress = 1 - (1-t)**2;
-      die.model.position.y = .78 + 1.12*Math.sin(t*Math.PI) + .12*Math.abs(Math.sin(t*3*Math.PI))*(1-t);
-      tumble.set((1-progress)*Math.PI*2, (1-progress)*Math.PI*1.4, (1-progress)*Math.PI*.7);
-      die.model.quaternion.copy(landed).premultiply(spin.setFromEuler(tumble));
-    } else {
-      die.model.position.y = .78;
-      die.model.quaternion.copy(landed);
-    }
-
     for (const [index,player] of state.players.entries()) {
       const pawn = pawns.get(player.name);
       const travelling = !reduceMotion.matches && pending?.name === player.name && elapsed < walkingEnd;
@@ -209,11 +200,19 @@ export function createBoardScene(map, viewer) {
       const destination = points[Math.min(current+1, points.length-1)];
       pawn.model.position.copy(points[current]).lerp(destination,fraction);
       const crowd = state.players.length > 4;
-      pawn.model.position.x += crowd ? (index % 4 - 1.5) * .31 : (index % 2 ? .24 : -.24);
-      pawn.model.position.z += index < (crowd ? 4 : 2) ? -.22 : .22;
+      pawn.model.position.x += crowd ? (index % 4 - 1.5) * .36 : (index % 2 ? .36 : -.36);
+      pawn.model.position.z += (index < (crowd ? 4 : 2) ? -1 : 1) * (crowd ? .28 : .33);
       if (pawn.animation) {
-        pawn.animation.play(travelling ? (elapsed < rollTiming.toss ? 'Throw' : elapsed < movementStart ? 'Standing' : 'Walk') : 'Standing');
-        pawn.animation.update(reduceMotion.matches ? 0 : delta);
+        // 같은 서버 연출 시각에서 팔 자세와 주사위 이탈 위치를 계산한다.
+        if (travelling && elapsed < movementStart) {
+          pawn.animation.play('Throw',pawn.throwSerial !== pending.serial);
+          pawn.throwSerial = pending.serial;
+          pawn.animation.seek(elapsed/1000);
+        } else {
+          const moving = travelling && elapsed >= movementStart;
+          pawn.animation.play(moving ? (pending.to-pending.from>=4?'Run':'Walk') : 'Standing');
+          pawn.animation.update(reduceMotion.matches ? 0 : delta*(moving ? 1.8 : 1));
+        }
       }
       if (travelling && fraction > 0) {
         const direction = destination.clone().sub(points[current]);
@@ -238,40 +237,34 @@ export function createBoardScene(map, viewer) {
     }
     lastFrame = time;
 
-    die.model.visible = Boolean(following && elapsed < movementStart);
-    die.model.scale.setScalar(1);
-    if (die.model.visible && focus) {
-      const origin = points[pending.from];
-      die.model.position.x = origin.x + .77;
-      die.model.position.z = origin.z - .53;
-      if (rolling && actorPawn.diceHands) {
-        const held = elapsed < handRelease.time;
-        const flight = Math.max(0,(elapsed-handRelease.time)/(rollTiming.toss-handRelease.time));
-        const progress = 1-(1-flight)**2;
-        die.model.scale.setScalar(T.MathUtils.lerp(.19,1,progress));
-        if (held) {
-          // 손목 사이에서 손바닥 앞으로 살짝 내밀어 양손의 동작을 따라간다.
-          const [left,right] = actorPawn.diceHands;
-          left.getWorldPosition(gripPoint).lerp(right.getWorldPosition(secondHand),.5);
-          gripPoint.y += .037;
-          gripPoint.z += .028;
-          die.model.position.copy(gripPoint);
-          die.model.quaternion.copy(landed);
-          die.model.visible = elapsed >= 220;
-        } else {
-          const {x,y,z} = handRelease;
-          actorPawn.animation.model.localToWorld(gripPoint.set(x,y,z));
-          die.model.position.lerp(gripPoint,1-flight);
-          die.model.position.y = T.MathUtils.lerp(gripPoint.y,.78,flight)+.91*Math.sin(flight*Math.PI);
-          tumble.set(progress*4*Math.PI,progress*2*Math.PI,0);
-          die.model.quaternion.copy(landed).premultiply(spin.setFromEuler(tumble));
-        }
+    die.model.visible = Boolean(following && focus && elapsed < movementStart);
+    if (die.model.visible) {
+      const avatar = actorPawn.animation;
+      const model = avatar?.model || actorPawn.model;
+      die.model.scale.setScalar(actorPawn.scale*heldDieScale);
+      const seconds = elapsed/1000;
+      const released = seconds >= throwRelease;
+      if (avatar && !reduceMotion.matches && !released) {
+        die.model.position.copy(avatar.grip(grip));
+        die.model.quaternion.copy(landed);
+      } else {
+        const progress = avatar && !reduceMotion.matches
+          ? T.MathUtils.clamp((seconds-throwRelease)/(rollTiming.toss/1000-throwRelease),0,1) : 1;
+        // 발판 바깥에 떨어지는 경우 주사위의 밑면을 낮은 지형 표면에 맞춘다.
+        model.localToWorld(landingPoint.copy(flightEnd));
+        const onPlatform = points.some(point => Math.abs(point.x-landingPoint.x)<.71
+          && Math.abs(point.z-landingPoint.z)<.71);
+        landingPoint.y = (onPlatform ? .30 : .06) + .88*heldDieScale*actorPawn.scale/2;
+        model.worldToLocal(landing.copy(landingPoint));
+        poseDieFlight(die.model,avatar?.release || landing,landing,landed,progress);
       }
+      model.localToWorld(die.model.position);
+      die.model.quaternion.premultiply(model.getWorldQuaternion(faceRotation));
     }
     for (const [index,player] of state.players.entries()) {
       const {model,label} = pawns.get(player.name);
       projected.copy(model.position);
-      projected.y += champions[player.avatar].height * .68 + .09;
+      projected.y += champions[player.avatar].height * pawns.get(player.name).scale + .09;
       projected.project(camera);
       const visible = Math.abs(projected.x)<.96 && Math.abs(projected.y)<.91;
       label.hidden = !visible;
@@ -309,7 +302,7 @@ export function createBoardScene(map, viewer) {
         label.className = 'board-name';
         label.textContent = player.name === viewer ? player.name + ' (나)' : player.name;
         overlay.append(label);
-        pawns.set(player.name,Object.assign(token(scene,player.avatar),{label}));
+        pawns.set(player.name,Object.assign(token(scene,player.avatar,next.players.length>4?.56:.84),{label}));
       }
       state = next;
       if (roll) {
@@ -324,6 +317,7 @@ export function createBoardScene(map, viewer) {
       resize.disconnect();
       renderer.setAnimationLoop(null);
       for (const pawn of pawns.values()) pawn.dispose?.();
+      arena.dispose();
       scene.traverse(model => {
         model.material?.map?.dispose();
         model.geometry?.dispose();
@@ -374,6 +368,7 @@ export function createPodiumScene(container,winners) {
   const renderer = new T.WebGLRenderer({antialias:true});
   const canvas = renderer.domElement;
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  renderer.toneMapping = T.ACESFilmicToneMapping;
   const scene = new T.Scene();
   scene.background = new T.Color(0xe2dcf0);
   const camera = new T.OrthographicCamera(-4,4,2.6,-2.6,.1,50);
@@ -397,7 +392,7 @@ export function createPodiumScene(container,winners) {
     mesh(scene,new T.BoxGeometry(1.74,height,1.55),metals[index],x,height/2,0);
     mesh(scene,new T.BoxGeometry(1.78,.08,1.58),0xfff1d1,x,height+.035,0);
     plaques.push({text:String(index+1),x,y:height*.51,z:.781,width:.51,height:Math.min(.66,height*.88)});
-    const pawn = token(scene,player.avatar);
+    const pawn = token(scene,player.avatar,1.12);
     podiumPawns.push(pawn);
     const character = pawn.model;
     character.position.set(x-.24,height+.075,.08);

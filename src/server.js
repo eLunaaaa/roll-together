@@ -65,7 +65,7 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
-for (const module of ['champion3d', 'arenas', 'court3d', 'champion-preview']) {
+for (const module of ['champion3d', 'arenas', 'court3d', 'kenney-throw']) {
   assets.set('/' + module + '.js', [module + '.js', 'text/javascript; charset=utf-8']);
 }
 for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) {
@@ -73,15 +73,19 @@ for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) 
 }
 assets.set('/practice',['practice.html','text/html; charset=utf-8']);
 assets.set('/practice.js',['practice.js','text/javascript']);
-assets.set('/champion', ['champion.html', 'text/html; charset=utf-8']);
+assets.set('/champion', ['kenney-preview.html', 'text/html; charset=utf-8']);
 for (const {model} of Object.values(champions)) {
-  assets.set('/champions/' + model + '.glb', ['../assets/characters/game/' + model + '.glb', 'model/gltf-binary']);
-  assets.set('/art/' + model + '.webp', ['art/' + model + '.webp', 'image/webp']);
-}
-for (const model of ['Oobi', 'Oodi', 'Ooli', 'Oopi', 'Oozi']) {
   assets.set('/kenney/' + model + '.glb',
     ['../assets/characters/kenney/game/' + model + '.glb', 'model/gltf-binary']);
+  assets.set('/art/' + model + '.webp', ['art/' + model + '.webp', 'image/webp']);
 }
+for (const file of readdirSync(new URL('./assets/kenney-platformer-kit/',import.meta.url))) {
+  if (/^[a-z0-9-]+\.glb$/.test(file)) {
+    assets.set('/kenney-kit/'+file, ['../assets/kenney-platformer-kit/'+file, 'model/gltf-binary']);
+  }
+}
+assets.set('/kenney-kit/Textures/colormap.png',
+  ['../assets/kenney-platformer-kit/Textures/colormap.png','image/png']);
 for (const art of ['court','island','meadow']) {
   assets.set('/art/' + art + '.webp', ['art/' + art + '.webp', 'image/webp']);
 }

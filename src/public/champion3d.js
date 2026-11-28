@@ -1,98 +1,117 @@
 /**
- * 대표 GLB의 로딩, 독립 골격 복제와 애니메이션 재생을 관리한다.
- * 보드·시상대·미리보기는 재생 API를 사용하고, 연습 화면은 3D 관절 추정값을 모델 뼈에 적용한다.
+ * 보드·시상대·연습 화면에 Kenney 모델의 독립 스킨과 애니메이션 믹서를 제공한다.
+ * 연습 화면은 MediaPipe 관절 좌표에서 팔 올림 정도를 구해 실제 모델에 적용한다.
  */
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { champions } from './characters.js';
+import { throwGrip, throwGripDepth, throwRelease } from './kenney-throw.js';
 
 const loader = new GLTFLoader();
 const templates = new Map();
+const motions = {
+  Standing:'game-idle', Walk:'game-walk', Run:'game-run', Jump:'game-jump',
+  Throw:'game-throw', Salute:'game-celebrate', HandsUp:'game-hands-up', Disappointed:'game-disappointed',
+};
+const oneShots = new Set(['Throw','Jump','HandsUp','Disappointed']);
 
 /**
- * 대표 GLB의 로딩 결과를 공유하되, 사용하는 장면마다 별도 골격과 애니메이션 믹서를 만든다.
- * @param {string} id characters.js에 등록된 대표 ID.
- * @returns {Promise<{model:import("three").Object3D,motions:string[],play:Function,update:Function,dispose:Function}>} 모델과 재생·갱신·정리 API.
+ * 각 장면에서 독립적으로 재생할 수 있는 선택 캐릭터를 불러온다.
+ * @param {string} id 방에서 사용하는 캐릭터 ID.
+ * @returns {Promise<object>} 모델, 모션·표정 재생과 정리 API.
  */
 export async function loadChampion(id) {
-  if (!templates.has(id)) {
-    const file = champions[id].model;
-    templates.set(id, loader.loadAsync('/champions/' + file + '.glb').catch(error => {
-      templates.delete(id);
+  const {model:name} = champions[id];
+  if (!templates.has(name)) {
+    templates.set(name, loader.loadAsync('/kenney/' + name + '.glb').catch(error => {
+      templates.delete(name);
       throw error;
     }));
   }
-  const { scene, animations } = await templates.get(id);
+  const {scene, animations} = await templates.get(name);
   const model = clone(scene);
   const mixer = new T.AnimationMixer(model);
-  const clips = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
-  // Keep both soles on the tile when standing. Pose each arm around the
-  // character's horizontal axes, accounting for the original bone roll.
-  const arms = [];
-  const rotation = new T.Quaternion();
-  model.traverse(bone => {
-    if (!bone.isBone || !/^(Upper|Lower)_Arm[LR]$/.test(bone.name)) return;
-    const inverse = bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
-    arms.push({
-      bone, rest:bone.quaternion.clone(), side:bone.name.endsWith('R') ? 1 : -1,
-      upper:bone.name.startsWith('Upper'),
-      forward:new T.Vector3(1,0,0).applyQuaternion(inverse),
-      lateral:new T.Vector3(0,0,1).applyQuaternion(inverse),
-    });
+  const clips = new Map(animations.map(clip => [clip.name,mixer.clipAction(clip)]));
+  const bones = new Map();
+  const faces = [];
+  model.traverse(part => {
+    if (part.isBone) bones.set(part.name,part);
+    if (part.morphTargetDictionary) faces.push(part);
   });
-  let state, clock = 0;
+  const hands = ['handL','handR'].map(name => bones.get(name));
+  const gripDepth = throwGripDepth(name);
+  let action, state;
+
   /**
-   * 현재 상태에 해당하는 GLB 클립이 없으면 기본 자세에서 팔을 움직여 대기·던지기·승리 동작을 만든다.
+   * 현재 상태에 해당하는 표정과 대기 중 눈 깜빡임을 얼굴에 반영한다.
    */
-  function pose() {
-    if (clips.has(state)) return;
-    for (const {bone,rest,side,upper,forward,lateral} of arms) {
-      const breath = .012 * Math.sin(clock * 2.2);
-      const salute = state === 'Salute' && side === 1 ? 2.19 + .08*Math.sin(clock*3.5) : 0;
-      const toss = state === 'Throw' && side === 1 ? Math.sin(Math.min(1,clock/1.25)*Math.PI) : 0;
-      bone.quaternion.copy(rest);
-      if (upper) {
-        bone.quaternion.premultiply(rotation.setFromAxisAngle(lateral,side*(.30+breath-salute)));
-        bone.quaternion.premultiply(rotation.setFromAxisAngle(forward,-.09-.95*toss));
-      } else {
-        bone.quaternion.premultiply(rotation.setFromAxisAngle(forward,-.16-.52*toss-.41*salute));
+  function updateFace() {
+    const time = action?.time ?? 0;
+    const mood = state==='Salute' ? 'Happy' : state==='Disappointed' ? 'Sad'
+      : state==='Throw' && time>=throwRelease-.12 ? 'Surprised' : '';
+    const blink = state==='Standing' ? Math.max(0,1-Math.abs(time-2.14)/.09) : 0;
+    for (const face of faces) {
+      for (const [name,morph] of Object.entries(face.morphTargetDictionary)) {
+        face.morphTargetInfluences[morph] = name==='Blink' ? blink : Number(name===mood);
       }
     }
   }
+
   /**
-   * 재생할 동작을 바꾸고 나머지 클립과 이전 관절 회전을 초기화한다.
-   * @param {string} next 재생할 동작 이름.
-   * @param {boolean} [restart=false] 같은 동작을 처음부터 다시 재생할지 여부.
+   * 지정한 게임 상태의 동작을 재생한다.
+   * @param {string} next motions에 등록한 게임 상태.
+   * @param {boolean} [restart=false] 같은 모션의 재생 위치를 초기화할지 여부.
    */
-  function play(next, restart = false) {
-    if (state === next && !restart) return;
+  function play(next,restart=false) {
+    if (state===next && !restart) return;
+    const selected = clips.get(motions[next]);
+    if (!selected) return;
     mixer.stopAllAction();
-    for (const {bone,rest} of arms) bone.quaternion.copy(rest);
     state = next;
-    clock = 0;
-    const action = clips.get(next);
-    if (action) {
-      action.reset().play();
-      action.timeScale = next === 'Walk' ? 1.15 : 1;
-      mixer.update(0);
-    } else pose();
+    action = selected.reset();
+    action.setLoop(oneShots.has(next)?T.LoopOnce:T.LoopRepeat,oneShots.has(next)?1:Infinity);
+    action.clampWhenFinished = true;
+    action.play();
+    mixer.update(0);
+    updateFace();
   }
+
+  /**
+   * 현재 모션에서 지정한 시각을 즉시 적용한다.
+   * @param {number} time 애니메이션 시작부터 경과한 초.
+   */
+  function seek(time) {
+    action.time = T.MathUtils.clamp(time,0,action.getClip().duration);
+    mixer.update(0);
+    updateFace();
+  }
+
+  const release = new T.Vector3();
+  play('Throw');
+  seek(throwRelease);
+  throwGrip(model,hands,gripDepth,release);
   play('Standing');
+
   return {
-    model, motions:[...clips.keys()], play,
+    model,bones,release,play,seek,
     /**
-     * 시간을 전진시키고 애니메이션이나 계산된 팔 자세를 모델에 반영한다.
-     * @param {number} delta 이전 프레임부터 흐른 시간(초).
+     * 현재 손 자세에서 모델 기준 주사위 위치를 구한다.
+     * @param {T.Vector3} out 결과를 담을 벡터.
+     * @returns {T.Vector3} out에 저장한 위치.
      */
-    update(delta) {
-      clock += delta;
-      if (clips.has(state)) mixer.update(delta);
-      else pose();
+    grip(out) {
+      return throwGrip(model,hands,gripDepth,out);
     },
     /**
-     * 믹서와 복제한 골격을 정리하고 장면에서 모델을 분리한다.
+     * 현재 클립을 지정한 시간만큼 전진시킨다.
+     * @param {number} delta 마지막 렌더 이후 경과한 초.
      */
+    update(delta) {
+      mixer.update(delta);
+      updateFace();
+    },
+    /** 이 사용처의 믹서와 골격을 해제한다. 템플릿의 메시, 재질은 공유한다. */
     dispose() {
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
@@ -102,40 +121,54 @@ export async function loadChampion(id) {
   };
 }
 
-// 카메라의 3D 관절 방향을 모델의 기본 자세 기준으로 변환한다.
 /**
- * 카메라 관절 방향을 캐릭터 관절에 적용하는 함수를 만든다.
- * @param {import("three").Object3D} model 복제한 캐릭터 모델.
- * @param {boolean} dragon 루비의 양쪽 날개 관절을 사용할지 여부.
- * @returns {function(object[]?, object[]?):void} 화면 관절의 가시성과 3D 관절 방향을 받아 현재 포즈를 적용하는 함수. 인식이 끊기면 기본 자세로 복원한다.
+ * 꾸밈옷과 헬멧을 고려해 안전한 기본·양손 올림 포즈 사이에서 실제 팔의 높이를 따라간다.
+ * @param {object} subject loadChampion으로 생성한 연습용 캐릭터.
+ * @returns {(points:object[]|undefined,world:object[]|undefined,now:number)=>void} 카메라 프레임을 적용하는 함수.
  */
-export function practiceRig(model, dragon) {
-  const bones = new Map();
-  model.traverse(b => { if (b.isBone) bones.set(b.name,b); });
-  const links = [];
-  for (const [side,offset] of [['L',0],['R',1]]) {
-    const joints = dragon ? [[offset ? 'Bone085' : 'Bone042',11,15]]
-      : [['Upper_Arm'+side,11,13],['Lower_Arm'+side,13,15]];
-    for (const [name,a,b] of joints) {
-      const bone = bones.get(name);
-      const child = bone?.children.find(o => o.isBone);
-      if (child) links.push({bone,rest:bone.quaternion.clone(),axis:child.position.clone().normalize(),a:a+offset,b:b+offset,offset});
-    }
-  }
-  return (points,world) => {
-    for (const {bone,rest,axis,a,b,offset} of links) {
-      bone.quaternion.copy(rest);
-      if (!(points?.[a]?.visibility >= .55 && points?.[b]?.visibility >= .55 && world?.[a] && world?.[b])) continue;
-      const from=world[a], to=world[b];
-      if (dragon) {
-        const lift = Math.atan2(from.y-to.y,Math.abs(to.x-from.x)+.02);
-        bone.rotateZ((offset ? -1 : 1)*lift*.45);
-      } else {
-        const direction = new T.Vector3(to.x-from.x,from.y-to.y,from.z-to.z);
-        if (direction.lengthSq()<.00001) continue;
-        direction.normalize().applyQuaternion(bone.parent.getWorldQuaternion(new T.Quaternion()).invert());
-        bone.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(rest),direction));
+export function practiceRig(subject) {
+  const parts = [['L',11,13,15],['R',12,14,16]].map(([side,shoulder,elbow,wrist]) => {
+    const upper = subject.bones.get('upper-arm'+side);
+    const lower = subject.bones.get('forearm'+side);
+    const hand = subject.bones.get('hand'+side);
+    return {bones:[upper,lower,hand],joints:[shoulder,elbow,wrist],weights:[0,0]};
+  });
+  subject.play('HandsUp',true);
+  subject.seek(.70);
+  for (const arm of parts) arm.raised = arm.bones.map(bone=>bone.quaternion.clone());
+  subject.play('Standing',true);
+  for (const arm of parts) arm.down = arm.bones.map(bone=>bone.quaternion.clone());
+  let last;
+
+  return (points,world,now) => {
+    const delta = last == null ? 1/30 : T.MathUtils.clamp((now-last)/1000,1/120,.1);
+    last = now;
+    for (const {bones,joints,weights,raised,down} of parts) {
+      const tracked = joints.every(index => points?.[index]?.visibility>=.55 && world?.[index]);
+      const target = [0,0];
+      if (tracked) {
+        const [shoulder,elbow,wrist] = joints.map(index => world[index]);
+        target[0] = T.MathUtils.smoothstep(lift(shoulder,elbow),-.80,.65);
+        target[1] = T.MathUtils.smoothstep(lift(elbow,wrist),-.80,.77);
       }
+      weights[0] = T.MathUtils.damp(weights[0],target[0],15,delta);
+      weights[1] = T.MathUtils.damp(weights[1],target[1],15,delta);
+      bones[0].quaternion.copy(down[0]).slerp(raised[0],weights[0]);
+      bones[1].quaternion.copy(down[1]).slerp(raised[1],weights[1]);
+      bones[2].quaternion.copy(down[2]).slerp(raised[2],weights[1]);
     }
   };
+}
+
+/**
+ * 카메라에서 잡은 두 관절의 3D 방향을 위쪽 성분으로 표현한다.
+ * @param {{x:number,y:number,z:number}} from 가까운 쪽 관절.
+ * @param {{x:number,y:number,z:number}} to 끝 쪽 관절.
+ * @returns {number} 길이 대비 높이 차이(-1~1).
+ */
+function lift(from,to) {
+  const dx = to.x-from.x;
+  const up = from.y-to.y;
+  const dz = to.z-from.z;
+  return up / (Math.hypot(dx,up,dz)||1);
 }

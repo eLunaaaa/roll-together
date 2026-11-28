@@ -45,7 +45,7 @@ restart();
 // 같은 프레임을 모델에 전달하고 종목 판정에도 사용한다. 성공 신호는 본게임에서 세션당 한 번만 보낸다.
 document.addEventListener('pose-frame',event => {
   const frame = event.detail ?? {now:performance.now()};
-  track?.(frame.points,frame.world);
+  track?.(frame.points,frame.world,frame.now);
   let message = session.update(frame);
   if (groupPhase === 'minigame' && session.complete) {
     message = '도전 성공! 결과를 기록해 주세요.';
@@ -73,9 +73,9 @@ async function showModel() {
   scene.add(sun);
   const camera = new T.PerspectiveCamera(36,1,.1,30);
   const h = champions[avatar].height;
-  const apply = practiceRig(subject.model,avatar === 'octopus');
+  const apply = practiceRig(subject);
   const render = () => renderer.render(scene,camera);
-  track = (points,world) => {apply(points,world);render();};
+  track = (points,world,now) => {apply(points,world,now ?? performance.now());render();};
   const peerIds = fixedGame ? (new URLSearchParams(location.search).get('peers') || '').split(',')
     .filter(peer => peer !== avatar && Object.hasOwn(champions,peer)).slice(0,7) : [];
   const peers = new Map();
@@ -85,7 +85,7 @@ async function showModel() {
    */
   function layout() {
     camera.aspect = panel.clientWidth / panel.clientHeight;
-    camera.position.set(0,h*.52,Math.max(h*2,5/camera.aspect));
+    camera.position.set(0,h*.52,Math.max(h*2.5,1.6/camera.aspect));
     camera.lookAt(0,h*.52,0);
     camera.updateProjectionMatrix();
     // 뒤쪽 참가자는 작은 크기로 한 줄에 배치해 내 팔과 카메라 화면을 가리지 않는다.
@@ -114,7 +114,7 @@ async function showModel() {
       layout();
     } catch { /* 참가자 목록의 초상화는 계속 표시한다. */ }
   });
-  document.querySelector('#tracking').textContent = champions[avatar].name + (avatar === 'octopus' ? ' · 양팔 높이에 맞춰 날개가 움직여요.' : ' · 어깨와 팔꿈치, 손목 방향을 따라가요.');
+  document.querySelector('#tracking').textContent = champions[avatar].name + ' · 카메라에서 잡은 위팔과 아래팔 높이를 따라가요.';
   window.addEventListener('pagehide',() => {closed=true; for (const peer of peers.values()) peer.dispose(); resize.disconnect();subject.dispose();renderer.dispose();session.dispose?.();},{once:true});
 }
 showModel().catch(() => {document.querySelector('#tracking').textContent='3D 모델을 열지 못했어요. 카메라로 동작 연습은 계속할 수 있어요.';});

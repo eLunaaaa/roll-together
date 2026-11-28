@@ -5,6 +5,8 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeDie } from './board3d.js';
+import { champions } from './characters.js';
+import { heldDieScale, poseDieFlight, throwGrip, throwGripDepth, throwRelease } from './kenney-throw.js';
 
 const motions = {
   'game-idle': { label: '대기', loop: true, mood: 'Neutral' },
@@ -20,8 +22,6 @@ const expressions = {
   Auto: '자동', Neutral: '기본', Happy: '기쁨', Sad: '슬픔',
   Angry: '화남', Surprised: '놀람', Blink: '눈 감기', MouthOpen: '입 벌리기',
 };
-// Blender의 game-throw 키에서 손을 떠나는 16프레임을 초로 맞춘다.
-const releaseTime = 16 / 24;
 const controls = {
   viewport: document.querySelector('#kenney-canvas'),
   models: document.querySelector('#characters'),
@@ -68,19 +68,6 @@ function markChoice(parent, selected) {
 }
 
 /**
- * 캐릭터의 손목과 손뼈 길이를 사용해 양손 사이의 주사위 위치를 계산한다.
- * @param {import("three").Object3D[]} hands GLB에서 찾은 양손 본.
- * @param {import("three").Vector3} output 세계 위치를 기록할 벡터.
- * @param {number} depth 손바닥 중심에서 주사위가 앞쪽으로 나오는 길이(미터).
- */
-function gripPoint(hands, output, depth) {
-  const left = hands[0].localToWorld(new T.Vector3(0, .042, 0));
-  const right = hands[1].localToWorld(new T.Vector3(0, .042, 0));
-  output.copy(left).add(right).multiplyScalar(.5);
-  output.z += depth;
-}
-
-/**
  * 요청한 GLB에 포함된 스킨·얼굴·모션을 찾아 재생 상태를 만든다.
  * @param {import("three").GLTFLoader} loader 3D 파일 로더.
  * @param {string} name 서버에 등록한 캐릭터 이름.
@@ -88,7 +75,7 @@ function gripPoint(hands, output, depth) {
  */
 async function loadModel(loader, name) {
   const oobi = name === 'Oobi';
-  const gripDepth = oobi ? .038 : .051;
+  const gripDepth = throwGripDepth(name);
   // 새로 연 확인 화면에 이전 Oobi GLB의 던지기 자세가 남지 않게 한다.
   const url = '/kenney/' + name + '.glb' + (oobi ? '?v=throw-2' : '');
   const {scene: model, animations} = await loader.loadAsync(url);
@@ -105,10 +92,10 @@ async function loadModel(loader, name) {
     throw new Error('캐릭터의 모션 또는 표정 데이터가 비어 있습니다.');
   }
   const throwAction = mixer.clipAction(clips.get('game-throw')).play();
-  throwAction.time = releaseTime;
+  throwAction.time = throwRelease;
   mixer.update(0);
   const releasePoint = new T.Vector3();
-  gripPoint(hands, releasePoint, gripDepth);
+  throwGrip(model, hands, gripDepth, releasePoint);
   mixer.stopAllAction();
   return {model, mixer, clips, faces, hands, gripDepth, releasePoint};
 }
@@ -145,11 +132,9 @@ async function init() {
   scene.add(rim);
 
   const {model: die, orientations} = makeDie(scene);
-  die.scale.setScalar(.15);
+  die.scale.setScalar(heldDieScale);
   die.visible = false;
-  const landing = new T.Vector3(.29, .070, .57);
-  const spin = new T.Quaternion();
-  const tumbling = new T.Euler();
+  const landing = new T.Vector3(.29, .88*heldDieScale/2, .57);
   controls.viewport.append(renderer.domElement);
 
   const loader = new GLTFLoader();
@@ -222,20 +207,13 @@ async function init() {
     if (!die.visible) return;
     const settled = orientations.get(3);
     const time = action.time;
-    if (time < releaseTime) {
-      gripPoint(subject.hands, die.position, subject.gripDepth);
+    if (time < throwRelease) {
+      throwGrip(subject.model, subject.hands, subject.gripDepth, die.position);
       die.quaternion.copy(settled);
       return;
     }
-    const flight = T.MathUtils.clamp((time - releaseTime) / .72, 0, 1);
-    die.position.copy(subject.releasePoint).lerp(landing, flight);
-    // 상체에서 먼저 떨어져 나간 뒤 위로 떠서 회전한다.
-    die.position.z = T.MathUtils.lerp(subject.releasePoint.z, landing.z, 1 - (1 - flight) ** 3);
-    die.position.y += .25 * Math.sin(flight * Math.PI) ** 2;
-    const rotation = T.MathUtils.smoothstep(flight, .16, 1);
-    die.quaternion.copy(settled).premultiply(spin.setFromEuler(
-      tumbling.set(rotation * Math.PI * 4, rotation * Math.PI * 2, 0),
-    ));
+    const flight = T.MathUtils.clamp((time - throwRelease) / .72, 0, 1);
+    poseDieFlight(die, subject.releasePoint, landing, settled, flight);
   }
 
   /** 3D 캔버스, 타임라인과 재생 시간을 현재 액션 값으로 그린다. */
@@ -288,6 +266,14 @@ async function init() {
     });
   }
   markChoice(controls.expressions, selectedExpression);
+  for (const character of Object.values(champions)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.model = character.model;
+    button.textContent = character.name;
+    button.style.setProperty('--swatch', character.color);
+    controls.models.append(button);
+  }
   controls.models.addEventListener('click', event => {
     const button = event.target.closest('button[data-model]');
     if (button) void selectModel(button.dataset.model);
@@ -346,7 +332,12 @@ async function init() {
     renderer.setAnimationLoop(null);
     renderer.dispose();
   });
-  await selectModel('Oobi');
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('model');
+  const id = params.get('id');
+  const initial = Object.values(champions).find(character => character.model === requested)
+    || (Object.hasOwn(champions,id) ? champions[id] : champions.lime);
+  await selectModel(initial.model);
 }
 
 init().catch(error => {
