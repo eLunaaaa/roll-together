@@ -244,3 +244,7 @@
 
 - `DATABASE_URL`을 설정하면 계정·세션·친구 요청이 PostgreSQL에 저장된다. 로컬 기본 SQLite에서도 같은 API를 쓴다. `/healthz`, Docker 이미지 구성과 Cloud Run·Cloud SQL·Secret Manager 배포 절차를 추가했다.
 - Node 24에서 SQLite와 실제 PostgreSQL 17로 통합 테스트를 실행했다. 동시 친구 요청, 8인방, 두 판 진행, 서버 재시작 뒤 기존 세션과 친구 관계, 로그아웃을 확인했다. 런타임 파일만 모은 디렉터리에서도 PostgreSQL 연결과 3D·MediaPipe 자산 응답을 확인했다. GitHub Actions에 두 DB 및 컨테이너 검사를 추가했다. Docker 엔진과 GCP에서의 실행은 미검증이다.
+
+## 2026-11-28 22:12 KST
+
+- 방 영상·음성 통화의 화면 배치, 카메라·마이크 기본 상태, 브라우저 동작 인식과 카메라 공유 방식, LiveKit 방 토큰과 재접속 기준을 설계했다. 기존 계정·게임 서버와 영상 중계의 배포 경계를 정리했다. 실제 2·4·8인 통화는 구현 후 검증한다.
