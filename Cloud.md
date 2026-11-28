@@ -20,7 +20,7 @@ flowchart LR
 
 ## 영상·음성 통화 설계
 
-방 통화를 붙일 때 Cloud Run에서 방 소속을 확인하고 LiveKit Cloud 입장 토큰을 발급한다. LiveKit의 API 키와 비밀은 Secret Manager를 통해 서버에 주입한다. 브라우저가 영상·음성을 LiveKit에 직접 송신하고 참가자 영상을 구독한다. 화면 UX, 권한과 검증 순서는 [방 영상·음성 통화](Architecture.md#방-영상음성-통화)에 적었다.
+방 통화를 붙일 때 Cloud Run은 방 생성·입장에 성공한 사용자에게 LiveKit Cloud 입장 토큰을 같은 응답으로 보낸다. 브라우저는 대기실에 들어가면서 통화를 연결한다. LiveKit의 API 키와 비밀은 Secret Manager를 통해 서버에 주입한다. 브라우저가 영상·음성을 LiveKit에 직접 송신하고 참가자 영상을 구독한다. 화면 UX, 권한과 검증 순서는 [방 영상·음성 통화](Architecture.md#방-영상음성-통화)에 적었다.
 
 ## 로컬 PostgreSQL 테스트
 
