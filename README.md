@@ -32,7 +32,9 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 캐주얼 보드 제작용 Kenney Platformer Kit 4.1 원본 GLB는 `src/assets/kenney-platformer-kit/`에 있습니다. 캐릭터 5개와 잔디·눈 지형, 발판, 울타리, 나무, 코인, 상자 등 맵·소품 148개를 포함합니다. GLB와 `Textures/colormap.png`의 상대 경로를 함께 유지합니다. [Kenney 배포본](https://opengameart.org/content/platformer-kit-0) · [동봉 CC0 안내](src/assets/kenney-platformer-kit/License.txt) · [캐릭터 리깅 계획](Story.md#kenney-우주복-캐릭터)
 
-Kenney 우주복 5종의 18본 리그는 `src/assets/characters/kenney/`에 있습니다. [Oobi.blend](src/assets/characters/kenney/Oobi.blend)를 열고 타임라인을 재생하면 `rig-joint-preview`에서 팔꿈치 굽힘과 앉는 자세를 볼 수 있습니다. 편집 파일과 `game/` 아래 GLB에는 원본 25개 클립과 관절 확인용 클립, 텍스처가 들어 있습니다.
+Kenney 우주복 5종의 편집 파일과 게임용 GLB는 `src/assets/characters/kenney/`에 있습니다. 서버를 실행하고 [캐릭터 미리보기](http://127.0.0.1:4173/kenney-preview)에서 캐릭터와 동작을 선택할 수 있습니다. 얼굴 확대에서는 표정을 바꿔 보고, 타임라인으로 양손에 있던 주사위가 16프레임에서 손을 떠나는 모습을 확인합니다.
+
+[Oobi.blend](src/assets/characters/kenney/Oobi.blend) 같은 편집 파일의 Action Editor에는 대기, 걷기, 달리기, 점프, 양손 던지기, 환호, 양손 들기, 아쉬움을 담은 `game-*` 액션이 있습니다. `body-mesh`의 오브젝트 데이터 속성에서 원하는 표정 키를 골라 값을 조절할 수 있습니다. 원본 25개 클립과 `rig-joint-preview`도 포함합니다.
 
 편집 파일을 재생성할 때는 Blender 5.3과 [Smooth Weight 소스](https://github.com/mushus/blender-addons/tree/dc3e2636c272b9a497cdd7769eb0621b602974f8/addons/weight_smooth)의 `operator.py`를 사용합니다.
 

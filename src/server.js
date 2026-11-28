@@ -57,6 +57,9 @@ const assets = new Map([
   ['/erin.js', ['erin.js', 'text/javascript; charset=utf-8']],
   ['/erin-preview', ['erin-preview.html', 'text/html; charset=utf-8']],
   ['/erin-preview.js', ['erin-preview.js', 'text/javascript; charset=utf-8']],
+  ['/kenney-preview', ['kenney-preview.html', 'text/html; charset=utf-8']],
+  ['/kenney-preview.js', ['kenney-preview.js', 'text/javascript; charset=utf-8']],
+  ['/kenney-preview.css', ['kenney-preview.css', 'text/css; charset=utf-8']],
   ['/series.js', ['series.js', 'text/javascript; charset=utf-8']],
   ['/characters.js', ['characters.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
@@ -74,6 +77,10 @@ assets.set('/champion', ['champion.html', 'text/html; charset=utf-8']);
 for (const {model} of Object.values(champions)) {
   assets.set('/champions/' + model + '.glb', ['../assets/characters/game/' + model + '.glb', 'model/gltf-binary']);
   assets.set('/art/' + model + '.webp', ['art/' + model + '.webp', 'image/webp']);
+}
+for (const model of ['Oobi', 'Oodi', 'Ooli', 'Oopi', 'Oozi']) {
+  assets.set('/kenney/' + model + '.glb',
+    ['../assets/characters/kenney/game/' + model + '.glb', 'model/gltf-binary']);
 }
 for (const art of ['court','island','meadow']) {
   assets.set('/art/' + art + '.webp', ['art/' + art + '.webp', 'image/webp']);

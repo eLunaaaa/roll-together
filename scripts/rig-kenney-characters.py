@@ -16,6 +16,12 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
 
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kenney_face import add_face_shapes
+from kenney_motions import add_game_motions
+
+
 SOURCE = Path(__file__).resolve().parents[1] / 'src/assets/kenney-platformer-kit'
 CHARACTERS = ('Oobi', 'Oodi', 'Ooli', 'Oopi', 'Oozi')
 # 관절 위치와 웨이트 전환 폭. Blender 좌표계에서 앞은 -Y, 위는 +Z다.
@@ -262,6 +268,8 @@ def build_character(name, output, smooth):
     smoothed = bind_limb_weights(mesh, limbs, smooth)
     restore_normals(mesh.data, source_surface)
     add_pose_preview(rig, tracks)
+    add_face_shapes(mesh, name)
+    add_game_motions(rig, mesh)
     arrange_viewport(rig)
 
     for image in bpy.data.images:
@@ -279,6 +287,7 @@ def build_character(name, output, smooth):
         export_animation_mode='ACTIONS',
         export_force_sampling=False,
         export_anim_slide_to_zero=True,
+        export_morph_normal=False,
     )
     if 'FINISHED' not in result:
         raise RuntimeError(f'{name} GLB 내보내기에 실패했습니다.')

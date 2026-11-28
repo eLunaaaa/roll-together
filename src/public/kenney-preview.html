@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- 우주복 캐릭터 확인 화면. kenney-preview.js가 모델 교체와 모션·표정·카메라 조작을 연결한다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>캐릭터 미리보기 · Roll Together</title>
+<link rel="stylesheet" href="/kenney-preview.css">
+<script type="importmap">{"imports":{"three":"/three.module.js","three/addons/":"/three-addons/"}}</script>
+<script type="module" src="/kenney-preview.js"></script>
+</head>
+<body>
+<header class="topbar"><a href="/">Roll Together</a></header>
+<main>
+  <h1>캐릭터 미리보기</h1>
+  <div class="workspace">
+    <section class="preview" aria-label="캐릭터 3D 무대">
+      <div class="stage">
+        <div id="kenney-canvas"></div>
+        <div class="stage-label"><strong id="model-name">Oobi</strong><span id="motion-name">대기</span></div>
+        <button id="face-camera" type="button" aria-pressed="false">얼굴 확대</button>
+      </div>
+      <div class="transport">
+        <button id="playback" type="button">일시정지</button>
+        <button id="replay" type="button">처음부터</button>
+        <input id="seek" type="range" aria-label="재생 위치" min="0" max="1" step="0.01" value="0">
+        <output id="time">0.00 s</output>
+      </div>
+    </section>
+    <aside class="controls">
+      <section>
+        <h2>캐릭터</h2>
+        <div class="characters" id="characters" aria-label="캐릭터 선택">
+          <button type="button" data-model="Oobi" aria-pressed="true" style="--swatch:#a79ce3">Oobi</button>
+          <button type="button" data-model="Oodi" aria-pressed="false" style="--swatch:#ed9cb6">Oodi</button>
+          <button type="button" data-model="Ooli" aria-pressed="false" style="--swatch:#edc354">Ooli</button>
+          <button type="button" data-model="Oopi" aria-pressed="false" style="--swatch:#80c8bc">Oopi</button>
+          <button type="button" data-model="Oozi" aria-pressed="false" style="--swatch:#c4ac87">Oozi</button>
+        </div>
+      </section>
+      <section>
+        <h2>모션</h2>
+        <div id="motions" class="choices" aria-label="모션 선택"></div>
+      </section>
+      <section>
+        <h2>표정</h2>
+        <div id="expressions" class="choices" aria-label="표정 선택"></div>
+      </section>
+      <section class="settings">
+        <label>시점<input id="angle" type="range" min="-180" max="180" value="19"></label>
+        <label>재생 속도
+          <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option></select>
+        </label>
+      </section>
+      <p id="status" role="status">캐릭터 불러오는 중…</p>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

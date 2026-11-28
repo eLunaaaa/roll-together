@@ -107,7 +107,7 @@ function token(scene,avatar) {
  * @param {import("three").Scene} scene 주사위를 넣을 장면.
  * @returns {{model:import("three").Group,orientations:Map<number,import("three").Quaternion>}} 모델과 눈금별 목표 회전.
  */
-function makeDie(scene) {
+export function makeDie(scene) {
   const model = new T.Group();
   scene.add(model);
   mesh(model,new T.BoxGeometry(.88,.88,.88),0xfff5d6,0,0,0);
