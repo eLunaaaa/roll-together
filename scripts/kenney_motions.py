@@ -28,11 +28,11 @@ POSES = {
         (20, (0.083, 0.326, -0.042, 0.343, 0.100)), (24, CROUCH), (33, STAND),
     ),
     'game-throw': (
-        (0, (-0.022, 0.122, -0.169, 0.211, 0)),
-        (7, (-0.036, 0.112, -0.151, 0.185, 0)),
-        (12, (-0.016, 0.118, -0.166, 0.235, 0)),
-        (THROW_RELEASE_FRAME, (0.008, 0.126, -0.191, 0.306, 0)),
-        (21, (-0.009, 0.274, -0.136, 0.232, 0)),
+        (0, (-0.019, 0.165, -0.259, 0.161, 0)),
+        (7, (-0.033, 0.165, -0.257, 0.158, 0)),
+        (12, (-0.014, 0.165, -0.266, 0.180, 0)),
+        (THROW_RELEASE_FRAME, (0.006, 0.165, -0.275, 0.204, 0)),
+        (21, (-0.009, 0.295, -0.175, 0.188, 0)),
         (29, STAND), (38, STAND),
     ),
     'game-celebrate': (
@@ -70,16 +70,16 @@ def aim_matrix(bone, origin, direction):
     return Matrix.Translation(origin) @ rotation.to_matrix().to_4x4()
 
 
-def solve_limb(rig, names, target, pole, flat_end):
-    """목표점 방향의 두 본을 풀고 편집 가능한 로컬 FK 회전을 적용한다."""
+def solve_limb(rig, names, target, pole, flat_end, reach_scale=1):
+    """목표점과 도달 길이 배율을 받아 편집 가능한 로컬 FK 위치와 회전을 적용한다."""
     upper, lower, end = (rig.pose.bones[name] for name in names)
     parent = upper.parent
     shoulder = parent.matrix @ (parent.bone.matrix_local.inverted() @ upper.bone.head_local)
     ray = target - shoulder
     distance = ray.length
     axis = ray.normalized()
-    length_a = upper.bone.length
-    length_b = lower.bone.length
+    length_a = upper.bone.length * reach_scale
+    length_b = lower.bone.length * reach_scale
     reach = min(length_a + length_b - 0.0002, max(abs(length_a - length_b) + 0.0002, distance))
     elbow_axis = (pole - axis * pole.dot(axis)).normalized()
     along = (length_a ** 2 + reach ** 2 - length_b ** 2) / (2 * reach)
@@ -135,7 +135,7 @@ def motion_targets(clip, frame, duration):
 
     height, spread, depth, wrist_z, lift = sample_pose(POSES[clip], frame)
     lean = {
-        'game-disappointed': 0.095, 'game-throw': 0.025, 'game-celebrate': 0.025,
+        'game-disappointed': 0.095, 'game-throw': -0.08, 'game-celebrate': 0.025,
     }.get(clip, 0) * math.sin(math.pi * cycle)
     wrists = {side: (0.0074 + sign * spread, depth, wrist_z) for side, sign in SIDES}
     ankles = {side: (0.0074 + sign * 0.100, -0.065, 0.045 + lift) for side, sign in SIDES}
@@ -161,11 +161,23 @@ def add_motion(rig, mesh, clip, duration):
         back_axis = torso.bone.matrix_local.to_quaternion().inverted() @ Vector((1, 0, 0))
         torso.rotation_quaternion = Quaternion(back_axis, lean)
         bpy.context.view_layer.update()
+        throwing = clip == 'game-throw'
+        arm_pole_depth = 0.26
+        arm_pole_height = -0.38
+        reach_scale = 1
+        if throwing:
+            # 놓기 전에는 팔꿈치를 옆과 아래로 열고, 놓은 뒤 손을 바깥으로 벌려 돌아온다.
+            push = smooth_unit(min(1, max(0, (frame - 7) / 9)))
+            recovery = smooth_unit(min(1, max(0, (frame - THROW_RELEASE_FRAME) / 13)))
+            arm_pole_depth = (-0.65 + 1.45 * push) * (1 - recovery) + 0.26 * recovery
+            arm_pole_height = (-0.35 - 0.65 * push) * (1 - recovery) - 0.38 * recovery
+            reach_scale += 0.33 * (1 - recovery)
         for side, sign in SIDES:
             solve_limb(rig, [f'{part}.{side}' for part in ('thigh', 'shin', 'foot')],
                        Vector(ankles[side]), Vector((0, -1, 0)), flat_end=True)
             solve_limb(rig, [f'{part}.{side}' for part in ('upper-arm', 'forearm', 'hand')],
-                       Vector(wrists[side]), Vector((sign, 0.26, -0.38)), flat_end=False)
+                       Vector(wrists[side]), Vector((sign, arm_pole_depth, arm_pole_height)),
+                       flat_end=False, reach_scale=reach_scale)
         # 발목 목적점 외에 실제 스킨의 밑창도 본다. 부츠 웨이트가 펴지거나
         # 접힐 때 생기는 높이 차이를 캐릭터 전체에 보정한다.
         bpy.context.view_layer.update()
@@ -179,6 +191,8 @@ def add_motion(rig, mesh, clip, duration):
             for part in ('upper-arm', 'forearm', 'hand', 'thigh', 'shin', 'foot'):
                 bone = rig.pose.bones[f'{part}.{side}']
                 bone.keyframe_insert(data_path='rotation_quaternion', frame=frame, group=bone.name)
+                if throwing and part in ('forearm', 'hand'):
+                    bone.keyframe_insert(data_path='location', frame=frame, group=bone.name)
 
     slot = animation.action_slot
     bag = action.layers[0].strips[0].channelbag(slot)

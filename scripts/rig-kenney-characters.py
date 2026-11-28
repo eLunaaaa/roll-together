@@ -71,7 +71,8 @@ def add_limb_bones(rig):
                 bone.head = points[index]
                 bone.tail = points[index + 1]
                 bone.parent = parent
-                bone.use_connect = index > 0
+                # 던지기에서만 전완·손의 위치 키로 짧은 팔의 앞쪽 도달 범위를 보완한다.
+                bone.use_connect = index > 0 and kind == 'leg'
                 parent = bone
                 names.append(name)
             limbs[source.name] = (origin, axis, joints, blend, names)

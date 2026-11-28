@@ -76,7 +76,7 @@ function gripPoint(hands, output) {
   const left = hands[0].localToWorld(new T.Vector3(0, .042, 0));
   const right = hands[1].localToWorld(new T.Vector3(0, .042, 0));
   output.copy(left).add(right).multiplyScalar(.5);
-  output.z += .028;
+  output.z += .051;
 }
 
 /**
@@ -140,7 +140,7 @@ async function init() {
   scene.add(rim);
 
   const {model: die, orientations} = makeDie(scene);
-  die.scale.setScalar(.156);
+  die.scale.setScalar(.15);
   die.visible = false;
   const landing = new T.Vector3(.29, .070, .57);
   const spin = new T.Quaternion();
@@ -212,7 +212,8 @@ async function init() {
 
   /** 현재 재생 위치에 맞춰 주사위를 손에 붙이거나 회전시키며 날리고 바닥에 놓는다. */
   function updateDie() {
-    die.visible = selectedClip === 'game-throw' && !closeup;
+    // 팔을 교차 페이드하는 동안에는 잡는 위치가 아직 던지기 포즈에 도달하지 않았다.
+    die.visible = selectedClip === 'game-throw' && !closeup && action.getEffectiveWeight() >= .999;
     if (!die.visible) return;
     const settled = orientations.get(3);
     const time = action.time;
@@ -223,9 +224,12 @@ async function init() {
     }
     const flight = T.MathUtils.clamp((time - releaseTime) / .72, 0, 1);
     die.position.copy(subject.releasePoint).lerp(landing, flight);
-    die.position.y += .26 * Math.sin(flight * Math.PI);
+    // 상체에서 먼저 떨어져 나간 뒤 위로 떠서 회전한다.
+    die.position.z = T.MathUtils.lerp(subject.releasePoint.z, landing.z, 1 - (1 - flight) ** 3);
+    die.position.y += .25 * Math.sin(flight * Math.PI) ** 2;
+    const rotation = T.MathUtils.smoothstep(flight, .16, 1);
     die.quaternion.copy(settled).premultiply(spin.setFromEuler(
-      tumbling.set(flight * Math.PI * 4, flight * Math.PI * 2, 0),
+      tumbling.set(rotation * Math.PI * 4, rotation * Math.PI * 2, 0),
     ));
   }
 
