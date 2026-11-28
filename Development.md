@@ -203,3 +203,8 @@
 - 왕좌 세계관, 캐릭터 설정과 능력, 모델과 소스를 Git 태그 `archive/throne-tournament-2026-11-28`과 저장소 바깥의 `roll-together-before-casual-2026-11-28.zip`에 보관했다. ZIP 무결성과 기존 설계 문서의 원본 일치를 확인했다.
 - `feat/casual-party` 브랜치에서 둥근 오리지널 마스코트, 공통 리그와 외형 선택 기준을 정리했다. 주사위 보드와 단체 미니게임 흐름에 맞춰 `Story.md`, `Architecture.md`, `AGENTS.md`를 갱신했다.
 - Quaternius와 Kenney의 배포본 동봉 CC0 문서를 확인하고 3D 파일에서 스킨 관절과 애니메이션 클립을 대조했다. 게임 내 재생과 양손 던지기 적용 검증은 모델 교체 단계에 진행한다.
+
+## 2026-11-28 13:28 KST
+
+- B 후보인 Kenney Platformer Kit 4.1을 캐릭터와 맵 베이스로 정했다. 원본 ZIP을 별도로 보관하고, 캐릭터 5개와 맵·소품 148개의 GLB 및 공유 텍스처를 `src/assets/kenney-platformer-kit/`에 추가했다. ZIP 무결성과 153개 모델의 GLB 헤더, 원본 바이트 및 외부 참조 경로를 확인했다.
+- Blender에서 Oobi의 1,797개 정점 각각에 관절 하나의 웨이트가 들어 있음을 확인했다. 팔꿈치·무릎을 추가하고 웨이트를 부드럽게 섞는 공통 리그 작업을 `Story.md`에 정리했다. 구문 검사와 자동 테스트 2개가 통과했다.

@@ -30,6 +30,8 @@ Codex를 사용해 설계 문서, 초기 GitHub Actions, 플랫폼 코드와 CSS
 
 [Three.js](https://threejs.org/) (MIT)로 성 앞마당과 반짝숲, 여덟 캐릭터, 주사위를 그립니다. WebGL 2를 사용할 수 없으면 2D 보드를 표시합니다.
 
+캐주얼 보드 제작용 Kenney Platformer Kit 4.1 원본 GLB는 `src/assets/kenney-platformer-kit/`에 있습니다. 캐릭터 5개와 잔디·눈 지형, 발판, 울타리, 나무, 코인, 상자 등 맵·소품 148개를 포함합니다. GLB와 `Textures/colormap.png`의 상대 경로를 함께 유지합니다. [Kenney 배포본](https://opengameart.org/content/platformer-kit-0) · [동봉 CC0 안내](src/assets/kenney-platformer-kit/License.txt) · [캐릭터 리깅 계획](Story.md#kenney-우주복-캐릭터)
+
 에린의 편집용 [Blender 모델](src/assets/characters/Erin.blend)은 약 165cm·3.5등신에 맞췄습니다. 원본 몸의 관절과 웨이트를 이용하고, 금발과 엘프 귀, 숲 초록 튜닉, 망토, 활과 화살통을 에린에 맞게 제작했습니다. Blender 파일에는 걷기와 달리기 액션이 들어 있습니다. 게임에는 편집용 모델에서 내보낸 GLB를 사용합니다.
 
 레오의 편집용 [Blender 모델](src/assets/characters/Leo.blend)은 175cm에 맞춘 인간 용사입니다. 애니풍 얼굴, 위로 올린 중세식 안면판 아래 드러나는 갈색 앞머리, 로열 블루 튜닉과 짧은 망토, 금색 방패 문장, 허리춤의 나무 검이 특징입니다. Blender 파일에서 걷기와 달리기를 재생할 수 있습니다. 투구의 `Helmet · visor control` 오브젝트에서 `Open angle` 값을 0으로 설정하면 안면판이 닫힙니다.
