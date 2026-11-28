@@ -1,0 +1,4 @@
+# Cloud Build에는 Dockerfile과 이미지에 필요한 코드·자산만 업로드한다.
+#!include:.dockerignore
+!Dockerfile
+!.dockerignore

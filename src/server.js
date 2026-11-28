@@ -1,6 +1,6 @@
 /**
  * HTTP 서버 진입점. 정적 자산, 계정·친구·초대 API, 로컬 음성 테스트와 게임 방을 제공한다.
- * 계정·세션·친구는 SQLite에 저장하고 진행 중인 방은 프로세스 메모리에서 관리한다.
+ * 계정·세션·친구는 SQLite 또는 PostgreSQL에 저장하고, 진행 중인 방은 프로세스 메모리에서 관리한다.
  * 방 API는 로그인 계정과 방 소속을 확인한 뒤 현재 단계, 판 번호, 차례에 따라 상태를 갱신한다.
  */
 import { transcribe } from './stt.js';
@@ -9,20 +9,19 @@ import { arenas } from './public/arenas.js';
 import { champions, characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { DatabaseSync } from 'node:sqlite';
+import { openDatabase } from './database.js';
 
 const hash = promisify(scrypt);
-const directory = process.env.ROLL_DATA_DIR || '.roll-together';
-mkdirSync(directory, { recursive: true });
-const db = new DatabaseSync(directory + '/game.sqlite');
-db.exec(`
-  CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, salt TEXT, password TEXT);
-  CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT, expires INTEGER);
-  CREATE TABLE IF NOT EXISTS friends (sender TEXT, receiver TEXT, accepted INTEGER DEFAULT 0, PRIMARY KEY(sender,receiver));
-`);
+const db = await openDatabase({
+  url: process.env.DATABASE_URL,
+  directory: process.env.ROLL_DATA_DIR || '.roll-together',
+}).catch(error => {
+  console.error('DB initialization failed:', error.code || error.name);
+  process.exit(1);
+});
 const rooms = new Map();
 const avatars = Object.keys(characters);
 const maps = Object.keys(arenas);
@@ -134,10 +133,10 @@ function sessionCookie(token, age, lane) {
 /**
  * 해당 사용자의 친구 관계와 현재 입장 가능한 초대를 조회한다.
  * @param {string} name 로그인한 계정 이름.
- * @returns {{name:string, links:object[], invites:object[]}} 대시보드에 표시할 프로필.
+ * @returns {Promise<{name:string, links:object[], invites:object[]}>} 대시보드에 표시할 프로필.
  */
-function profile(name) {
-  const links = db.prepare('SELECT * FROM friends WHERE sender=? OR receiver=?').all(name, name);
+async function profile(name) {
+  const links = await db.listFriends(name);
   return {
     name,
     links,
@@ -158,6 +157,10 @@ const server = createServer(async (req, res) => {
       !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
       !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host || '')
     )) fail('로컬 디버그 화면이에요.', 404);
+    if (req.method === 'GET' && path === '/healthz') {
+      await db.ping().catch(() => fail('DB 연결을 확인할 수 없어요.', 503));
+      return json(res, {status:'ok'});
+    }
     if (req.method === 'GET' && (path === '/debug' || path === '/debug/')) {
       const source = await readFile(new URL('./public/debug.html', import.meta.url));
       res.writeHead(200, {'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store'});
@@ -200,7 +203,7 @@ const server = createServer(async (req, res) => {
       return res.end(source);
     }
     const token = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`rt${lane}=`))?.split('=')[1] || '';
-    const name = db.prepare('SELECT name FROM sessions WHERE token=? AND expires>?').get(token, Date.now())?.name;
+    const name = token ? await db.getSession(token, Date.now()) : undefined;
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) fail('JSON 요청이 필요합니다.', 415);
     const input = req.method === 'POST' ? await body(req) : {};
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail('요청 형식이 올바르지 않습니다.');
@@ -211,29 +214,27 @@ const server = createServer(async (req, res) => {
       if (input.mode === 'signup') {
         const salt = randomBytes(16).toString('hex');
         const key = await hash(password, salt, 64);
-        if (!db.prepare('INSERT OR IGNORE INTO accounts VALUES (?,?,?)').run(user, salt, key.toString('hex')).changes) fail('이미 사용 중인 닉네임이에요.', 409);
+        if (!await db.createAccount(user, salt, key.toString('hex'))) fail('이미 사용 중인 닉네임이에요.', 409);
       } else {
-        const account = db.prepare('SELECT * FROM accounts WHERE name=?').get(user);
+        const account = await db.getAccount(user);
         const key = await hash(password, account?.salt || 'missing-account', 64);
         if (!account || !timingSafeEqual(key, Buffer.from(account.password, 'hex'))) fail('닉네임이나 비밀번호를 확인해 주세요.', 401);
       }
       const fresh = randomBytes(32).toString('hex');
-      db.prepare('DELETE FROM sessions WHERE token=? OR expires<=?').run(token, Date.now());
-      db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(fresh, user, Date.now() + week * 1000);
-      return json(res, profile(user), sessionCookie(fresh, week, lane));
+      const now = Date.now();
+      await db.createSession(token, fresh, user, now, now + week * 1000);
+      return json(res, await profile(user), sessionCookie(fresh, week, lane));
     }
     if (!name) fail('로그인이 필요해요.', 401);
-    if (req.method === 'GET' && path === '/api/profile') return json(res, profile(name));
+    if (req.method === 'GET' && path === '/api/profile') return json(res, await profile(name));
     if (req.method === 'POST' && path === '/api/logout') {
-      db.prepare('DELETE FROM sessions WHERE token=?').run(token);
+      await db.deleteSession(token);
       return json(res, {}, sessionCookie('', 0, lane));
     }
     if (req.method === 'POST' && path === '/api/friends') {
       const target = String(input.target ?? '').trim();
-      if (target === name || !db.prepare('SELECT 1 FROM accounts WHERE name=?').get(target)) fail('친구 닉네임을 확인해 주세요.');
-      const reverse = db.prepare('UPDATE friends SET accepted=1 WHERE sender=? AND receiver=?').run(target, name);
-      if (!reverse.changes) db.prepare('INSERT OR IGNORE INTO friends(sender,receiver) VALUES (?,?)').run(name, target);
-      return json(res, profile(name));
+      if (target === name || !await db.requestFriend(name, target)) fail('친구 닉네임을 확인해 주세요.');
+      return json(res, await profile(name));
     }
     if (req.method === 'POST' && path === '/api/rooms') {
       let code;
@@ -351,7 +352,9 @@ const server = createServer(async (req, res) => {
         if (!player.avatar) fail('캐릭터를 먼저 골라 주세요.');
         player.ready = input.ready === true;
       } else if (action === 'invite') {
-        const friend = profile(name).links.some(link => link.accepted && [link.sender,link.receiver].includes(input.target));
+        const links = await db.listFriends(name);
+        if (rooms.get(room.code) !== room || room.phase !== 'lobby' || !room.players.includes(player)) fail('대기실에 다시 들어와 주세요.', 409);
+        const friend = links.some(link => link.accepted && [link.sender,link.receiver].includes(input.target));
         if (!friend || input.target === name) fail('등록된 친구만 초대할 수 있어요.');
         if (!room.invited.includes(input.target)) room.invited.push(input.target);
       } else fail('알 수 없는 작업이에요.', 404);
@@ -367,3 +370,13 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(Number(process.env.PORT || 4173), process.env.HOST || '127.0.0.1', () => console.log('Roll Together · ' + JSON.stringify(server.address())));
+
+// 컨테이너나 로컬 서버를 종료할 때 새 요청을 받지 않고 진행 중인 응답 뒤 DB 연결을 닫는다.
+process.once('SIGTERM', () => {
+  server.close(() => {
+    Promise.resolve().then(() => db.close()).catch(error => {
+      console.error('DB close failed:', error.code || error.name);
+      process.exitCode = 1;
+    });
+  });
+});

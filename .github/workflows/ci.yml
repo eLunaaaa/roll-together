@@ -35,3 +35,41 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: roll_test
+          POSTGRES_PASSWORD: roll_test
+          POSTGRES_DB: roll_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U roll_test -d roll_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://roll_test:roll_test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/roll_test
+      - name: Build and test the container
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          docker build -t roll-together:ci .
+          container=$(docker run -d --network host -e PORT=4180 \
+            -e "DATABASE_URL=postgresql://roll_test:roll_test@127.0.0.1:${POSTGRES_PORT}/roll_test" roll-together:ci)
+          trap 'docker logs "$container"; docker rm -f "$container"' EXIT
+          curl --fail --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:4180/healthz
+          for route in / /kenney/Oobi.glb /kenney-kit/Textures/colormap.png /pose/pose_landmarker_lite.task; do
+            curl --fail --silent --show-error -o /dev/null "http://127.0.0.1:4180$route"
+          done

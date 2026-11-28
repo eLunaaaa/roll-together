@@ -1,0 +1,22 @@
+# 빌드 컨텍스트에 들어갈 런타임 파일만 허용한다.
+**
+!package.json
+!package-lock.json
+!scripts/
+!scripts/setup-pose.js
+!src/
+!src/server.js
+!src/database.js
+!src/stt.js
+!src/public/
+!src/public/**
+!src/assets/
+!src/assets/animations/
+!src/assets/animations/kaykit/
+!src/assets/animations/kaykit/**
+!src/assets/characters/
+!src/assets/characters/kenney/
+!src/assets/characters/kenney/game/
+!src/assets/characters/kenney/game/**
+!src/assets/kenney-platformer-kit/
+!src/assets/kenney-platformer-kit/**

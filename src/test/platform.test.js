@@ -1,5 +1,6 @@
 /**
- * 임시 SQLite와 독립 포트에서 실제 HTTP 서버를 실행하는 통합 테스트. 계정, 8인 방, 단체 미니게임과 두 판의 누적 점수를 검증한다.
+ * 독립 포트에서 서버를 실행해 HTTP로 계정, 8인 방, 단체 미니게임과 누적 점수를 확인한다.
+ * 기본은 임시 SQLite를 쓰고, TEST_DATABASE_URL이 있으면 같은 흐름을 PostgreSQL에서 실행한다.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -10,24 +11,48 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 
-test('friends, eight-player room, ready gate and a complete two-round series', { timeout: 15000 }, async context => {
-  const data = await mkdtemp(join(tmpdir(), 'roll-test-'));
+/**
+ * 테스트용 서버가 출력한 주소를 읽고 종료 함수와 함께 반환한다.
+ * @param {string} directory 테스트 서버의 임시 SQLite 디렉터리.
+ * @returns {Promise<{port:number,stop:function():Promise<void>}>} 포트와 서버 종료 함수.
+ */
+async function startServer(directory) {
   const server = spawn(process.execPath, ['src/server.js'], {
-    env: {...process.env, PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:data},
+    env: {
+      ...process.env, PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:directory,
+      DATABASE_URL:process.env.TEST_DATABASE_URL ?? '',
+    },
     stdio:['ignore','pipe','inherit'],
   });
-  context.after(async () => {
-    if (server.exitCode === null) {
-      const exited = once(server, 'exit');
+  const exited = once(server, 'exit');
+  const output = createInterface({input:server.stdout});
+  const listening = once(output, 'line').then(([line]) => JSON.parse(line.slice(line.indexOf('{'))));
+  const {port} = await Promise.race([
+    listening, exited.then(([code]) => { throw new Error('Test server stopped before listening: ' + code); }),
+  ]);
+  return {
+    port,
+    /** @returns {Promise<void>} 서버가 종료하면 반환한다. */
+    async stop() {
       server.kill();
       await exited;
-    }
+    },
+  };
+}
+
+test('friends, eight-player room, ready gate and a complete two-round series', { timeout: 20000 }, async context => {
+  const data = await mkdtemp(join(tmpdir(), 'roll-test-'));
+  let server;
+  context.after(async () => {
+    await server?.stop();
     await rm(data, {recursive:true, force:true});
   });
-  const output = createInterface({input:server.stdout});
-  const [line] = await once(output, 'line');
-  const {port} = JSON.parse(line.slice(line.indexOf('{')));
-  const players = Array.from({length:9}, (_, index) => ({name:'player'+index, cookie:''}));
+  server = await startServer(data);
+  const suffix = Date.now().toString(36);
+  const players = Array.from({length:9}, (_, index) => ({name:'p'+suffix+index, cookie:''}));
+  const health = await fetch(`http://127.0.0.1:${server.port}/healthz`);
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), {status:'ok'});
 
   /**
    * 해당 사용자의 쿠키를 유지하면서 테스트 API에 요청한다.
@@ -38,7 +63,7 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
    * @returns {Promise<object>} 응답 JSON.
    */
   async function request(user, path, data, status = 200) {
-    const response = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
+    const response = await fetch(`http://127.0.0.1:${server.port}/api/${path}`, {
       method:data === undefined ? 'GET' : 'POST',
       headers:{cookie:user.cookie, 'Content-Type':'application/json'},
       body:JSON.stringify(data),
@@ -53,8 +78,13 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const [host, guest] = players;
   const members = players.slice(0,8);
   const extra = players[8];
-  await request(host, 'friends', {target:guest.name});
-  await request(guest, 'friends', {target:host.name});
+  await Promise.all([
+    request(host, 'friends', {target:guest.name}),
+    request(guest, 'friends', {target:host.name}),
+  ]);
+  const links = (await request(host, 'profile')).links;
+  assert.equal(links.length, 1);
+  assert.equal(links[0].accepted, 1);
   const {code} = await request(host, 'rooms', {});
   const roomPath = 'rooms/' + code;
   await request(host, roomPath+'/options', {map:'meadow', limit:9}, 400);
@@ -132,4 +162,12 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
     }
   }
   await request(host, roomPath+'/next', {round:2}, 409);
+  await server.stop();
+  server = await startServer(data);
+  assert.deepEqual((await request(host, 'profile')).links, links);
+  await request(host, roomPath, undefined, 404);
+  await request(host, 'auth', {name:host.name, password:'test-password', mode:'login'});
+  assert.equal((await request(host, 'profile')).name, host.name);
+  await request(host, 'logout', {});
+  await request(host, 'profile', undefined, 401);
 });
