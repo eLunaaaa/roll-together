@@ -42,37 +42,48 @@ const die = n => `<span class="die face-${n}" aria-hidden="true">${'<i></i>'.rep
  */
 function characterStrip() {
   return `<section class="hero-roster" id="roster" aria-label="캐릭터 미리보기">
-    <div class="section-heading"><h2>캐릭터 라인업</h2><span>${maxPlayers}명의 캐릭터</span></div>
+    <div class="section-heading"><h2>캐릭터</h2></div>
     <div class="portrait-strip">${Object.entries(champions).map(([id,hero]) =>
       `<a class="roster-card tone-${id}" href="/champion?id=${id}" target="_blank" rel="noopener" aria-label="${hero.name} 3D 미리보기">${portrait(id)}<strong>${hero.name}</strong></a>`
     ).join('')}</div></section>`;
 }
 /**
- * 접속 화면에 쓰는 대회 이미지와 제목을 만든다.
- * @returns {string} 표지 HTML.
+ * 게임 캐릭터 초상화를 무대 위에 배치한다.
+ * @returns {string} 로그인 화면의 장식용 캐릭터와 지원 인원 표시.
  */
 function artwork() {
-  return `<figure class="court-cover"><img src="/art/court.webp" fetchpriority="high" alt="잔디 보드 위에 모인 우주복 캐릭터"><figcaption><p>온라인 주사위 파티 · 2–8인</p><h1>친구들과<br>주사위 한 판<span>.</span></h1></figcaption></figure>`;
+  return `<aside class="entry-stage" aria-label="2~8인 온라인 보드게임">
+    <p>2~8인 온라인 보드게임</p>
+    <div class="stage-cast" aria-hidden="true">${portrait('blue')}${portrait('lime')}${portrait('peach')}</div>
+  </aside>`;
 }
 /**
  * 로그인 상태와 방 입장 여부에 맞는 상단 메뉴를 만든다.
  * @returns {string} 상단 메뉴 HTML.
  */
 function header() {
-  return `<header><button class="brand" data-action="home" aria-label="Roll Together 홈"><span class="logo">${die(4)}</span>Roll Together</button>${!room ? '<a class="roster-nav" href="#roster">캐릭터 라인업</a>' : ''}${profile ? `<div class="account"><span>${escape(profile.name)}</span><button class="text-button" data-action="logout">로그아웃</button></div>` : ''}</header>`;
+  return `<header class="site-header"><button class="brand" data-action="home" aria-label="Roll Together 홈"><span class="logo">${die(4)}</span>Roll Together</button>${profile && !room ? '<a class="roster-nav" href="#roster">캐릭터</a>' : ''}${profile ? `<div class="account"><span>${escape(profile.name)}</span><button class="text-button" data-action="logout">로그아웃</button></div>` : ''}</header>`;
 }
 /**
  * 현재 로그인·회원가입 모드에 해당하는 폼을 만든다.
- * @returns {string} 비로그인 화면 HTML.
+ * @returns {string} 로그인 폼과 캐릭터 무대 HTML.
  */
 function auth() {
-  return `<main class="entry"><div class="landing">${artwork()}<section class="auth">
-    <div class="auth-modes" aria-label="계정"><button data-action="signin" aria-pressed="${!signup}">로그인</button><button data-action="signup" aria-pressed="${signup}">회원가입</button></div>
-    <h2>${signup ? '계정 만들기' : '플레이어 입장'}</h2><p>친구와 같은 방에서 주사위 보드를 달려요.</p>
-    <form id="auth"><label>닉네임<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="닉네임 입력"></label>
-    <label>비밀번호<span class="password-field"><input name="password" type="password" required minlength="8" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="8자 이상"><button type="button" data-action="password" aria-pressed="false">보기</button></span></label>
-    <p id="auth-error" role="alert"></p><button class="primary" type="submit">${signup ? '가입하고 입장하기' : '로그인하고 입장하기'} <span aria-hidden="true">→</span></button></form>
-    </section></div>${characterStrip()}</main>`;
+  const title = signup ? '회원가입' : '로그인';
+  return `<main class="entry"><div class="landing">
+    <section class="auth" aria-labelledby="auth-title">
+      <h1 id="auth-title">${title}</h1>
+      <form id="auth">
+        <label>닉네임<input name="name" required minlength="2" maxlength="16" autocomplete="username"${signup ? ' aria-describedby="name-hint"' : ''}></label>
+        ${signup ? '<small class="field-hint" id="name-hint">한글, 영문, 숫자, 밑줄 2~16자</small>' : ''}
+        <div class="auth-field"><label for="auth-password">비밀번호</label><span class="password-field"><input id="auth-password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}"${signup ? ' placeholder="8자 이상"' : ''}><button type="button" data-action="password" aria-pressed="false" aria-label="비밀번호 보기">보기</button></span></div>
+        <p id="auth-error" role="alert"></p>
+        <button class="primary" type="submit">${signup ? '가입하기' : '로그인'}</button>
+      </form>
+      <div class="auth-switch">${signup ? '계정이 있나요?' : '처음인가요?'} <button class="text-button" data-action="${signup ? 'signin' : 'signup'}">${signup ? '로그인' : '회원가입'}</button></div>
+    </section>
+    ${artwork()}
+  </div></main>`;
 }
 /**
  * 프로필에서 친구와 초대를 읽고 방 생성·입장 화면을 만든다.
@@ -83,7 +94,32 @@ function dashboard() {
     const name = link.sender === profile.name ? link.receiver : link.sender;
     return `<li><span><b>${escape(name)}</b><small>${link.accepted ? '친구' : link.receiver === profile.name ? '받은 요청' : '요청 보냄'}</small></span>${!link.accepted && link.receiver === profile.name ? `<button data-action="friend" data-value="${escape(name)}">수락</button>` : ''}</li>`;
   }).join('');
-  return `<main class="dashboard"><section class="greeting"><h1>${escape(profile.name)}님, 같이 한 판 할까요?</h1><p>새 방을 열거나 친구에게 받은 코드로 들어가요.</p></section><div class="dashboard-grid"><section class="panel rooms"><div class="room-art"><img src="/art/island.webp" alt="잔디 놀이터"></div><h2>친구랑 플레이</h2><button class="primary" data-action="create">방 만들기</button><form id="join" class="inline"><label class="sr" for="room-code">방 코드</label><input id="room-code" name="code" required pattern="[a-fA-F0-9]{6}" maxlength="6" placeholder="방 코드 6자리" value="${escape(inviteCode())}"><button>방 찾기</button></form></section><section class="panel"><h2>친구</h2><form id="friend" class="inline"><label class="sr" for="friend-name">친구 닉네임</label><input id="friend-name" name="target" required placeholder="친구 닉네임"><button>요청</button></form><ul class="people">${friends || '<li class="muted">닉네임으로 친구를 추가해 보세요.</li>'}</ul><h3>받은 방 초대</h3><ul class="people">${profile.invites.map(({host,code}) => `<li><b>${escape(host)}</b><button data-action="join" data-value="${code}">입장</button></li>`).join('') || '<li class="muted">새로운 초대가 없어요.</li>'}</ul><button class="text-button" data-action="refresh">친구·초대 새로고침</button></section></div>${characterStrip()}</main>`;
+  const invites = profile.invites.map(({host,code}) =>
+    `<li><b>${escape(host)}</b><button data-action="join" data-value="${code}">입장</button></li>`
+  ).join('');
+  return `<main class="dashboard">
+    <h1 class="page-title">방</h1>
+    <div class="dashboard-grid">
+      <section class="panel rooms" aria-label="방 만들기 또는 입장">
+        <div class="create-room">
+          <button class="primary" data-action="create">방 만들기</button>
+          ${portrait('lime')}
+        </div>
+        <form id="join">
+          <label for="room-code">방 코드</label>
+          <div class="inline"><input id="room-code" name="code" required pattern="[a-fA-F0-9]{6}" maxlength="6" placeholder="6자리" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(inviteCode())}"><button>입장</button></div>
+        </form>
+      </section>
+      <section class="panel friends-panel">
+        <h2>친구</h2>
+        <form id="friend" class="inline"><label class="sr" for="friend-name">친구 닉네임</label><input id="friend-name" name="target" required placeholder="친구 닉네임"><button>추가</button></form>
+        ${friends ? `<ul class="people">${friends}</ul>` : ''}
+        <div class="invite-heading"><h3>받은 초대</h3><button class="text-button" data-action="refresh">새로고침</button></div>
+        ${invites ? `<ul class="people">${invites}</ul>` : '<p class="muted">받은 초대가 없어요.</p>'}
+      </section>
+    </div>
+    ${characterStrip()}
+  </main>`;
 }
 /**
  * URL의 room 쿼리에서 유효한 초대 코드를 읽는다.
@@ -103,7 +139,7 @@ camera.playsInline = true;
  * @returns {string} 카메라 패널 HTML.
  */
 function cameraPanel() {
-  return '<section class="camera-panel"><div id="camera-preview"></div><button data-action="camera">' + (localStream ? '카메라 끄기' : '내 카메라 테스트') + '</button><a href="/pose-test" target="_blank" rel="noopener">관절 인식 테스트</a></section>';
+  return '<section class="camera-panel"><div id="camera-preview"></div><button data-action="camera">' + (localStream ? '카메라 끄기' : '카메라 켜기') + '</button><a href="/pose-test" target="_blank" rel="noopener">동작 인식 테스트</a></section>';
 }
 /**
  * 카메라 트랙을 종료하고 재사용하는 video 요소에서 스트림을 분리한다.
@@ -151,7 +187,7 @@ function resetPresentation() {
  * @returns {string} 주사위 결과 또는 라운드 시작 안내 HTML.
  */
 function rollText(roll) {
-  return roll ? `${escape(roll.name)}님이 주사위를 굴려 <b>${roll.value}</b>칸이 나왔어요.` : '결승에 먼저 도착하면 이겨요.';
+  return roll ? `${escape(roll.name)} · <b>${roll.value}</b>칸` : `결승까지 ${arenas[room.map].route.length - 1}칸`;
 }
 /**
  * 눈금 공개와 화면 전환을 보드 연출 시간에 맞춘다. 연출 중에는 다음 주사위 입력이 잠긴다.
@@ -194,14 +230,12 @@ function previewSelection(value) {
   selection = {key, value, roomCode:room.code};
   const name = characters[key];
   selectionDialog.innerHTML = `
-    <div class="selection-stage ${key}">
-      <span class="selection-spark" aria-hidden="true">✦</span>
+    <div class="selection-stage tone-${key}">
       ${portrait(key)}
     </div>
     <div class="selection-copy">
       <h2 id="selection-title">${name}</h2>
-      <p>${champions[key].story}</p>
-      <a href="/champion?id=${key}" target="_blank" rel="noopener">3D 모션 미리보기</a>
+      <a href="/champion?id=${key}" target="_blank" rel="noopener">동작 미리보기</a>
       <p class="selection-error" role="alert"></p>
       <div class="selection-controls">
         <button data-selection="cancel">다시 고르기</button>
@@ -227,7 +261,7 @@ selectionDialog.addEventListener('click', event => {
       room = await act('avatar', {avatar:selection.key, ready:true});
       render();
       if (selectionDialog.open) selectionDialog.close();
-      message(room.phase === 'game' ? '전원 준비 완료! 게임을 시작해요.' : '준비 완료! 친구들을 기다리는 중이에요.');
+      if (room.phase !== 'game') message('준비 완료');
     } catch (error) {
       selectionDialog.querySelector('.selection-error').textContent = error.message;
       button.disabled = false;
@@ -241,9 +275,52 @@ selectionDialog.addEventListener('click', event => {
 function lobby() {
   const self = room.players.find(player => player.name === profile.name);
   const host = room.host === profile.name;
-  const stage = step === 'options' && host;
-  const friends = profile.links.filter(link => link.accepted).map(link => link.sender === profile.name ? link.receiver : link.sender);
-  return `<main class="room"><div class="room-heading"><div><div class="crumb">${stage ? '방 설정' : '캐릭터 선택'} · ${room.players.length}/${room.limit}명</div><h1>${stage ? '경기장 설정' : '캐릭터 선택'}</h1></div><button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div><div class="dashboard-grid"><section class="panel">${stage ? `<form id="options"><div class="map-grid">${Object.entries(arenas).map(([key,arena]) => `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><img class="map-preview" src="/art/${key}.webp" alt=""><strong>${arena.name}</strong><small>${arena.description}</small></label>`).join('')}</div><label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number => `<option ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}</option>`).join('')}</select></label><label>전체 판수<select name="roundCount">${roundOptions.map(count => `<option value="${count}" ${count === room.roundCount ? 'selected' : ''}>${count}판</option>`).join('')}</select></label><label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}> 한 바퀴 후 단체 미니게임</label><label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}> 파티 미션 옵션</label><button class="primary">캐릭터 고르기</button></form>` : `<div class="avatars">${Object.entries(characters).map(([key,label]) => `<button class="avatar tone-${key} ${self.avatar === key ? (self.ready ? 'selected locked' : 'selected') : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${portrait(key)}<strong>${label}</strong>${self.avatar === key && self.ready ? '<span class="avatar-lock">✓ 준비 완료</span>' : ''}</button>`).join('')}<button class="avatar avatar-random" data-action="avatar" data-value="random">${die(5)}<strong>랜덤</strong></button></div><div class="row"><button class="primary" data-action="ready" ${self.avatar ? '' : 'disabled'}>${self.ready ? '준비 취소' : '준비하기'}</button>${host ? '<button data-action="options">맵과 옵션</button>' : ''}</div><p class="muted">2명 이상이 모이고 모두 준비되면 시작해요.</p>`}</section><aside class="panel"><h2>${arenas[room.map].name}</h2><p class="room-summary">총 ${room.roundCount}판 · ${room.players.filter(member => member.ready).length}/${room.players.length}명 준비</p><ul class="people">${room.players.map(player => `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot">?</i>'}<span><b>${escape(player.name)}</b><small>${player.name === room.host ? '방장 · ' : ''}${characters[player.avatar] || '선택 중'}</small></span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기'}</strong></li>`).join('')}</ul><button data-action="practice">미니게임 연습</button>${cameraPanel()}${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.filter(name => !room.players.some(player => player.name === name)).map(name => `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`).join('')}</ul>` : ''}</aside></div></main>`;
+  const setup = step === 'options' && host;
+  const friends = profile.links.filter(link => link.accepted)
+    .map(link => link.sender === profile.name ? link.receiver : link.sender)
+    .filter(name => !room.players.some(player => player.name === name));
+  const readyCount = room.players.filter(player => player.ready).length;
+  return `<main class="room">
+    <div class="room-heading">
+      <div><p class="crumb">${arenas[room.map].name} · ${room.players.length}/${room.limit}명</p><h1>${setup ? '방 설정' : '캐릭터 선택'}</h1></div>
+      <button data-action="copy" aria-label="방 코드 ${room.code} 복사">방 코드 <strong>${room.code}</strong> 복사</button>
+    </div>
+    <div class="dashboard-grid">
+      <section class="panel">${setup ? `<form id="options">
+        <fieldset><legend>맵</legend><div class="map-grid">${Object.entries(arenas).map(([key,arena]) =>
+          `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><img class="map-preview" src="/art/${key}.webp" alt=""><strong>${arena.name}</strong></label>`
+        ).join('')}</div></fieldset>
+        <div class="option-pair">
+          <label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number =>
+            `<option value="${number}" ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}명</option>`
+          ).join('')}</select></label>
+          <label>판수<select name="roundCount">${roundOptions.map(count =>
+            `<option value="${count}" ${count === room.roundCount ? 'selected' : ''}>${count}판</option>`
+          ).join('')}</select></label>
+        </div>
+        <label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}>모두 한 번씩 굴리면 미니게임</label>
+        <label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}>파티 미션</label>
+        <button class="primary">캐릭터 고르기</button>
+      </form>` : `
+        <div class="avatars">${Object.entries(characters).map(([key,label]) =>
+          `<button class="avatar tone-${key} ${self.avatar === key ? (self.ready ? 'selected locked' : 'selected') : ''}" data-action="avatar" data-value="${key}" aria-pressed="${self.avatar === key}" ${room.players.some(player => player.name !== self.name && player.avatar === key) ? 'disabled' : ''}>${portrait(key)}<strong>${label}</strong></button>`
+        ).join('')}<button class="avatar avatar-random" data-action="avatar" data-value="random">${die(5)}<strong>랜덤</strong></button></div>
+        <div class="row">${self.avatar ? `<button class="primary" data-action="ready">${self.ready ? '준비 취소' : '준비하기'}</button>` : ''}${host ? '<button data-action="options">방 설정</button>' : ''}</div>`}
+      </section>
+      <aside class="panel lobby-players">
+        <div class="invite-heading"><h2>참가자</h2><span>${readyCount}/${room.players.length}명 준비</span></div>
+        <ul class="people">${room.players.map(player =>
+          `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot" aria-hidden="true">?</i>'}<span><b>${escape(player.name)}</b>${player.name === room.host ? '<small>방장</small>' : ''}</span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기 중'}</strong></li>`
+        ).join('')}</ul>
+        <p class="muted">${room.players.length < 2 ? '2명부터 시작할 수 있어요.' : '모두 준비하면 시작해요.'}</p>
+        <button data-action="practice">미니게임 연습</button>
+        ${cameraPanel()}
+        ${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.map(name =>
+          `<li>${escape(name)}<button data-action="invite" data-value="${escape(name)}" ${room.invited.includes(name) ? 'disabled' : ''}>${room.invited.includes(name) ? '초대함' : '초대'}</button></li>`
+        ).join('')}</ul>` : ''}
+      </aside>
+    </div>
+  </main>`;
 }
 let boardScene, boardCode, board3d, webglUnavailable = false;
 /**
@@ -286,7 +363,7 @@ function board() {
   displayedRoll = roll?.serial ?? 0;
   const current = room.players[room.turn];
   const title = presentation ? escape(roll.name) + '님의 주사위'
-    : current.name === profile.name ? '내 차례!' : escape(current.name) + '님 차례';
+    : current.name === profile.name ? '내 차례' : escape(current.name) + '님 차례';
   const tiles = route.map(([x,y],i) => {
     const finish = i === route.length-1;
     return `<div class="tile ${finish ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : i+1}</span></div>`;
@@ -300,14 +377,16 @@ function board() {
     const place = position === route.length-1 ? (room.ranking.indexOf(player.name)+1)+'위 · 도착' : (position+1)+'번 칸';
     return `<li><span>${portrait(player.avatar)} <b>${escape(player.name)}</b></span><small>${place}</small></li>`;
   });
-  return `<main class="room"><div class="room-heading"><div><div class="crumb">${arenas[room.map].name} · ${room.round}/${room.roundCount}판</div><h1>${title}</h1></div>
-    <button data-action="copy">방 코드 <strong>${room.code}</strong> 복사</button></div>
+  return `<main class="room">
+    <div class="room-heading game-heading"><div><p class="crumb">${arenas[room.map].name} · ${room.round}/${room.roundCount}판</p><h1>${title}</h1></div></div>
     <div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${arenas[room.map].name} 보드">
       <div class="track">${tiles.join('')}${pawns.join('')}</div></section>
-    <aside class="panel dice-panel"><h2>주사위</h2>
-      <div data-roll-face class="${tossing ? 'rolling' : ''}" style="--toss:${rollTiming.toss}ms">${die(tossing ? 5 : roll?.value ?? 1)}</div>
-      <p data-roll-status role="status">${tossing ? '주사위를 굴리는 중…' : rollText(roll)}</p>
-      <button class="primary" data-action="roll" ${current.name === profile.name && !presentation && room.phase === 'game' ? '' : 'disabled'}>${presentation ? '차례 진행 중' : '주사위 굴리기'}</button>
+    <aside class="panel dice-panel" aria-label="주사위와 참가자">
+      <div class="roll-controls">
+        <div data-roll-face class="${tossing ? 'rolling' : ''}" style="--toss:${rollTiming.toss}ms">${die(tossing ? 5 : roll?.value ?? 1)}</div>
+        <p data-roll-status role="status">${tossing ? '굴리는 중…' : rollText(roll)}</p>
+        <button class="primary" data-action="roll" ${current.name === profile.name && !presentation && room.phase === 'game' ? '' : 'disabled'}>${presentation ? '이동 중' : current.name === profile.name ? '주사위 굴리기' : '상대 차례'}</button>
+      </div>
       <ul class="people board-players">${standings.join('')}</ul>${cameraPanel()}</aside></div></main>`;
 }
 /**
@@ -338,7 +417,7 @@ function results() {
         <section class="panel"><h2>${room.round}판 순위</h2><ol class="final-ranking">${ranks.map((player,index) => `<li><strong>${index+1}위</strong>${portrait(player.avatar)}<span>${escape(player.name)}</span><b>+${starsByPlace[index] ?? 0} ★</b></li>`).join('')}</ol></section>
         <section class="panel"><h2>${title}</h2><ol class="final-ranking">${room.standings.map(entry => `<li><strong>${entry.place}위</strong>${portrait(room.players.find(player => player.name === entry.name).avatar)}<span>${escape(entry.name)}${entry.name === profile.name ? ' (나)' : ''}</span><b>${entry.stars} ★</b></li>`).join('')}</ol><p class="muted">별이 같으면 1위 횟수로 순위를 정해요.</p></section>
       </div>
-      ${final ? '<button class="primary" data-action="home">대기실로 돌아가기</button>' : profile.name === room.host ? '<button class="primary" data-action="next">다음 판 시작</button>' : '<p>방장이 다음 판을 시작하면 이동해요.</p>'}</main>`;
+      ${final ? '<button class="primary" data-action="home">나가기</button>' : profile.name === room.host ? '<button class="primary" data-action="next">다음 판 시작</button>' : '<p>방장이 다음 판을 시작하면 이동해요.</p>'}</main>`;
   }
   return `<main class="room results-screen"><div class="crumb">${room.round}/${room.roundCount}판 종료</div><h1>이번 판 순위</h1><div class="award-stage" data-podium><div class="podium ${ranks.length === 2 ? 'two-players' : ''}">${[1,0,2].filter(index => ranks[index]).map(index => {
     const player = ranks[index];
@@ -374,7 +453,7 @@ function updateGroup() {
     app.innerHTML = header() + `<main class="room" id="group-practice" data-key="${key}">
       <div class="crumb">${room.round}판 · 단체 미니게임</div><h1></h1>
       <div class="group-layout"><iframe title="내 캐릭터 플레이 화면" allow="camera" src="/practice?id=${avatar}&amp;game=${encodeURIComponent(minigame.game)}&amp;peers=${encodeURIComponent(peers)}"></iframe>
-      <aside class="panel"><h2>함께하는 참가자</h2><ul class="people"></ul><div class="group-actions"></div></aside></div></main>`;
+      <aside class="panel"><h2>참가자</h2><ul class="people"></ul><div class="group-actions"></div></aside></div></main>`;
     syncBoardScene(null);
   }
   const root = app.querySelector('#group-practice');
@@ -383,16 +462,16 @@ function updateGroup() {
     root.dataset.phase = room.phase;
     groupFrame().contentWindow.postMessage({type:'group-phase',phase:room.phase},location.origin);
   }
-  root.querySelector('h1').textContent = practice ? '함께 연습하기' : '미니게임 도전';
+  root.querySelector('h1').textContent = practice ? '미니게임 연습' : '미니게임';
   root.querySelector('ul').innerHTML = room.players.map((p,i) => {
     const entry = minigame.members[i];
     const label = practice ? (entry.ready ? '준비 완료' : '연습 중') : ({complete:'성공',skip:'건너뜀'}[entry.result] || '도전 중');
     return `<li><span class="member-name">${portrait(p.avatar)}<strong>${escape(p.name)}${p.name === profile.name ? ' (나)' : ''}</strong></span><small>${label}</small></li>`;
   }).join('');
   root.querySelector('.group-actions').innerHTML = practice
-    ? `<p>모두 준비하면 본게임을 시작해요.</p><button class="primary" data-action="miniready">${self.ready ? '준비 취소' : '연습 끝 · 준비 완료'}</button>`
+    ? `<p>모두 준비하면 본게임을 시작해요.</p><button class="primary" data-action="miniready">${self.ready ? '준비 취소' : '준비 완료'}</button>`
     : self.result ? '<p>다른 참가자를 기다리고 있어요.</p>'
-    : `<button class="primary" data-action="miniresult" data-value="complete" ${passedLocally ? '' : 'disabled'}>성공 기록하기</button><button data-action="miniresult" data-value="skip">이번 도전 건너뛰기</button>`;
+    : `<button class="primary" data-action="miniresult" data-value="complete" ${passedLocally ? '' : 'disabled'}>성공 제출</button><button data-action="miniresult" data-value="skip">건너뛰기</button>`;
 }
 // 현재 단체 연습 iframe의 메시지만 받는다. 본게임 성공 신호는 제출 버튼을 활성화한다.
 window.addEventListener('message',event => {
@@ -489,7 +568,7 @@ app.addEventListener('submit', event => {
     switch (event.target.id) {
       case 'auth': profile = await api('auth', {...fields, mode:signup ? 'signup' : 'login'}); break;
       case 'friend': profile = await api('friends', fields); break;
-      case 'join': return openRoom(await api(`rooms/${fields.code}/join`, {}));
+      case 'join': return openRoom(await api(`rooms/${fields.code.toUpperCase()}/join`, {}));
       case 'options':
         room = await act('options', {map:fields.map, limit:Number(fields.limit), roundCount:Number(fields.roundCount), party:fields.party === 'on', groupPractice:fields.groupPractice === 'on'});
         step = 'avatar';
@@ -512,6 +591,7 @@ app.addEventListener('click', event => {
         input.type = show ? 'text' : 'password';
         button.textContent = show ? '숨기기' : '보기';
         button.setAttribute('aria-pressed',String(show));
+        button.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기');
         return;
       }
       case 'signup':
@@ -520,7 +600,9 @@ app.addEventListener('click', event => {
         if (signup === (action === 'signup')) return;
         signup = action === 'signup';
         render();
-        app.querySelector('#auth [name=name]').value = name;
+        const input = app.querySelector('#auth [name=name]');
+        input.value = name;
+        input.focus();
         return;
       }
       case 'home': if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem(roomKey); history.replaceState(null,'',panelRoot); break;

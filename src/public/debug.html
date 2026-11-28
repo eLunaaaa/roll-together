@@ -1,20 +1,29 @@
 <!doctype html>
-<!-- 로컬 두 플레이어 테스트. A와 B는 다른 URL 경로에서 별도 로그인과 방 상태를 사용한다. -->
+<!-- 로컬 2인 테스트. 두 창은 경로별 쿠키와 방 상태를 따로 쓴다. -->
 <html lang="ko">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Roll Together · 두 플레이어 디버그</title>
+<title>Roll Together · 2인 테스트</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:12px;background:#e0ebdd;color:#173c31;font:16px system-ui}
-header{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px}
-h1,h2,p{margin:0}h1{font-size:1.25rem}h2{font-size:.95rem;padding:8px 12px}
-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-section{display:grid;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - 64px);min-height:380px;background:#fffef7;border:1px solid #b4c8b8;border-radius:12px;overflow:hidden}
-iframe{display:block;width:100%;height:100%;border:0;border-top:1px solid #b4c8b8}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#e6e0f3;color:#271d40;font:15px system-ui}
+header{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin-bottom:10px}
+h1,h2,p{margin:0}
+h1{font-size:1.12rem}
+p{font-size:.87rem;color:#534768}
+h2{font-size:.85rem;padding:7px 12px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+section{display:grid;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - 57px);min-height:430px;background:white;border:1px solid #ccc0e0;border-radius:12px;overflow:hidden}
+iframe{display:block;width:100%;height:100%;border:0;border-top:1px solid #dcd6eb}
+@media(max-width:660px){main{grid-template-columns:1fr}section{height:max(510px,75dvh)}}
 </style>
-<header><h1>두 플레이어 디버그</h1><p>서로 다른 닉네임으로 로그인하고 A가 만든 방 코드를 B에 입력하세요.</p></header>
+</head>
+<body>
+<header><h1>2인 테스트</h1><p>A에서 방을 만들고 B에서 방 코드를 입력하세요.</p></header>
 <main>
 <section><h2>플레이어 A</h2><iframe src="/debug/a/" title="플레이어 A"></iframe></section>
 <section><h2>플레이어 B</h2><iframe src="/debug/b/" title="플레이어 B"></iframe></section>
 </main>
+</body>
 </html>
