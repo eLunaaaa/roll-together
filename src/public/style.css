@@ -222,7 +222,7 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 .empty-slot{display:grid;place-items:center;font-style:normal;color:#716688}.ready-state{font-size:.8rem;color:#656071}.ready-state.is-ready{color:#317251}
 .selection-dialog {border:1px solid var(--line);border-radius:18px;background:white;color:var(--ink);box-shadow:0 20px 70px #21183755}
 .selection-dialog::backdrop{background:#231935aa}
-.selection-stage{height:210px;border:0;background:var(--card,#e3d9f9)}.selection-stage::before{box-shadow:none}.selection-stage .portrait{width:auto;height:100%;max-width:100%}.selection-copy p{margin:8px auto;font-size:.91rem}
+.selection-stage{height:210px;border:0;background:var(--card,#e3d9f9)}.selection-stage::before{box-shadow:none}.selection-stage .portrait{width:min(190px,85%);height:auto;aspect-ratio:1}.selection-copy p{margin:8px auto;font-size:.91rem}
 .selection-copy a,.camera-panel a{color:#5643ac;text-underline-offset:3px}
 .board{border-color:#c2baca;background:#cdbb9f}.board.meadow{background:#c2d1d4}
 .board .tile:first-child{background:#a9d6b6}.board .tile.finish{background:#f5cf73}
