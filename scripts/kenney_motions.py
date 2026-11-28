@@ -47,6 +47,19 @@ POSES = {
     ),
 }
 
+# Oobi의 큰 헬멧 아래에서 양손이 몸 앞을 돌아 나오는 던지기 포즈다.
+OOBI_THROW_POSES = (
+    (0, (-0.020, 0.172, -0.323, 0.169, 0)),
+    (7, (-0.037, 0.172, -0.317, 0.163, 0)),
+    (12, (-0.017, 0.172, -0.330, 0.185, 0)),
+    (THROW_RELEASE_FRAME, (0.008, 0.172, -0.341, 0.202, 0)),
+    (20, (-0.008, 0.276, -0.266, 0.197, 0)),
+    (24, (-0.014, 0.329, -0.161, 0.178, 0)),
+    (29, (-0.016, 0.319, -0.064, 0.163, 0)),
+    (34, STAND),
+    (38, STAND),
+)
+
 
 def smooth_unit(value):
     """0~1 구간의 진행률을 부드러운 시작과 끝을 가진 값으로 바꾼다."""
@@ -110,7 +123,7 @@ def foot_step(phase, stride, contact, height):
     return y, height * math.sin(math.pi * swing) ** 2
 
 
-def motion_targets(clip, frame, duration):
+def motion_targets(clip, frame, duration, oobi_throw=False):
     """한 프레임의 골반 높이, 몸통 기울기, 좌우 손목·발목 목표를 반환한다."""
     cycle = frame / duration
     if clip in ('game-walk', 'game-run'):
@@ -133,10 +146,12 @@ def motion_targets(clip, frame, duration):
                             0.169 + airborne + 0.017 * abs(swing))
         return height, lean, wrists, ankles
 
-    height, spread, depth, wrist_z, lift = sample_pose(POSES[clip], frame)
+    keys = OOBI_THROW_POSES if oobi_throw else POSES[clip]
+    height, spread, depth, wrist_z, lift = sample_pose(keys, frame)
     lean = {
         'game-disappointed': 0.095, 'game-throw': -0.08, 'game-celebrate': 0.025,
-    }.get(clip, 0) * math.sin(math.pi * cycle)
+    }.get(clip, 0)
+    lean = (-0.12 if oobi_throw else lean) * math.sin(math.pi * cycle)
     wrists = {side: (0.0074 + sign * spread, depth, wrist_z) for side, sign in SIDES}
     ankles = {side: (0.0074 + sign * 0.100, -0.065, 0.045 + lift) for side, sign in SIDES}
     return height, lean, wrists, ankles
@@ -154,14 +169,14 @@ def add_motion(rig, mesh, clip, duration):
         bone.rotation_mode = 'QUATERNION'
     root = rig.pose.bones['root']
     torso = rig.pose.bones['torso']
+    throwing = clip == 'game-throw'
+    oobi_throw = throwing and rig.name == 'character-oobi'
     for frame in range(duration + 1):
         scene.frame_set(frame)
-        height, lean, wrists, ankles = motion_targets(clip, frame, duration)
+        height, lean, wrists, ankles = motion_targets(clip, frame, duration, oobi_throw)
         root.location = root.bone.matrix_local.to_quaternion().inverted() @ Vector((0, 0, height))
         back_axis = torso.bone.matrix_local.to_quaternion().inverted() @ Vector((1, 0, 0))
         torso.rotation_quaternion = Quaternion(back_axis, lean)
-        bpy.context.view_layer.update()
-        throwing = clip == 'game-throw'
         arm_pole_depth = 0.26
         arm_pole_height = -0.38
         reach_scale = 1
@@ -172,6 +187,18 @@ def add_motion(rig, mesh, clip, duration):
             arm_pole_depth = (-0.65 + 1.45 * push) * (1 - recovery) + 0.26 * recovery
             arm_pole_height = (-0.35 - 0.65 * push) * (1 - recovery) - 0.38 * recovery
             reach_scale += 0.33 * (1 - recovery)
+            if oobi_throw:
+                # 어깨를 앞으로 열어 소매가 헬멧 아래를 지나고, 손을 양옆으로 벌린 뒤 복귀한다.
+                opening = 1 - smooth_unit(min(1, max(0, (frame - 20) / 12)))
+                arm_pole_depth = -0.50 * opening + 0.26 * (1 - opening)
+                arm_pole_height = -0.97 * opening - 0.38 * (1 - opening)
+                reach_scale = 1 + 0.46 * (1 - recovery)
+                for direction, sign in (('left', 1), ('right', -1)):
+                    anchor = rig.pose.bones[f'arm-{direction}']
+                    offset = Vector((sign * 0.080, -0.082, -0.034)) * opening
+                    anchor.location = anchor.bone.matrix_local.to_quaternion().inverted() @ offset
+                    anchor.keyframe_insert(data_path='location', frame=frame, group=anchor.name)
+        bpy.context.view_layer.update()
         for side, sign in SIDES:
             solve_limb(rig, [f'{part}.{side}' for part in ('thigh', 'shin', 'foot')],
                        Vector(ankles[side]), Vector((0, -1, 0)), flat_end=True)

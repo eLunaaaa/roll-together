@@ -71,12 +71,13 @@ function markChoice(parent, selected) {
  * 캐릭터의 손목과 손뼈 길이를 사용해 양손 사이의 주사위 위치를 계산한다.
  * @param {import("three").Object3D[]} hands GLB에서 찾은 양손 본.
  * @param {import("three").Vector3} output 세계 위치를 기록할 벡터.
+ * @param {number} depth 손바닥 중심에서 주사위가 앞쪽으로 나오는 길이(미터).
  */
-function gripPoint(hands, output) {
+function gripPoint(hands, output, depth) {
   const left = hands[0].localToWorld(new T.Vector3(0, .042, 0));
   const right = hands[1].localToWorld(new T.Vector3(0, .042, 0));
   output.copy(left).add(right).multiplyScalar(.5);
-  output.z += .051;
+  output.z += depth;
 }
 
 /**
@@ -86,7 +87,11 @@ function gripPoint(hands, output) {
  * @returns {Promise<object>} 재생기, 메시와 손 본을 모은 캐릭터.
  */
 async function loadModel(loader, name) {
-  const {scene: model, animations} = await loader.loadAsync('/kenney/' + name + '.glb');
+  const oobi = name === 'Oobi';
+  const gripDepth = oobi ? .038 : .051;
+  // 새로 연 확인 화면에 이전 Oobi GLB의 던지기 자세가 남지 않게 한다.
+  const url = '/kenney/' + name + '.glb' + (oobi ? '?v=throw-2' : '');
+  const {scene: model, animations} = await loader.loadAsync(url);
   const mixer = new T.AnimationMixer(model);
   const clips = new Map(animations.map(clip => [clip.name, clip]));
   const faces = [];
@@ -103,9 +108,9 @@ async function loadModel(loader, name) {
   throwAction.time = releaseTime;
   mixer.update(0);
   const releasePoint = new T.Vector3();
-  gripPoint(hands, releasePoint);
+  gripPoint(hands, releasePoint, gripDepth);
   mixer.stopAllAction();
-  return {model, mixer, clips, faces, hands, releasePoint};
+  return {model, mixer, clips, faces, hands, gripDepth, releasePoint};
 }
 
 /**
@@ -218,7 +223,7 @@ async function init() {
     const settled = orientations.get(3);
     const time = action.time;
     if (time < releaseTime) {
-      gripPoint(subject.hands, die.position);
+      gripPoint(subject.hands, die.position, subject.gripDepth);
       die.quaternion.copy(settled);
       return;
     }
