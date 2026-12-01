@@ -185,6 +185,7 @@ function diceTurnKey() {
 function closeDiceInput() {
   dismissedDiceTurn=diceInput?.key??dismissedDiceTurn;
   diceInput=null;
+  diceDialog.classList.remove('is-throwing');
   if (diceDialog.open) diceDialog.close();
   diceDialog.replaceChildren();
 }
@@ -216,11 +217,21 @@ window.addEventListener('message',event=>{
   const input=diceInput;
   if (input.key!==diceTurnKey()) return closeDiceInput();
   run(async()=>{
-    closeDiceInput();
-    const next=await api('rooms/'+input.code+'/roll',{serial:input.serial,round:input.round});
-    if (room?.code===input.code && room.round===input.round) {
-      room=next;
-      render();
+    diceDialog.classList.add('is-throwing');
+    try {
+      const delay=matchMedia('(prefers-reduced-motion: reduce)').matches?0:180;
+      const [next]=await Promise.all([
+        api('rooms/'+input.code+'/roll',{serial:input.serial,round:input.round}),
+        new Promise(resolve=>setTimeout(resolve,delay)),
+      ]);
+      closeDiceInput();
+      if (room?.code===input.code && room.round===input.round) {
+        room=next;
+        render();
+      }
+    } catch (error) {
+      closeDiceInput();
+      throw error;
     }
   });
 });

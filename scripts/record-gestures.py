@@ -69,7 +69,7 @@ def ask_number(prompt, default, convert):
 def ask_folder():
     """단일 폴더 이름을 입력받는다. 한글·영문·숫자·밑줄·하이픈을 허용한다."""
     while True:
-        name = input("폴더 이름 [dice_shake]: ").strip() or "dice_shake"
+        name = input("폴더 이름 [dice_throw]: ").strip() or "dice_throw"
         if re.fullmatch(r"[\w-]+", name, re.UNICODE):
             return name
         print("한글·영문·숫자·밑줄·하이픈으로 입력해 주세요.")
@@ -341,7 +341,7 @@ def collect(camera, tracker, directory, session):
 def main():
     """수집 조건을 입력받고 기본 웹캠을 열어 수집한다. 종료 시 장치와 창을 해제한다."""
     print("Roll Together · 관절 좌표 데이터 수집")
-    print("폴더 예시: dice_shake(주사위), idle(대기), other(다른 움직임)")
+    print("폴더 예시: dice_throw(주사위), idle(대기), other(다른 움직임)")
     label = ask_folder()
     count = ask_number("촬영 횟수", 20, int)
     seconds = ask_number("좌표 구간 한 개의 길이(초)", 3, float)

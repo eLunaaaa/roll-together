@@ -75,6 +75,7 @@ for (const [route,file,type] of [
   ['/dice-input.js','dice-input.js','text/javascript'],
   ['/dice-view.js','dice-view.js','text/javascript'],
   ['/dice-gesture.js','dice-gesture.js','text/javascript'],
+  ['/dice-input-session.js','dice-input-session.js','text/javascript'],
   ['/dice-input.css','dice-input.css','text/css'],
 ]) assets.set(route,[file,type]);
 assets.set('/practice',['practice.html','text/html; charset=utf-8']);
