@@ -1,6 +1,6 @@
 """세 동작을 차례로 수집한 뒤 MPS GPU 학습을 실행하는 안내 진입점.
 
-각 단계는 사용자가 Enter로 준비를 확인하고, 카메라 창에서 Space를 눌러 시작한다.
+각 단계는 전체 화면 미리보기를 바로 열고, 카메라 창에서 Space를 눌러 시작한다.
 수집이 취소되거나 실패하면 멈춘다. 완료된 자료는 보존하며 자동으로 다시 촬영하지 않는다.
 """
 
@@ -33,10 +33,14 @@ def main():
     for index, (label, title, instruction) in enumerate(STEPS, 1):
         print(f"\n{index}/3 · {title} ({label})", flush=True)
         print(instruction, flush=True)
-        input("준비됐으면 Enter를 누르세요. 카메라 창에서 Space를 누르면 수집을 시작합니다. ")
         result = subprocess.run([
             sys.executable, str(ROOT / "scripts/record-gestures.py"),
             "--label", label, "--count", "20", "--seconds", "3",
+            "--instruction", {
+                "dice_throw": "주사위 던지기\n양손을 아래에서 위로\n시작하려면 SPACE",
+                "idle": "대기\n손을 모으고 가만히\n시작하려면 SPACE",
+                "other": "다른 움직임\n한 손 인사·한 손 들기·자세 변경\n시작하려면 SPACE",
+            }[label],
         ], cwd=ROOT)
         if result.returncode != 0:
             print("수집을 중단했어요. 완료된 좌표는 저장되어 있으며 학습은 시작하지 않았어요.")

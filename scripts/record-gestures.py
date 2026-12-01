@@ -76,6 +76,34 @@ def ask_folder():
         print("한글·영문·숫자·밑줄·하이픈으로 입력해 주세요.")
 
 
+def select_camera(index=None):
+    """macOS에서는 장치 이름으로 내장 FaceTime 카메라를 고르고 인덱스·백엔드·이름을 반환한다."""
+    if sys.platform != "darwin":
+        return (0 if index is None else index), cv2.CAP_ANY, "Webcam"
+    devices = cv2.videoio_registry.enumerateDevices(cv2.CAP_AVFOUNDATION)
+    if index is None:
+        selected = next((device for device in devices if "facetime" in device.cam_name.lower()), None)
+    else:
+        selected = next((device for device in devices if device.cam_idx == index), None)
+    if selected is None:
+        available = ", ".join(f"{device.cam_idx}: {device.cam_name}" for device in devices)
+        raise RuntimeError(f"내장 카메라를 찾지 못했어요. 연결된 장치: {available or '없음'}")
+    return selected.cam_idx, selected.backend, selected.cam_name
+
+
+def warm_camera(camera):
+    """카메라가 첫 프레임을 내보낼 때까지 최대 10초 기다리며 준비 창을 갱신한다."""
+    deadline = time.monotonic() + 10
+    blank = np.zeros((720, 960, 3), dtype=np.uint8)
+    while time.monotonic() < deadline:
+        ok, frame = camera.read()
+        if ok and frame is not None and frame.size:
+            return
+        show_preview(blank, "Waiting for camera", center="카메라 연결 중")
+        time.sleep(.05)
+    raise RuntimeError("카메라가 영상을 보내지 않아요. 다른 앱의 카메라 사용과 권한을 확인하세요.")
+
+
 class PoseTracker:
     """기존 Pose Lite 모델을 열고 카메라 프레임을 상체 관절 좌표와 미리보기로 변환한다."""
 
@@ -211,12 +239,13 @@ def show_preview(frame, text, recording=False, center=""):
     return key
 
 
-def wait_to_start(camera, tracker):
+def wait_to_start(camera, tracker, instruction="시작하려면 SPACE", camera_name="Webcam"):
     """실시간 관절 추적을 보여주고 Space를 누르면 수집 준비 단계로 돌아간다."""
     while True:
         frame, sample = tracker.read(camera)
-        status = f"Tracking: {sample['tracked_joints']}/6    SPACE: start"
-        if show_preview(frame, status, center="시작하려면 SPACE") == 32:
+        name = camera_name.replace("카메라", "camera")
+        status = f"{name} | Tracking: {sample['tracked_joints']}/6    SPACE: start"
+        if show_preview(frame, status, center=instruction) == 32:
             return
 
 
@@ -312,7 +341,7 @@ def collect(camera, tracker, directory, session):
     """
     try:
         print("미리보기에서 구도를 확인하고 Space를 누르면 시작합니다. Q·Esc로 중단할 수 있어요.")
-        wait_to_start(camera, tracker)
+        wait_to_start(camera, tracker, session.get("instruction", "시작하려면 SPACE"), session.get("camera_name", "Webcam"))
         session["status"] = "recording"
         for number in range(1, session["requested_count"] + 1):
             countdown(camera, tracker, number, session["requested_count"])
@@ -344,6 +373,8 @@ def main():
     print("Roll Together · 관절 좌표 데이터 수집")
     print("폴더 예시: dice_throw(주사위), idle(대기), other(다른 움직임)")
     parser = argparse.ArgumentParser(description="전체 화면에서 관절 좌표 구간을 수집합니다.")
+    parser.add_argument("--camera", type=int, help="카메라 인덱스. Mac 기본값은 내장 FaceTime 카메라.")
+    parser.add_argument("--instruction", default="시작하려면 SPACE", help="준비 화면 중앙의 동작 안내.")
     parser.add_argument("--label", help="폴더 이름. 생략하면 입력받습니다.")
     parser.add_argument("--count", type=int, help="수집 횟수. 생략하면 입력받습니다.")
     parser.add_argument("--seconds", type=float, help="구간 길이(초). 생략하면 입력받습니다.")
@@ -357,18 +388,28 @@ def main():
     label = args.label if args.label is not None else ask_folder()
     count = args.count if args.count is not None else ask_number("촬영 횟수", 20, int)
     seconds = args.seconds if args.seconds is not None else ask_number("좌표 구간 한 개의 길이(초)", 3, float)
-    camera = cv2.VideoCapture(0)
+    camera = None
     tracker = None
     try:
+        # 장치 권한과 모델 로딩을 기다리는 동안에도 창을 먼저 보여준다.
+        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
+        cv2.imshow(WINDOW, preview_image(np.zeros((720, 960, 3), dtype=np.uint8),
+                                        "Roll Together", "카메라 연결 중", False))
+        cv2.waitKey(1)
+        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+        camera_index, camera_backend, camera_name = select_camera(args.camera)
+        print(f"선택한 카메라: {camera_name} (장치 {camera_index})", flush=True)
+        camera = cv2.VideoCapture(camera_index, camera_backend)
         if not camera.isOpened():
             raise RuntimeError("웹캠을 열지 못했어요. 터미널의 카메라 권한과 장치 연결을 확인하세요.")
+        warm_camera(camera)
         tracker = PoseTracker()
         session_id = datetime.now(KST).strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:8]
         directory = DATA_ROOT / label / session_id
         directory.mkdir(parents=True, exist_ok=False)
         session = {
-            "label": label, "requested_count": count, "clip_seconds": seconds,
-            "prepare_seconds": PREPARE_SECONDS, "camera_index": 0,
+            "label": label, "instruction": args.instruction, "requested_count": count, "clip_seconds": seconds,
+            "prepare_seconds": PREPARE_SECONDS, "camera_index": camera_index, "camera_name": camera_name,
             "schema_version": 1, "model": MODEL.name, "image_mirrored": False,
             "joint_ids": {str(index): name for index, name in JOINTS},
             "visibility_threshold": VISIBILITY,
@@ -381,22 +422,21 @@ def main():
         }
         save_session(directory, session)
         print(f"저장 위치: {directory}")
-        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
-        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
         collect(camera, tracker, directory, session)
         print(f"완료된 좌표 구간: {len(session['clips'])}개")
         return session["status"] == "completed"
     finally:
         if tracker is not None:
             tracker.close()
-        camera.release()
+        if camera is not None:
+            camera.release()
         cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":
     try:
         sys.exit(0 if main() else 2)
-    except (KeyboardInterrupt, EOFError):
+    except (KeyboardInterrupt, EOFError, CaptureCancelled):
         print("\n종료했어요.")
         sys.exit(2)
     except Exception as error:
