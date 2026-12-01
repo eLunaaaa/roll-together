@@ -1,0 +1,4 @@
+# 수집 도구와 같은 환경에서 특징 추출·Mac MPS 학습·평가 그래프를 실행한다.
+-r requirements-gestures.txt
+torch==2.14.1
+matplotlib==3.10.9

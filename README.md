@@ -89,6 +89,43 @@ macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 �
 
 카메라 표시는 OpenCV, 관절 추론은 MediaPipe Pose Landmarker Lite, 한글 안내 표시는 Pillow를 사용한다. 한글 폰트는 macOS의 Apple SD Gothic Neo, Windows의 맑은 고딕, Linux의 Noto CJK·나눔고딕 순으로 해당 시스템의 폰트를 찾는다. 한글 폰트가 없으면 화면 안내는 영어로 표시된다. [MediaPipe Python 안내](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python)
 
+## 동작 분류 모델 학습
+
+수집한 라벨 폴더가 준비되면 아래 명령으로 학습한다. 현재 Mac의 `.venv-gesture`에는 학습 의존성이 설치되어 있다. 새 환경에서는 설치 명령부터 실행한다.
+
+```sh
+.venv-gesture/bin/python -m pip install -r scripts/requirements-train-gestures.txt
+.venv-gesture/bin/python scripts/train-gestures.py --device mps
+```
+
+기본 입력은 `data/gestures/`다. `dice_shake`, `idle`, `other`에 각각 20개를 수집하면 라벨별 앞 12개를 학습, 다음 4개를 검증, 마지막 4개를 최종 평가에 사용한다. 클래스 이름은 수집 폴더와 JSON 라벨에서 읽는다. 클래스별 구간 수가 다르면 같은 비율로 분리하며, 각 클래스에 유효 구간이 5개 이상 있어야 한다. 손상·추적 부족 구간은 이유를 출력하고 제외한다.
+
+학습 흐름은 **좌표 JSON → 시간 보간·움직임 특징 16개 → 학습 세트 기준 표준화 → 로지스틱 회귀 → 검증 손실로 모델 선택 → 최종 평가·저장**이다. 기존 3D 추정 좌표도 수집 파일에 남아 있으며, 현재 분류 특징은 영상 x·y 좌표로 계산한다. 어깨 중심을 원점으로, 구간 내 어깨 너비의 중앙값을 크기 기준으로 사용한다. 양손 높이 범위·평균 속도·방향 전환 횟수·동시 움직임 등을 입력한다.
+
+모델은 은닉층 없는 `torch.nn.Linear`와 다중 클래스 교차엔트로피를 사용한다. 최대 500 epoch, 학습률 0.03으로 시작하고, 검증 손실이 80 epoch 동안 개선되지 않으면 종료한다. 표준화 통계는 학습 세트에서만 계산하고 모델 선택에는 검증 세트를 사용한다.
+
+`--device mps`는 Mac MPS GPU를 명시한다. 옵션을 생략하면 사용 가능한 MPS를 우선하며, MPS를 사용할 수 없는 환경에서는 CPU를 선택한다. 출력 첫 줄에서 실제 장치를 확인할 수 있다. 다른 입력과 실행 설정은 다음처럼 지정한다.
+
+```sh
+.venv-gesture/bin/python scripts/train-gestures.py --data-dir /path/to/gestures --epochs 300
+.venv-gesture/bin/python scripts/train-gestures.py --device cpu
+```
+
+결과는 실행별로 `results/gesture-training/날짜_시간_식별자/`에 저장한다.
+
+| 파일 | 내용 |
+| --- | --- |
+| `model.json` | 클래스·특징 순서, 전처리 설정, 평균·표준화 계수, 가중치와 편향 |
+| `checkpoint.pt` | 선택한 PyTorch 모델 파라미터와 모델 정보 |
+| `metrics.json` | 실제 장치, 설정, 클래스 순서, 검증·최종 정확도, 혼동행렬, 재현율, 제외 사유 |
+| `split.json` | 각 구간 파일의 학습·검증·평가 배정 |
+| `history.csv` | epoch별 학습·검증 손실과 정확도 |
+| `predictions.csv` | 최종 평가 구간별 정답·예측·클래스 점수 |
+| `learning-curve.png` | 학습·검증 손실 그래프 |
+| `confusion-matrix.png` | 최종 평가 혼동행렬 |
+
+모델을 내보낼 때 JSON 가중치로 계산한 결과와 PyTorch 추론 결과가 일치하는지 확인한다. `model.json`은 브라우저 추론에 사용할 형식이며 실제 게임과 연결할 때 동일한 특징 계산식을 적용한다. 최종 평가는 잘라 놓은 구간 분류 성능이며, 게임에서의 연속 동작 검출·반응 시간은 별도 실험으로 기록한다. [PyTorch MPS 안내](https://docs.pytorch.org/docs/stable/notes/mps.html)
+
 ## 음성 인식 테스트
 
 맥에서 `brew install whisper-cpp ffmpeg`로 실행 도구를 준비합니다. 이어 `npm run setup:stt`로 Whisper base 다국어 모델을 설치합니다. 서버를 띄우고 [음성 인식 테스트](http://127.0.0.1:4173/stt-test)를 열면 인식 문장, 게임 명령 매칭, 응답 시간을 확인할 수 있습니다. 녹음은 로컬 서버에서 처리하고 임시 파일은 처리 후 삭제합니다.
