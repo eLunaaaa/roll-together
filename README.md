@@ -189,3 +189,13 @@ macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 �
 종목에 `controls: ['첫 번째 조작', '다음 조작']`와 `demo`를 추가하면 같은 안내 화면을 사용합니다. 예를 들어 `hand-raise.js`는 `control-motions.js`의 `raiseAndHold`를 `demo`로 등록합니다. 새 동작은 손별 위치·회전·유지 시간 키프레임만 정의합니다. 형식과 단위는 [조작 안내 모듈](Architecture.md#미니게임-조작-안내-모듈)을 참고하세요. SVG 흰 장갑과 원형 전환은 직접 작성한 코드이며 추가 외부 에셋은 없습니다.
 
 대기실의 방 코드 버튼은 복사가 끝나면 체크로 바뀐다. DesignBookmark의 Copy code 예제를 참고해 게임 색상과 브라우저 클립보드 동작에 맞춰 구현했다. [Copy Button 원본](https://designbookmark.com/motion#db-copy-button)
+
+방 설정과 연습에는 DesignBookmark의 Copy code 예제를 게임 입력과 서버 상태에 맞게 적용했다.
+
+| 게임에서 쓰는 곳 | 참고한 동작 |
+| --- | --- |
+| 여섯 자리 방 코드 입력 | 글자를 쓰거나 지울 때 해당 칸을 표시하는 [OTP code](https://designbookmark.com/motion#db-otp-code) |
+| 맵 선택 | 선택한 카드로 표시선이 이동하는 [Segmented control](https://designbookmark.com/motion#db-segmented-control) |
+| 판수 설정 | 증감 방향에 맞춰 숫자가 바뀌는 [Number stepper](https://designbookmark.com/motion#db-number-stepper) |
+| 캐릭터 준비 확정 | 요청 중에 진행 표시를 띄우고 응답으로 완료를 확인하는 [Loading to success](https://designbookmark.com/motion#db-loading-success) |
+| 연습 참가자 목록 | 준비한 사람의 체크가 그려지는 [Checkbox list](https://designbookmark.com/motion#db-checkbox-list) |

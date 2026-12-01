@@ -469,3 +469,96 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 @media (prefers-reduced-motion: reduce) {
   .pass-action i, #options .toggle input::before { transition: none; }
 }
+
+/* 방 코드와 판수는 기본 폼 입력을 유지한다. 모션은 입력값과 선택 변경에만 반응한다. */
+.join-controls { flex-wrap: wrap; align-items: center; }
+.code-entry {
+  --slot: 2.05rem;
+  position: relative;
+  width: calc(6 * var(--slot));
+  max-width: 100%;
+  overflow: clip;
+  border-radius: 7px;
+}
+.code-entry:has(input:focus-visible) { outline: 3px solid #816ef2; outline-offset: 3px; }
+.code-slots {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  pointer-events: none;
+}
+.code-slots i {
+  margin-inline: 1px;
+  border: 1px solid #cfc9da;
+  border-radius: 7px;
+  background: #fff;
+  transition: background-color 140ms, border-color 140ms;
+}
+.code-slots i.filled { background: #f1edf9; border-color: #a99bc8; }
+#room-code {
+  position: relative;
+  display: block;
+  /* 커서 뒤 자간만큼 공간을 남겨 여섯 번째 입력에서 첫 글자가 왼쪽으로 밀리지 않게 한다. */
+  width: calc(100% + (var(--slot) - 1ch) / 2 + 2px);
+  max-width: none;
+  outline: none;
+  font: 700 1rem ui-monospace, monospace;
+  letter-spacing: calc(var(--slot) - 1ch);
+  padding: 0 0 0 calc((var(--slot) - 1ch) / 2);
+  border: 0;
+  background: transparent;
+}
+#join .field-hint { margin: 0; font-size: .78rem; }
+.round-field { display: grid; gap: .45rem; align-content: start; }
+.round-stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  border: 1px solid #cfcdd8;
+  border-radius: 10px;
+  background: white;
+}
+.round-stepper button, .round-stepper select { min-width: 0; padding: 0 .55rem; border: none; background: transparent; }
+.round-stepper button { color: var(--accent); font-size: 1.1rem; }
+.round-stepper select { appearance: none; text-align: center; text-align-last: center; font-variant-numeric: tabular-nums; }
+.round-stepper :focus-visible { outline-offset: -3px; }
+.map-marker {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - 14px);
+  bottom: 3px;
+  width: 28px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+/* 서버가 준비를 확인한 행만 체크 선이 그려진다. 재조회·재연습 중에는 행을 재사용한다. */
+.guide-players li { transition: background-color 180ms, border-color 180ms; }
+.guide-players li small { display: inline-flex; align-items: center; gap: 4px; }
+.ready-tick { width: 14px; height: 14px; }
+.ready-tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 200ms ease-out;
+}
+.is-ready .ready-tick path { stroke-dashoffset: 0; }
+.selection-controls [aria-busy=true]::before {
+  content: '';
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-inline-end: .45em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: confirm-turn .7s linear infinite;
+}
+@keyframes confirm-turn { to { transform: rotate(1turn); } }

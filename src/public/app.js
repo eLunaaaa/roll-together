@@ -1,7 +1,7 @@
 /**
  * Roll Together 브라우저 진입점. 계정, 대기실, 보드, 단체 미니게임과 순위 화면을 관리한다.
  * 서버 API로 받은 방 상태를 화면에 반영하고, 카메라와 주사위 연출은 각 브라우저에서 처리한다.
- * 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 단체 연습 중에는 iframe을 유지해 카메라를 재사용한다.
+ * 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
  */
 import { roundOptions, starsByPlace, rollTiming, movementStart, rollDuration } from '/series.js';
 import { arenas } from '/arenas.js';
@@ -128,6 +128,7 @@ function auth() {
  * @returns {string} 로그인 후 첫 화면 HTML.
  */
 function dashboard() {
+  const initialCode = inviteCode();
   const friends = profile.links.map(link => {
     const name = link.sender === profile.name ? link.receiver : link.sender;
     return `<li><span><b>${escape(name)}</b><small>${link.accepted ? '친구' : link.receiver === profile.name ? '받은 요청' : '요청 보냄'}</small></span>${!link.accepted && link.receiver === profile.name ? `<button data-action="friend" data-value="${escape(name)}">수락</button>` : ''}</li>`;
@@ -145,7 +146,8 @@ function dashboard() {
         </div>
         <form id="join">
           <label for="room-code">방 코드</label>
-          <div class="inline"><input id="room-code" name="code" required pattern="[a-fA-F0-9]{6}" maxlength="6" placeholder="6자리" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(inviteCode())}"><button>입장</button></div>
+          <div class="inline join-controls"><div class="code-entry"><div class="code-slots" aria-hidden="true">${Array.from({length:6}, (_, index) =>
+            `<i class="${index < initialCode.length ? 'filled' : ''}"></i>`).join('')}</div><input id="room-code" name="code" required pattern="[a-fA-F0-9]{6}" maxlength="6" aria-describedby="code-hint" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(initialCode)}"></div><button>입장</button></div><small id="code-hint" class="field-hint">친구에게 받은 코드 6자리</small>
         </form>
       </section>
       <section class="panel friends-panel">
@@ -352,6 +354,10 @@ selectionDialog.addEventListener('close', () => {
   }
   selection = null;
 });
+// 준비 요청을 이미 보냈다면 서버 결과를 먼저 표시한다. 실패 후에는 다시 선택하거나 닫을 수 있다.
+selectionDialog.addEventListener('cancel', event => {
+  if (selectionDialog.querySelector('[aria-busy="true"]')) event.preventDefault();
+});
 selectionDialog.addEventListener('click', event => {
   const button = event.target.closest('[data-selection]');
   if (!button || busy) return;
@@ -359,6 +365,10 @@ selectionDialog.addEventListener('click', event => {
   run(async () => {
     if (selection?.roomCode !== room?.code) return selectionDialog.close();
     button.disabled = true;
+    const cancel = selectionDialog.querySelector('[data-selection="cancel"]');
+    cancel.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = '준비 중';
     try {
       room = await act('avatar', {avatar:selection.key, ready:true});
       render();
@@ -367,6 +377,10 @@ selectionDialog.addEventListener('click', event => {
     } catch (error) {
       selectionDialog.querySelector('.selection-error').textContent = error.message;
       button.disabled = false;
+    } finally {
+      cancel.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = '준비 완료';
     }
   });
 });
@@ -410,15 +424,19 @@ function lobby() {
     <div class="dashboard-grid">
       <section class="panel">${setup ? `<form id="options" data-room="${room.code}">
         <fieldset><legend>맵</legend><div class="map-grid">${Object.entries(arenas).map(([key,arena]) =>
-          `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><img class="map-preview" src="/art/${key}.webp" alt=""><strong>${arena.name}</strong></label>`
+          `<label class="map-choice"><input type="radio" name="map" value="${key}" ${room.map === key ? 'checked' : ''}><img class="map-preview" src="/art/${key}.webp" alt=""><strong>${arena.name}</strong>${room.map === key ? '<i class="map-marker" aria-hidden="true"></i>' : ''}</label>`
         ).join('')}</div></fieldset>
         <div class="option-pair">
           <label>최대 인원<select name="limit">${Array.from({length:maxPlayers - 1}, (_, index) => index + 2).map(number =>
             `<option value="${number}" ${number === room.limit ? 'selected' : ''} ${number < room.players.length ? 'disabled' : ''}>${number}명</option>`
           ).join('')}</select></label>
-          <label>판수<select name="roundCount">${roundOptions.map(count =>
+          <div class="round-field"><label for="round-count">판수</label><div class="round-stepper">
+            <button type="button" data-round-step="-1" aria-label="판수 줄이기" ${room.roundCount === roundOptions[0] ? 'disabled' : ''}>−</button>
+            <select name="roundCount" id="round-count">${roundOptions.map(count =>
             `<option value="${count}" ${count === room.roundCount ? 'selected' : ''}>${count}판</option>`
-          ).join('')}</select></label>
+          ).join('')}</select>
+            <button type="button" data-round-step="1" aria-label="판수 늘리기" ${room.roundCount === roundOptions.at(-1) ? 'disabled' : ''}>+</button>
+          </div></div>
         </div>
         <label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}>첫 바퀴 뒤 미니게임</label>
         <label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}>파티 미션</label>
@@ -556,6 +574,27 @@ function groupKey() { return [room.code,room.round,room.minigame.serial].join('-
 function groupFrame() { return app.querySelector('#group-practice iframe'); }
 let controlGuide;
 /**
+ * 참가 인원이 고정된 단체 종목에서 이름별 행을 한 번 만들고 서버가 보낸 상태만 반영한다.
+ * @param {HTMLUListElement} list 해당 연습 종목의 참가자 목록. 새 종목에서는 빈 요소를 받는다.
+ * @param {boolean} practice 준비 상태를 표시하면 true, 경기 결과를 표시하면 false.
+ */
+function updatePracticeRoster(list, practice) {
+  if (!list.children.length) {
+    list.innerHTML = room.players.map(player => `<li data-name="${escape(player.name)}">
+      <span class="member-name">${portrait(player.avatar)}<strong>${escape(player.name)}${player.name === profile.name ? ' (나)' : ''}</strong></span>
+      <small><svg class="ready-tick" aria-hidden="true" viewBox="0 0 16 16"><path pathLength="1" d="M3 8l3 3 7-7"/></svg><span></span></small></li>`).join('');
+  }
+  for (const row of list.children) {
+    const member = room.minigame.members.find(entry => entry.name === row.dataset.name);
+    if (!member) continue;
+    row.classList.toggle('is-ready', practice && member.ready);
+    const label = practice ? (member.ready ? '준비 완료' : '연습 중')
+      : ({complete:'성공',skip:'건너뜀'}[member.result] || '도전 중');
+    const status = row.querySelector('small span');
+    if (status.textContent !== label) status.textContent = label;
+  }
+}
+/**
  * 단체 미니게임의 단계, 참가자별 준비·결과, 내 버튼 상태를 서버 상태와 맞춘다.
  * 같은 미니게임에서는 명단만 갱신하고 iframe을 유지해 카메라와 모델이 다시 로드되지 않게 한다.
  */
@@ -592,11 +631,7 @@ function updateGroup() {
   guideRoot.querySelector('.practice-ribbon').hidden = !practice;
   guideRoot.querySelector('.guide-description small').hidden = !practice;
   guideRoot.querySelector('.ready-count').textContent = practice ? `${minigame.members.filter(p=>p.ready).length}/${minigame.members.length}` : '';
-  guideRoot.querySelector('ul').innerHTML = room.players.map(p => {
-    const entry = minigame.members.find(member => member.name === p.name);
-    const label = practice ? (entry.ready ? '준비 완료' : '연습 중') : ({complete:'성공',skip:'건너뜀'}[entry.result] || '도전 중');
-    return `<li class="${entry.ready && practice ? 'is-ready' : ''}"><span class="member-name">${portrait(p.avatar)}<strong>${escape(p.name)}${p.name === profile.name ? ' (나)' : ''}</strong></span><small>${label}</small></li>`;
-  }).join('');
+  updatePracticeRoster(guideRoot.querySelector('.guide-players ul'), practice);
   const actions = guideRoot.querySelector('.group-actions');
   if (practice) {
     if (!actions.querySelector('[data-action="miniready"]')) {
@@ -753,6 +788,54 @@ async function run(work) {
   }
   finally { busy = false; }
 }
+// 여섯 칸은 진행 표시만 담당한다. 입력·붙여넣기·삭제·선택은 한 개의 실제 입력란이 처리한다.
+app.addEventListener('input', event => {
+  if (event.target.id !== 'room-code') return;
+  const slots = event.target.parentElement.querySelectorAll('.code-slots i');
+  slots.forEach((slot, index) => slot.classList.toggle('filled', index < event.target.value.length));
+});
+
+/**
+ * 선택선은 선택된 라디오 카드에 붙인다. 이전 위치와 새 위치의 차이를 이동 거리로 쓴다.
+ * @param {HTMLInputElement} input 바뀐 맵 라디오. 모션 줄이기 설정이면 바로 새 위치를 표시한다.
+ */
+function moveMapMarker(input) {
+  const marker = input.closest('.map-grid').querySelector('.map-marker');
+  if (!marker) return;
+  const previous = marker.getBoundingClientRect();
+  marker.getAnimations().forEach(animation => animation.cancel());
+  input.closest('label').append(marker);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const next = marker.getBoundingClientRect();
+  marker.animate([
+    {transform:`translate(${previous.x-next.x}px, ${previous.y-next.y}px)`},
+    {transform:'translate(0, 0)'}
+  ], {duration:260, easing:'cubic-bezier(.2,.85,.25,1.08)'});
+}
+
+// 드롭다운·키보드·증감 버튼이 하나의 select 값을 공유하므로 저장하는 판수가 일치한다.
+app.addEventListener('change', event => {
+  const field = event.target;
+  if (field.matches('#options input[name=map]')) moveMapMarker(field);
+  if (field.id !== 'round-count') return;
+  for (const button of field.parentElement.querySelectorAll('[data-round-step]')) {
+    const next = field.selectedIndex + Number(button.dataset.roundStep);
+    button.disabled = next < 0 || next >= field.length;
+  }
+});
+
+app.addEventListener('click', event => {
+  const button = event.target.closest('[data-round-step]');
+  if (!button || button.disabled) return;
+  const field = button.parentElement.querySelector('select');
+  const direction = Number(button.dataset.roundStep);
+  field.selectedIndex += direction;
+  field.dispatchEvent(new Event('change', {bubbles:true}));
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    field.getAnimations().forEach(animation => animation.cancel());
+    field.animate([{transform:`translateY(${direction * 5}px)`, opacity:.6}, {transform:'none', opacity:1}], {duration:160});
+  }
+});
 // 폼마다 요청 본문을 구성해 서버에 저장하고, 성공 응답으로 화면을 갱신한다.
 app.addEventListener('submit', event => {
   event.preventDefault();
