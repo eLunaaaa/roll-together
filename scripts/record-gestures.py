@@ -6,6 +6,7 @@
 화면은 좌우 반전해 표시하고 저장 좌표는 원래 카메라 기준을 유지한다.
 """
 
+import argparse
 from functools import lru_cache
 import json
 import math
@@ -342,9 +343,20 @@ def main():
     """수집 조건을 입력받고 기본 웹캠을 열어 수집한다. 종료 시 장치와 창을 해제한다."""
     print("Roll Together · 관절 좌표 데이터 수집")
     print("폴더 예시: dice_throw(주사위), idle(대기), other(다른 움직임)")
-    label = ask_folder()
-    count = ask_number("촬영 횟수", 20, int)
-    seconds = ask_number("좌표 구간 한 개의 길이(초)", 3, float)
+    parser = argparse.ArgumentParser(description="전체 화면에서 관절 좌표 구간을 수집합니다.")
+    parser.add_argument("--label", help="폴더 이름. 생략하면 입력받습니다.")
+    parser.add_argument("--count", type=int, help="수집 횟수. 생략하면 입력받습니다.")
+    parser.add_argument("--seconds", type=float, help="구간 길이(초). 생략하면 입력받습니다.")
+    args = parser.parse_args()
+    if args.label is not None and not re.fullmatch(r"[\w-]+", args.label, re.UNICODE):
+        parser.error("폴더 이름은 한글·영문·숫자·밑줄·하이픈으로 입력하세요.")
+    if args.count is not None and args.count < 1:
+        parser.error("횟수는 양수여야 합니다.")
+    if args.seconds is not None and (not math.isfinite(args.seconds) or args.seconds <= 0):
+        parser.error("구간 길이는 양수여야 합니다.")
+    label = args.label if args.label is not None else ask_folder()
+    count = args.count if args.count is not None else ask_number("촬영 횟수", 20, int)
+    seconds = args.seconds if args.seconds is not None else ask_number("좌표 구간 한 개의 길이(초)", 3, float)
     camera = cv2.VideoCapture(0)
     tracker = None
     try:
@@ -373,6 +385,7 @@ def main():
         cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
         collect(camera, tracker, directory, session)
         print(f"완료된 좌표 구간: {len(session['clips'])}개")
+        return session["status"] == "completed"
     finally:
         if tracker is not None:
             tracker.close()
@@ -382,9 +395,10 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(0 if main() else 2)
     except (KeyboardInterrupt, EOFError):
         print("\n종료했어요.")
+        sys.exit(2)
     except Exception as error:
         print(f"수집 오류: {error}", file=sys.stderr)
         sys.exit(1)

@@ -97,6 +97,16 @@ macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 �
 
 카메라 표시는 OpenCV, 관절 추론은 MediaPipe Pose Landmarker Lite, 한글 안내 표시는 Pillow를 사용한다. 한글 폰트는 macOS의 Apple SD Gothic Neo, Windows의 맑은 고딕, Linux의 Noto CJK·나눔고딕 순으로 해당 시스템의 폰트를 찾는다. 한글 폰트가 없으면 화면 안내는 영어로 표시된다. [MediaPipe Python 안내](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python)
 
+### 세 동작 수집 후 자동 학습
+
+[CollectAndTrain.command](CollectAndTrain.command)를 Finder에서 실행하거나 아래 명령을 실행한다.
+
+```sh
+.venv-gesture/bin/python scripts/collect-and-train.py
+```
+
+주사위 던지기 → 대기 → 다른 움직임을 순서대로 안내한다. 각 단계에서 Enter로 준비를 확인한 뒤 카메라 창의 Space로 시작한다. 동작별 3초·20개를 모두 수집하면 MPS GPU 학습을 자동 실행한다. 중단하거나 오류가 나면 완료된 데이터를 보존하고 해당 실행을 멈춘다.
+
 ## 동작 분류 모델 학습
 
 수집한 라벨 폴더가 준비되면 아래 명령으로 학습한다. 현재 Mac의 `.venv-gesture`에는 학습 의존성이 설치되어 있다. 새 환경에서는 설치 명령부터 실행한다.
