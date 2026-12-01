@@ -214,6 +214,12 @@ def preview_image(frame, text, center, recording):
         center = center.replace("촬영 종료", "CLIP SAVED").replace("촬영 중", "RECORDING")
         center = center.replace("전체 촬영 완료", "ALL DONE").replace("시작하려면 SPACE", "PRESS SPACE")
     bounds = draw.multiline_textbbox((0, 0), center, font=font, align="center", spacing=12)
+    # 긴 사용자 지정 동작명과 판정 메시지도 전체 화면 안에 들어오게 줄인다.
+    size = max(32, round(width * .065))
+    while size > 18 and (bounds[2] - bounds[0] > width - 80 or bounds[3] - bounds[1] > height - 160):
+        size -= 2
+        font, _ = overlay_font(size)
+        bounds = draw.multiline_textbbox((0, 0), center, font=font, align="center", spacing=12)
     text_width, text_height = bounds[2] - bounds[0], bounds[3] - bounds[1]
     x, y = (width - text_width) / 2, (height - text_height) / 2
     draw.rounded_rectangle(

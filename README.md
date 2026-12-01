@@ -144,6 +144,30 @@ macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 �
 
 모델을 내보낼 때 JSON 가중치로 계산한 결과와 PyTorch 추론 결과가 일치하는지 확인한다. `model.json`은 브라우저 추론에 사용할 형식이며 실제 게임과 연결할 때 동일한 특징 계산식을 적용한다. 최종 평가는 잘라 놓은 구간 분류 성능이며, 게임에서의 연속 동작 검출·반응 시간은 별도 실험으로 기록한다. [PyTorch MPS 안내](https://docs.pytorch.org/docs/stable/notes/mps.html)
 
+## 동작·모델 선택 테스트
+
+[TestGestures.command](TestGestures.command)를 실행하면 동작과 학습 모델을 고르는 창이 열린다. 현재는 주사위 던지기·대기·다른 움직임을 선택할 수 있다. 같은 동작을 지원하는 학습 결과를 최신 순으로 표시한다.
+
+```sh
+.venv-gesture/bin/python scripts/test-gestures.py
+```
+
+‘카메라로 테스트’를 누르면 내장 FaceTime 카메라의 골격·예측 클래스·클래스별 점수·목표 동작 검출 횟수를 표시한다. 최근 3초 구간을 계속 분석하며 첫 3초는 입력을 모은다. R은 판정 초기화, Esc·Q·창 닫기는 모델 선택 화면 복귀다. 이 프로그램은 테스트 중 영상·좌표 파일을 저장하지 않는다.
+
+새 동작은 [테스트 목록](scripts/gesture-tests.json)에 항목을 추가하고 프로그램을 다시 열어 선택한다. 각 항목은 다음 설정을 사용한다.
+
+| 설정 | 의미 |
+| --- | --- |
+| `id`, `title`, `instruction` | 고유 ID, 선택 화면 이름, 동작 안내 |
+| `target_class` | 모델 클래스 목록에서 검출 대상으로 삼을 이름 |
+| `model_glob` | 모델 JSON을 검색할 저장소 기준 경로 |
+| `window_seconds` | 실시간 판정에 사용할 좌표 구간 길이. 학습 구간과 맞춘다. |
+| `threshold` | 목표 클래스 점수의 초기 판정 기준. 기본 0.8 |
+
+카메라·메뉴는 [테스트 화면](scripts/test-gestures.py), 모델 로딩·버퍼·검출은 [테스트 런타임](scripts/gesture_test_runtime.py)이 맡는다. 현재와 같은 특징·모델을 쓰는 새 동작은 목록에 추가하면 된다. 다른 특징이나 모델을 적용할 때는 `validate(model)`, `update(sample)`, `reset()`, `dispose()`를 구현한 어댑터를 `TEST_ADAPTERS`에 등록한다. 예측 결과는 message, scores, predicted, matched, count 형식을 따른다.
+
+현재 본인 데이터의 GPU 학습 결과는 [2026-12-01 학습 결과](results/gesture-training/20261201_185928_a219755f/metrics.json)에 있다. 수집한 60개 중 관절 추적이 부족한 5개를 제외해 학습 32개·검증 10개·평가 13개를 사용했다. 최종 평가는 10/13개 정답(76.9%)이며 주사위 던지기는 4/4개를 검출했다. 이 수치는 미리 자른 구간 평가 결과다. 실시간 연속 동작 성능은 테스트 프로그램으로 확인한다.
+
 ## 음성 인식 테스트
 
 맥에서 `brew install whisper-cpp ffmpeg`로 실행 도구를 준비합니다. 이어 `npm run setup:stt`로 Whisper base 다국어 모델을 설치합니다. 서버를 띄우고 [음성 인식 테스트](http://127.0.0.1:4173/stt-test)를 열면 인식 문장, 게임 명령 매칭, 응답 시간을 확인할 수 있습니다. 녹음은 로컬 서버에서 처리하고 임시 파일은 처리 후 삭제합니다.

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "tests": [
+    {
+      "id": "dice_throw",
+      "title": "주사위 던지기",
+      "instruction": "양손을 아래에서 위로 한 번 던져 올려 주세요.",
+      "target_class": "dice_throw",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "idle",
+      "title": "대기",
+      "instruction": "손을 내리거나 배 앞에 모으고 기다려 주세요.",
+      "target_class": "idle",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "other",
+      "title": "다른 움직임",
+      "instruction": "한 손 인사나 자세 바꾸기를 해보세요.",
+      "target_class": "other",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    }
+  ]
+}
