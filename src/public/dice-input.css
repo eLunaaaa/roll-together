@@ -1,4 +1,4 @@
-/* 내 턴의 1인칭 주사위 입력. 배경 위에 안내와 카메라만 올려 손과 주사위를 크게 보여준다. */
+/* 내 턴의 1인칭 주사위 입력. 내 차례에는 보드 위에 조작을 표시하고, 연습 화면에서는 조작대를 아래에 둬 손과 주사위를 볼 수 있게 한다. */
 .dice-input-page{height:100dvh;overflow:hidden}
 .dice-input-page main,#dice-view{position:absolute;inset:0}
 #dice-view{background:#c9eee8}
@@ -14,10 +14,34 @@
 .dice-camera video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .dice-camera canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
 @media(max-width:480px){.dice-camera{top:85px;width:100px}.dice-input-heading{padding:12px;gap:7px}.dice-input-heading h1{padding:10px}.dice-input-controls{padding:10px}.dice-input-controls button{font-size:.85rem;padding:10px}}
-/* 안내 화면 안의 반복 연습. 헤더 대신 부모의 제목을 쓰고 손과 주사위에 공간을 준다. */
-.dice-practice .dice-input-heading{display:none}
-.dice-practice .dice-camera{top:16px;width:120px}
-.dice-practice .dice-input-controls{width:calc(100% - 32px);max-width:520px;padding:12px;bottom:14px}
-.dice-practice .dice-input-controls p{font-size:.8rem}
-.dice-practice .dice-input-controls button{font-size:.8rem;padding:10px}
-.dice-practice #pose-status{font-size:.7rem}
+/* 연습은 무대와 조작대를 두 행으로 나눈다. 카메라 오류나 긴 안내도 손 앞을 가리지 않는다. */
+.dice-practice main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.dice-practice #dice-view { position: relative; min-height: 0; overflow: hidden; }
+.dice-practice .dice-input-heading { display: none; }
+.dice-practice .dice-camera { top: 12px; width: min(27%, 120px); }
+.dice-practice .dice-input-controls {
+  position: static;
+  translate: none;
+  width: auto;
+  max-width: none;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 4px 12px;
+  background: #fff;
+  border: 0;
+  border-top: 1px solid #dcd6eb;
+  border-radius: 0;
+}
+.dice-practice .dice-input-controls p { text-align: left; font-size: .86rem; }
+.dice-practice .dice-input-controls .row { grid-column: 2; grid-row: 1 / 3; }
+.dice-practice .dice-input-controls button { font-size: .82rem; }
+.dice-practice #pose-status { font-size: .75rem; color: #655f70; }
+@media (max-width: 560px) {
+  .dice-practice .dice-input-controls { grid-template-columns: 1fr; justify-items: center; gap: 4px; }
+  .dice-practice .dice-input-controls .row { grid-area: auto; }
+  .dice-practice .dice-input-controls p { text-align: center; }
+}

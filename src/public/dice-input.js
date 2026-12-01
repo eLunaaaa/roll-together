@@ -1,7 +1,7 @@
 /**
  * 주사위 입력 iframe. 양손 3D 연출과 교체 가능한 인식 세션을 연결한다.
  * 실전에서는 완료를 한 번만 부모에 보내고, practice=1에서는 서버 요청 없이 던지기 연출과 재시작만 처리한다.
- * 서버의 턴·중복 검증은 부모 앱에서 수행한다.
+ * 부모가 굴리기를 요청하면 서버가 차례와 중복 여부를 검증한다.
  */
 import { createDiceRecognizer } from './dice-gesture.js';
 import { createDiceInputSession } from './dice-input-session.js';
@@ -28,7 +28,9 @@ try {
 }
 const session=createDiceInputSession({
   recognizer:createDiceRecognizer(),
-  // 시점 연출은 공통 결과만 사용해 학습 모델의 내부 구조와 독립적으로 동작한다.
+  /** 인식 결과의 높이로 손을 움직이고 판정 단계가 바뀌면 읽을 안내를 갱신한다.
+   * @param {object} result 손 높이, 추적 여부, 동작 단계를 담은 프레임 판정 결과.
+   */
   onResult(result) {
     scene?.setHeight(result.height);
     const instructions={
@@ -37,13 +39,15 @@ const session=createDiceInputSession({
       rising:'위로 던져 올려 주세요.',
       complete:'주사위를 던지는 중…',
     };
-    progress.textContent=result.tracked?instructions[result.phase]:'양쪽 어깨와 손목을 카메라에 넣어 주세요.';
+    const hint = result.tracked ? instructions[result.phase] : '양쪽 어깨와 손목이 보이게 앉아 주세요.';
+    if (progress.textContent !== hint) progress.textContent = hint;
   },
   /** 완료 시 실전은 부모에 한 번 알리고, 연습은 로컬 던지기·재시작 버튼만 갱신한다. */
   onComplete() {
     document.querySelector('#dice-submit').disabled=true;
     progress.textContent=practicing ? '좋아요! 다시 연습하거나 준비를 눌러 주세요.' : '주사위를 던지는 중…';
     if (practicing) {
+      document.querySelector('#dice-submit').hidden=true;
       scene?.throwPreview();
       document.querySelector('#dice-again').hidden=false;
       return;
@@ -63,6 +67,7 @@ document.querySelector('#dice-cancel').addEventListener('click',() => {
 function resetPractice() {
   session.reset();
   scene?.reset();
+  document.querySelector('#dice-submit').hidden=false;
   document.querySelector('#dice-submit').disabled=false;
   document.querySelector('#dice-again').hidden=true;
   progress.textContent='양손을 낮게 모은 뒤 위로 던져 올려 주세요.';
