@@ -89,7 +89,9 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const {code} = await request(host, 'rooms', {});
   const roomPath = 'rooms/' + code;
   await request(host, roomPath+'/options', {map:'meadow', limit:9}, 400);
-  await request(host, roomPath+'/options', {map:'meadow', limit:8, party:true, roundCount:2});
+  await request(host, roomPath+'/options', {map:'meadow', limit:8, groupGame:'unknown'}, 400);
+  assert.equal((await request(host, roomPath)).groupGame, 'flag-call');
+  await request(host, roomPath+'/options', {map:'meadow', limit:8, party:true, roundCount:2, groupGame:'tilt-putt'});
   await request(host, roomPath+'/invite', {target:guest.name});
   assert.equal((await request(guest, 'profile')).invites[0].code, code);
   for (const user of members.slice(1)) await request(user, roomPath+'/join', {});
@@ -137,6 +139,7 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
       assert.deepEqual(await request(guest, roomPath), room);
       if (room.phase === 'practice') {
         groupSessions++;
+        assert.equal(room.minigame.game,'tilt-putt');
         const token = {round,serial:room.roll.serial};
         assert.equal(token.serial,8);
         const turn = room.turn;

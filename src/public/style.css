@@ -562,3 +562,28 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
   animation: confirm-turn .7s linear infinite;
 }
 @keyframes confirm-turn { to { transform: rotate(1turn); } }
+
+/* 관절 파티 종목의 신호판. 진행도는 종목별 유지 시간·셔터·남은 시간을, 퍼팅 레인은 실제 공과 홀을 나타낸다. */
+#challenge { --signal:#7161ba; background:#f6f2ff; color:#332b4b; padding:12px 16px; border-radius:14px; }
+#challenge[hidden],.putting-lane[hidden]{display:none}
+#challenge[data-game=quick-catch]{--signal:#247a93;background:#e4f5f6}
+#challenge[data-game=crystal-mine]{--signal:#9a582d;background:#fff0dd}
+#challenge[data-game=pose-photo]{--signal:#a34f76;background:#ffedf5}
+#challenge[data-game=tilt-putt]{--signal:#368466;background:#e0f4e8}
+.challenge-line{display:flex;align-items:center;gap:10px;min-height:42px}
+#challenge-symbol{font-size:1.65rem;color:var(--signal)}
+#challenge-cue{font-size:clamp(1rem,3vw,1.45rem);line-height:1.15}
+#challenge-score{margin-left:auto;white-space:nowrap;font-weight:750;font-variant-numeric:tabular-nums}
+.challenge-meter{height:5px;margin-top:8px;border-radius:5px;overflow:hidden;background:#332b4b20}
+.challenge-meter i{display:block;height:100%;background:var(--signal);transform-origin:left}
+.putting-lane{position:relative;margin:7px 12px;height:24px;border-radius:20px;background:#a4d5b8}
+.putting-lane i{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+.putting-hole{left:var(--hole,50%);width:15%;height:18px;background:#225544}
+.putting-ball{left:var(--ball,50%);width:14px;height:14px;background:white;border:1px solid #6d8e79;box-shadow:0 2px 2px #18392b44}
+.group-camera.party-challenge .dashboard-grid>section:last-child{display:grid;grid-template-rows:minmax(0,1fr) auto auto auto;gap:0;background:#fff}
+.group-camera.party-challenge #challenge{border-radius:0}
+.group-camera.party-challenge #progress,.group-camera.party-challenge #again{position:static;translate:none;width:auto;max-width:none;border-radius:0}
+.group-camera.party-challenge #progress{padding:6px 12px;background:white;font-size:.82rem}
+#challenge[data-signal=blue]{--signal:#356aca;background:#edf3ff}
+#challenge[data-signal=red]{--signal:#bc3651;background:#ffeff1}
+#challenge[data-signal=both] #challenge-symbol{background:linear-gradient(90deg,#356aca 50%,#bc3651 50%);background-clip:text;color:transparent}

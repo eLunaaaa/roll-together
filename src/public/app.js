@@ -6,7 +6,7 @@
 import { roundOptions, starsByPlace, rollTiming, movementStart, rollDuration } from '/series.js';
 import { arenas } from '/arenas.js';
 import { champions, characters, portraitUrl, maxPlayers } from '/characters.js';
-import { getGameGuide } from '/minigames/registry.js';
+import { games, getGameGuide } from '/minigames/registry.js';
 import { mountControlGuide } from '/control-guide.js';
 import { createScreenTransition } from '/screen-transition.js';
 const screenTransition = createScreenTransition();
@@ -439,6 +439,8 @@ function lobby() {
           </div></div>
         </div>
         <label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}>첫 바퀴 뒤 미니게임</label>
+        <label>미니게임 종목<select name="groupGame">${games.map(game =>
+          `<option value="${game.id}" ${game.id === (room.groupGame ?? 'flag-call') ? 'selected' : ''}>${game.title}</option>`).join('')}</select></label>
         <label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}>파티 미션</label>
         <button class="primary">캐릭터 고르기</button>
       </form>` : `
@@ -846,7 +848,7 @@ app.addEventListener('submit', event => {
       case 'friend': profile = await api('friends', fields); break;
       case 'join': return openRoom(await api(`rooms/${fields.code.toUpperCase()}/join`, {}));
       case 'options':
-        room = await act('options', {map:fields.map, limit:Number(fields.limit), roundCount:Number(fields.roundCount), party:fields.party === 'on', groupPractice:fields.groupPractice === 'on'});
+        room = await act('options', {map:fields.map, limit:Number(fields.limit), roundCount:Number(fields.roundCount), party:fields.party === 'on', groupGame:fields.groupGame, groupPractice:fields.groupPractice === 'on'});
         step = 'avatar';
         break;
     }

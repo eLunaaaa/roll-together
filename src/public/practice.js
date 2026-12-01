@@ -6,6 +6,7 @@
 import * as T from 'three';
 import { loadChampion, practiceRig } from './champion3d.js';
 import { champions } from './characters.js';
+import { mountProps } from './minigames/props.js';
 import { games } from './minigames/registry.js';
 
 const select = document.querySelector('#game');
@@ -27,7 +28,33 @@ if (fixedGame && games.some(game => game.id === fixedGame)) {
   });
   window.parent.postMessage('group-loaded',location.origin);
 }
-let session, track;
+let session, track, renderStage;
+const challenge = document.querySelector('#challenge');
+const cue = challenge.querySelector('#challenge-cue');
+const symbol = challenge.querySelector('#challenge-symbol');
+const score = challenge.querySelector('#challenge-score');
+const lane = challenge.querySelector('.putting-lane');
+const meter = challenge.querySelector('.challenge-meter i');
+
+/** 필드 값이 달라질 때만 텍스트를 바꾼다. @param {Element} node 대상 @param {string} value 표시값 */
+function write(node,value) {
+  if (node.textContent !== value) node.textContent=value;
+}
+/** 현재 세션의 목표·점수·타이밍과 골프공 좌표(0~1)를 화면에 반영한다. */
+function showChallenge() {
+  const state=session.state;
+  challenge.hidden=!state;
+  if (!state) return;
+  if (challenge.dataset.signal !== state.signal) challenge.dataset.signal=state.signal;
+  write(cue,state.cue);
+  write(symbol,state.symbol);
+  write(score,state.score+' / '+state.goal);
+  meter.style.transform='scaleX('+state.meter+')';
+  if (!lane.hidden) {
+    lane.style.setProperty('--ball',state.ball*100+'%');
+    lane.style.setProperty('--hole',state.hole*100+'%');
+  }
+}
 /**
  * 현재 종목으로 새 판정 세션을 만들고 안내를 초기화한다. 연습 재시작과 단체 단계 전환에서 사용한다.
  */
@@ -36,6 +63,11 @@ function restart() {
   session?.dispose?.();
   const game = games.find(item => item.id === select.value);
   session = game.create();
+  challenge.dataset.game=game.id;
+  lane.hidden=game.id !== 'tilt-putt';
+  document.body.classList.toggle('party-challenge', Boolean(session.state));
+  showChallenge();
+  renderStage?.();
   document.querySelector('#instruction').textContent = game.instruction;
   progress.textContent = '동작을 기다리는 중…';
 }
@@ -45,8 +77,9 @@ restart();
 // 같은 프레임을 모델에 전달하고 종목 판정에도 사용한다. 성공 신호는 본게임에서 세션당 한 번만 보낸다.
 document.addEventListener('pose-frame',event => {
   const frame = event.detail ?? {now:performance.now()};
-  track?.(frame.points,frame.world,frame.now);
   let message = session.update(frame);
+  track?.(frame.points,frame.world,frame.now);
+  showChallenge();
   if (groupPhase === 'minigame' && session.complete) {
     message = '도전 성공! 결과를 기록해 주세요.';
     if (!announced) window.parent.postMessage('group-success',location.origin);
@@ -74,7 +107,13 @@ async function showModel() {
   const camera = new T.PerspectiveCamera(36,1,.1,30);
   const h = champions[avatar].height;
   const apply = practiceRig(subject);
-  const render = () => renderer.render(scene,camera);
+  const props = mountProps(scene,h);
+  /** 현재 판정 상태로 소품을 갱신한 뒤 내 캐릭터와 함께 그린다. */
+  const render = () => {
+    props.update(select.value,session.state,camera.aspect);
+    renderer.render(scene,camera);
+  };
+  renderStage = render;
   track = (points,world,now) => {apply(points,world,now ?? performance.now());render();};
   const peerIds = fixedGame ? (new URLSearchParams(location.search).get('peers') || '').split(',')
     .filter(peer => peer !== avatar && Object.hasOwn(champions,peer)).slice(0,7) : [];
@@ -115,7 +154,7 @@ async function showModel() {
     } catch { /* 참가자 목록의 초상화는 계속 표시한다. */ }
   });
   document.querySelector('#tracking').textContent = champions[avatar].name + ' · 카메라에서 잡은 위팔과 아래팔 높이를 따라가요.';
-  window.addEventListener('pagehide',() => {closed=true; for (const peer of peers.values()) peer.dispose(); resize.disconnect();subject.dispose();renderer.dispose();session.dispose?.();},{once:true});
+  window.addEventListener('pagehide',() => {closed=true; for (const peer of peers.values()) peer.dispose(); resize.disconnect();props.dispose();subject.dispose();renderer.dispose();session.dispose?.();},{once:true});
 }
 showModel().catch(() => {document.querySelector('#tracking').textContent='3D 모델을 열지 못했어요. 카메라로 동작 연습은 계속할 수 있어요.';});
 

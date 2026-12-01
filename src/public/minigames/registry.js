@@ -3,7 +3,8 @@
  */
 import { handRaise } from './hand-raise.js';
 import { scoopUp } from './control-motions.js';
-export const games = [handRaise];
+import { partyGames } from './pose-party.js';
+export const games = [handRaise, ...partyGames];
 
 /**
  * 화면이 판정 로직과 독립적으로 조회하는 조작 안내. 시작 전 주사위도 같은 안내 틀을 쓴다.
