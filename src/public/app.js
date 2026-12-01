@@ -169,6 +169,61 @@ const selectionDialog = document.createElement('dialog');
 selectionDialog.className = 'selection-dialog';
 selectionDialog.setAttribute('aria-labelledby', 'selection-title');
 document.body.append(selectionDialog);
+// 주사위 입력은 턴별로 한 번 자동 표시하고 닫을 때 iframe의 카메라를 해제한다.
+const diceDialog=document.createElement('dialog');
+diceDialog.className='dice-input-dialog';
+diceDialog.setAttribute('aria-label','주사위 동작 입력');
+document.body.append(diceDialog);
+let diceInput, dismissedDiceTurn;
+
+/** 현재 주사위를 입력할 수 있는 내 턴의 식별자를 반환한다. */
+function diceTurnKey() {
+  if (!room || room.phase!=='game' || presentation || room.players[room.turn]?.name!==profile?.name) return null;
+  return [room.code,room.round,room.roll?.serial??0,profile.name].join(':');
+}
+/** 입력창 종료 시 해당 턴의 자동 열기를 끝내고 카메라 iframe을 제거한다. */
+function closeDiceInput() {
+  dismissedDiceTurn=diceInput?.key??dismissedDiceTurn;
+  diceInput=null;
+  if (diceDialog.open) diceDialog.close();
+  diceDialog.replaceChildren();
+}
+diceDialog.addEventListener('close',()=>{ if (!diceDialog.open) closeDiceInput(); });
+
+/** 내 턴이면 1인칭 입력창을 연다. force는 닫은 입력창을 버튼으로 다시 열 때 사용한다. */
+function syncDiceInput(force=false) {
+  const key=diceTurnKey();
+  if (diceInput?.key===key) return;
+  if (diceInput) closeDiceInput();
+  if (!key || (!force && dismissedDiceTurn===key)) return;
+  const self=room.players.find(player=>player.name===profile.name);
+  diceInput={key,code:room.code,round:room.round,serial:room.roll?.serial??0};
+  const frame=document.createElement('iframe');
+  frame.title='1인칭 주사위 입력';
+  frame.allow='camera';
+  const query=new URLSearchParams({map:room.map,avatar:self.avatar,position:String(self.position)});
+  frame.src='/dice-input?'+query;
+  diceDialog.append(frame);
+  diceDialog.showModal();
+}
+// 현재 입력창에서 온 신호만 받는다. 캡처한 판·일련번호로 요청해 늦은 입력과 중복 굴림을 막는다.
+window.addEventListener('message',event=>{
+  const frame=diceDialog.querySelector('iframe');
+  if (event.origin!==location.origin || event.source!==frame?.contentWindow || !diceInput) return;
+  if (event.data?.type==='dice-input-cancel') return closeDiceInput();
+  if (event.data?.type!=='dice-input-complete') return;
+  if (busy) return frame.contentWindow.postMessage({type:'dice-input-retry'},location.origin);
+  const input=diceInput;
+  if (input.key!==diceTurnKey()) return closeDiceInput();
+  run(async()=>{
+    closeDiceInput();
+    const next=await api('rooms/'+input.code+'/roll',{serial:input.serial,round:input.round});
+    if (room?.code===input.code && room.round===input.round) {
+      room=next;
+      render();
+    }
+  });
+});
 let selection;
 let resultsRoom, activeRound, podiumScene, rankingOpened = false;
 let presentation, revealTimer, finishTimer;
@@ -385,7 +440,7 @@ function board() {
       <div class="roll-controls">
         <div data-roll-face class="${tossing ? 'rolling' : ''}" style="--toss:${rollTiming.toss}ms">${die(tossing ? 5 : roll?.value ?? 1)}</div>
         <p data-roll-status role="status">${tossing ? '굴리는 중…' : rollText(roll)}</p>
-        <button class="primary" data-action="roll" ${current.name === profile.name && !presentation && room.phase === 'game' ? '' : 'disabled'}>${presentation ? '이동 중' : current.name === profile.name ? '주사위 굴리기' : '상대 차례'}</button>
+        <button class="primary" data-action="roll" ${current.name === profile.name && !presentation && room.phase === 'game' ? '' : 'disabled'}>${presentation ? '이동 중' : current.name === profile.name ? '주사위 들기' : '상대 차례'}</button>
       </div>
       <ul class="people board-players">${standings.join('')}</ul>${cameraPanel()}</aside></div></main>`;
 }
@@ -503,6 +558,7 @@ function render() {
   const animated = room?.phase !== 'lobby' && room?.roll?.serial > displayedRoll ? room.roll : null;
   if (animated) presentRoll(animated);
   if (room?.phase === 'finished' && !presentation) resultsRoom = roundKey;
+  if (!diceTurnKey()) closeDiceInput();
   if (!presentation && ['practice','minigame'].includes(room?.phase)) {
     updateGroup();
     return;
@@ -511,6 +567,7 @@ function render() {
   if (localStream) document.querySelector('#camera-preview')?.append(camera);
   syncBoardScene(animated);
   syncPodium();
+  syncDiceInput();
   if (!animated || app.querySelector('.has-3d')) return;
   const pawn = [...app.querySelectorAll('.pawn')].find(element => element.dataset.player === animated.name);
   const route = arenas[room.map].route;
@@ -640,7 +697,7 @@ app.addEventListener('click', event => {
         room = await act(action,{round:room.round,serial:room.minigame.serial,ready:!self.ready,result:value});
         break;
       }
-      case 'roll': if (presentation) return; room = await act('roll', {serial:room.roll?.serial ?? 0, round:room.round}); break;
+      case 'roll': syncDiceInput(true); return;
       case 'invite': room = await act('invite', {target:value}); message('친구에게 방 초대를 보냈어요.'); break;
     }
     render();

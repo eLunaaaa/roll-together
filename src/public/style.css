@@ -299,3 +299,8 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 .group-camera .dashboard-grid>section:first-child{grid-area:1 / 2}
 .group-camera .room{width:calc(100% - 28px);margin:14px auto}
 @media(max-width:510px){.group-camera .dashboard-grid{display:flex;flex-direction:column-reverse}.group-camera .panel{width:100%}}
+
+/* 내 차례의 1인칭 입력창. 닫으면 iframe과 해당 카메라 스트림을 정리한다. */
+.dice-input-dialog{width:min(1100px,calc(100vw - 28px));height:min(760px,calc(100dvh - 28px));max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#c9eee8}
+.dice-input-dialog::backdrop{background:#211936b8}
+.dice-input-dialog iframe{display:block;width:100%;height:100%;border:0}

@@ -1,0 +1,16 @@
+/* 내 턴의 1인칭 주사위 입력. 배경 위에 안내와 카메라만 올려 손과 주사위를 크게 보여준다. */
+.dice-input-page{height:100dvh;overflow:hidden}
+.dice-input-page main,#dice-view{position:absolute;inset:0}
+#dice-view{background:#c9eee8}
+#dice-view canvas{display:block;width:100%;height:100%}
+.dice-input-heading{position:absolute;top:0;left:0;width:100%;padding:18px;align-items:start}
+.dice-input-heading h1{font-size:clamp(1.1rem,3.3vw,1.7rem);background:#fffef3e8;padding:11px 15px;border-radius:14px}
+.dice-input-heading button{background:#fffef3}
+.dice-input-controls{position:absolute;bottom:16px;left:50%;translate:-50% 0;width:max-content;max-width:calc(100% - 28px);padding:12px 18px;background:#fffef3ee;border:1px solid #dcd6eb;border-radius:16px;display:grid;gap:9px}
+.dice-input-controls .row{justify-content:center}
+.dice-input-controls p{text-align:center;font-size:.86rem}
+.dice-camera{position:absolute;right:16px;top:90px;width:140px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;z-index:1;background:#302a42}
+.dice-camera:has(video[hidden]){display:none}
+.dice-camera video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.dice-camera canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+@media(max-width:480px){.dice-camera{top:85px;width:100px}.dice-input-heading{padding:12px;gap:7px}.dice-input-heading h1{padding:10px}.dice-input-controls{padding:10px}.dice-input-controls button{font-size:.85rem;padding:10px}}

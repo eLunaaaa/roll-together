@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- 내 차례의 주사위 입력창. pose-test.js가 좌표를 추론하고 dice-input.js가 완료를 부모에게 전달한다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주사위 들기 · Roll Together</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/dice-input.css">
+<script type="importmap">{"imports":{"three":"/three.module.js","three/addons/":"/three-addons/"}}</script>
+<script type="module" src="/dice-input.js"></script>
+<script type="module" src="/pose/test.js"></script>
+</head>
+<body class="dice-input-page">
+<div class="dice-camera"><video playsinline muted hidden></video><canvas aria-hidden="true"></canvas></div>
+<main>
+  <div id="dice-view" aria-label="양손으로 주사위를 든 1인칭 화면"></div>
+  <header class="dice-input-heading"><h1>양손으로 두 번 흔들어 주세요</h1><button id="dice-cancel">닫기</button></header>
+  <section class="dice-input-controls">
+    <p id="dice-progress" role="status">카메라를 켜고 양손을 위아래로 움직여 주세요.</p>
+    <div class="row"><button id="pose-toggle" class="primary">카메라 켜기</button><button id="dice-submit">버튼으로 던지기</button></div>
+    <p id="pose-status" role="status">기본 동작 인식</p>
+  </section>
+</main>
+</body>
+</html>

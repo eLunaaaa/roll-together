@@ -70,6 +70,13 @@ for (const module of ['champion3d', 'arenas', 'court3d', 'kenney-throw']) {
 for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) {
   if (/^[a-z0-9-]+\.js$/.test(name)) assets.set('/minigames/'+name,['minigames/'+name,'text/javascript']);
 }
+for (const [route,file,type] of [
+  ['/dice-input','dice-input.html','text/html; charset=utf-8'],
+  ['/dice-input.js','dice-input.js','text/javascript'],
+  ['/dice-view.js','dice-view.js','text/javascript'],
+  ['/dice-gesture.js','dice-gesture.js','text/javascript'],
+  ['/dice-input.css','dice-input.css','text/css'],
+]) assets.set(route,[file,type]);
 assets.set('/practice',['practice.html','text/html; charset=utf-8']);
 assets.set('/practice.js',['practice.js','text/javascript']);
 assets.set('/champion', ['kenney-preview.html', 'text/html; charset=utf-8']);
