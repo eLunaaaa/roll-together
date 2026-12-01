@@ -57,6 +57,38 @@ blender --factory-startup -b --python-exit-code 1 --python scripts/rig-kenney-ch
 
 웹캠 인식은 [로컬 모션 인식 테스트](http://127.0.0.1:4173/pose-test)에서 확인할 수 있습니다. 카메라를 켜면 영상에 관절점과 골격선을 표시하고, 어깨·팔꿈치·손목의 3D 좌표와 가시성을 보여줍니다. 영상은 브라우저에서 처리합니다.
 
+## 동작 학습 데이터 수집
+
+저장소 루트에서 실행한다. Python 3.10 이상이 필요하며, 설치와 실행 명령은 다음과 같다.
+
+```sh
+python3 -m venv .venv-gesture
+.venv-gesture/bin/python -m pip install -r scripts/requirements-gestures.txt
+.venv-gesture/bin/python scripts/record-gestures.py
+```
+
+폴더 이름, 촬영 횟수, 좌표 구간 한 개의 길이를 입력한다. Enter만 누르면 `dice_shake`, 20개, 3초를 사용한다. 전체 화면 미리보기에서 Space를 누르면 각 구간마다 **준비 3·2·1 → 시작 → 촬영 종료**가 중앙에 표시된다. 마지막 구간은 **전체 촬영 완료**를 표시한다. Q·Esc 또는 창 닫기로 중단할 수 있다.
+
+`dice_shake`(주사위), `idle`(대기), `other`(다른 움직임)로 각각 실행하면 총 60개를 수집할 수 있다. 같은 폴더로 다시 실행하면 새 수집 폴더를 만들어 기존 좌표 데이터를 보존한다.
+
+```text
+data/gestures/dice_shake/날짜_시간_식별자/
+  clip_001.json
+  ...
+  clip_020.json
+  session.json
+```
+
+전체 화면에는 손목·팔꿈치·어깨의 관절점과 골격선, 추적 상태(최대 6/6)가 표시된다. 미리보기는 좌우 반전하며 저장 좌표는 원래 카메라 기준을 유지한다. 각 JSON에는 3초 동안의 표본별 시각 `t_ms`, 영상 좌표 `image`, 추정 3D 좌표 `world`, 관절 가시성이 들어간다. 폴더 이름은 정답 라벨로 저장된다. 영상과 음성 파일은 생성하지 않는다.
+
+완료된 구간과 설정은 `session.json`에 기록한다. 중단한 구간은 저장하지 않고 이전에 완료한 구간을 보존한다. 관절이 미검출된 시각도 빈 좌표로 남기고, `tracking_ratio`에 상체 관절 6개가 모두 추적된 표본 비율을 기록한다. 표본 간격은 실제 추론 속도에 따라 달라지므로 학습 시 `t_ms`를 기준으로 다룬다. 데이터와 Python 환경은 Git 제외 항목이다. 수집한 구간은 [1인 실험 계획](LectureConnections.md#1인-시연용-실험-목표)에 따라 학습·검증·평가로 나눈다.
+
+기존 Pose Lite 모델을 사용한다. 모델이 없으면 저장소에서 `npm run setup:pose`를 먼저 실행한다.
+
+macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 보호 및 보안 → 카메라에서 실행한 터미널 또는 IDE의 권한을 확인한다. 다른 앱이 카메라를 사용 중이면 종료한 뒤 다시 실행한다. Windows에서는 위 명령의 Python 경로를 `.venv-gesture/Scripts/python.exe`로 바꾼다.
+
+카메라 표시는 OpenCV, 관절 추론은 MediaPipe Pose Landmarker Lite, 한글 안내 표시는 Pillow를 사용한다. 한글 폰트는 macOS의 Apple SD Gothic Neo, Windows의 맑은 고딕, Linux의 Noto CJK·나눔고딕 순으로 해당 시스템의 폰트를 찾는다. 한글 폰트가 없으면 화면 안내는 영어로 표시된다. [MediaPipe Python 안내](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python)
+
 ## 음성 인식 테스트
 
 맥에서 `brew install whisper-cpp ffmpeg`로 실행 도구를 준비합니다. 이어 `npm run setup:stt`로 Whisper base 다국어 모델을 설치합니다. 서버를 띄우고 [음성 인식 테스트](http://127.0.0.1:4173/stt-test)를 열면 인식 문장, 게임 명령 매칭, 응답 시간을 확인할 수 있습니다. 녹음은 로컬 서버에서 처리하고 임시 파일은 처리 후 삭제합니다.

@@ -1,0 +1,5 @@
+# 상체 관절 추론, 카메라 표시와 한글 전체 화면 안내.
+mediapipe==1.2.3
+opencv-contrib-python==5.1.0.95
+Pillow==12.3.0
+numpy==2.2.6

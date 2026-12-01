@@ -165,3 +165,8 @@
 
 - 로컬 Node 24에서 빈 디렉터리에 모델을 설치할 때 Google Cloud Storage 연결이 두 번 시간 초과됐다. 같은 주소를 curl로 내려받고 SHA-256이 설치 스크립트의 기대값과 일치하는 것을 확인했다.
 - Docker 빌드 단계에서 버전이 고정된 모델을 받고 설치 스크립트로 검증하도록 구성했다. 런타임 파일만 준비한 로컬 Node 24 서버에서 모델 경로에 요청해 응답 바이트의 SHA-256을 재확인했다. 실제 이미지에서의 검사는 GitHub Actions에 추가했다.
+
+## 2026-12-01 15:33 KST · Python 관절 수집 도구의 OpenCV 의존성
+
+- MediaPipe 설치 중 opencv-contrib-python이 추가되어 기존 opencv-python과 같은 cv2 모듈을 제공하는 두 패키지가 함께 설치됐다. 수집 도구 의존성을 opencv-contrib-python 하나로 통일하고 설치 환경에서 cv2를 다시 준비했다.
+- 고정한 의존성으로 추가 설치 변경이 없음을 확인했고, Pose Lite 실제 추론과 JSON 구간 저장 검증을 통과했다.

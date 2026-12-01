@@ -8,3 +8,8 @@ node_modules/
 /src/models/pose_landmarker_lite.task
 
 /src/models/ggml-base.bin
+
+# 로컬 제스처 수집 환경과 관절 좌표 데이터
+.venv-gesture/
+/data/gestures/
+__pycache__/
