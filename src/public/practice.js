@@ -4,7 +4,7 @@
  * 단체 모드에서는 부모 화면이 현재 단계를 전달하고, 이 파일은 본게임 성공을 부모에 알린다.
  */
 import * as T from 'three';
-import { loadChampion, practiceRig } from './champion3d.js';
+import { loadChampion, mountPlayerArrow, practiceRig } from './champion3d.js';
 import { champions } from './characters.js';
 import { mountProps } from './minigames/props.js';
 import { games } from './minigames/registry.js';
@@ -108,8 +108,11 @@ async function showModel() {
   const h = champions[avatar].height;
   const apply = practiceRig(subject);
   const props = mountProps(scene,h);
+  const arrow = mountPlayerArrow(panel,champions[avatar].name);
   /** 현재 판정 상태로 소품을 갱신한 뒤 내 캐릭터와 함께 그린다. */
   const render = () => {
+    camera.updateMatrixWorld();
+    arrow.update(camera,subject);
     props.update(select.value,session.state,camera.aspect);
     renderer.render(scene,camera);
   };
@@ -154,7 +157,7 @@ async function showModel() {
     } catch { /* 참가자 목록의 초상화는 계속 표시한다. */ }
   });
   document.querySelector('#tracking').textContent = champions[avatar].name + ' · 카메라에서 잡은 위팔과 아래팔 높이를 따라가요.';
-  window.addEventListener('pagehide',() => {closed=true; for (const peer of peers.values()) peer.dispose(); resize.disconnect();props.dispose();subject.dispose();renderer.dispose();session.dispose?.();},{once:true});
+  window.addEventListener('pagehide',() => {closed=true; for (const peer of peers.values()) peer.dispose(); resize.disconnect();arrow.dispose();props.dispose();subject.dispose();renderer.dispose();session.dispose?.();},{once:true});
 }
 showModel().catch(() => {document.querySelector('#tracking').textContent='3D 모델을 열지 못했어요. 카메라로 동작 연습은 계속할 수 있어요.';});
 

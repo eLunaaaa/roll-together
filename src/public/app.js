@@ -73,6 +73,11 @@ async function api(path, data) {
   return value;
 }
 const portrait = key => `<img class="portrait" alt="" src="${portraitUrl(key)}" decoding="async">`;
+/** @param {object} player 방 참가자. @returns {string} 2D 보드·시상대에서 내 초상화 위에만 표식을 붙인 HTML. */
+function playPortrait(player) {
+  if (player.name !== profile.name) return portrait(player.avatar);
+  return `<span class="marked-portrait">${portrait(player.avatar)}<span class="player-arrow" role="img" aria-label="내 캐릭터"></span></span>`;
+}
 const die = n => `<span class="die face-${n}" aria-hidden="true">${'<i></i>'.repeat(7)}</span>`;
 /**
  * 대표별 초상화와 3D 미리보기 링크를 만든다.
@@ -506,7 +511,7 @@ function board() {
   });
   const pawns = room.players.map((player,i) => {
     const [x,y] = route[player.position];
-    return `<div class="pawn" data-player="${escape(player.name)}" style="--x:${x};--y:${y};--offset:${(i % 4 - 1.5)*9}px;--offset-y:${i < 4 ? -5 : 11}px">${portrait(player.avatar)}<small>${escape(player.name)}</small></div>`;
+    return `<div class="pawn" data-player="${escape(player.name)}" style="--x:${x};--y:${y};--offset:${(i % 4 - 1.5)*9}px;--offset-y:${i < 4 ? -5 : 11}px">${playPortrait(player)}<small>${escape(player.name)}</small></div>`;
   });
   const standings = room.players.map(player => {
     const position = presentation && roll.name === player.name ? roll.from : player.position;
@@ -535,7 +540,7 @@ function syncPodium() {
   if (!container || !board3d || webglUnavailable) return;
   try {
     const winners = room.ranking.slice(0,3).map(name => room.players.find(player => player.name === name));
-    podiumScene = board3d.createPodiumScene(container,winners);
+    podiumScene = board3d.createPodiumScene(container,winners,profile.name);
   } catch { /* Keep the illustrated podium if WebGL is unavailable. */ }
 }
 /**
@@ -557,7 +562,7 @@ function results() {
   }
   return `<main class="room results-screen"><div class="crumb">${room.round}/${room.roundCount}판 종료</div><h1>이번 판 순위</h1><div class="award-stage" data-podium><div class="podium ${ranks.length === 2 ? 'two-players' : ''}">${[1,0,2].filter(index => ranks[index]).map(index => {
     const player = ranks[index];
-    return `<section class="podium-place place-${index+1}">${portrait(player.avatar)}<div class="podium-block">${index+1}위</div></section>`;
+    return `<section class="podium-place place-${index+1}">${playPortrait(player)}<div class="podium-block">${index+1}위</div></section>`;
   }).join('')}</div></div><div class="award-recipients ${ranks.length === 2 ? 'two-players' : ''}">
   ${[1,0,2].filter(index => ranks[index]).map(index => `<div><strong>${index+1}위 · ${escape(ranks[index].name)}</strong><span>+${starsByPlace[index]} ★</span></div>`).join('')}
   </div><button class="primary" data-action="ranking">확인</button></main>`;

@@ -4,7 +4,7 @@
  */
 import * as T from 'three';
 import { champions, portraitUrl } from './characters.js';
-import { loadChampion } from './champion3d.js';
+import { loadChampion, mountPlayerArrow } from './champion3d.js';
 import { rollTiming, movementStart } from './series.js';
 import { buildArena, addLabels } from './court3d.js';
 import { heldDieScale, poseDieFlight, throwRelease } from './kenney-throw.js';
@@ -153,6 +153,7 @@ export function createBoardScene(map, viewer) {
   const indicator = document.createElement('span');
   indicator.className = 'board-focus';
   overlay.append(indicator);
+  const arrow = mountPlayerArrow(overlay,viewer);
   scene.add(new T.HemisphereLight(0xfff7de,0x86a993,2.1));
   const sun = new T.DirectionalLight(0xfff3d5,2);
   sun.position.set(-4,8,5);
@@ -261,6 +262,9 @@ export function createBoardScene(map, viewer) {
       model.localToWorld(die.model.position);
       die.model.quaternion.premultiply(model.getWorldQuaternion(faceRotation));
     }
+    // 관전 대상(actor)이 바뀌어도 로컬 계정(viewer)의 말에만 표식을 붙인다.
+    const mine = pawns.get(viewer);
+    if (mine) arrow.update(camera,mine.animation,mine.model,.85*mine.scale);
     for (const [index,player] of state.players.entries()) {
       const {model,label} = pawns.get(player.name);
       projected.copy(model.position);
@@ -272,7 +276,8 @@ export function createBoardScene(map, viewer) {
         const stacked = state.players.slice(0,index).filter(other => pawns.get(other.name).model.position.distanceTo(model.position)<.92).length;
         label.style.left = (projected.x*.5+.5)*100 + '%';
         label.style.top = (projected.y*-.5+.5)*100 + '%';
-        label.style.marginTop = -stacked*16 + 'px';
+        const nearMine = mine && mine.model.position.distanceTo(model.position) < .92;
+        label.style.marginTop = -(stacked*16 + (nearMine ? 22 : 0)) + 'px';
         label.classList.toggle('in-focus', player.name === actor);
       }
     }
@@ -316,6 +321,7 @@ export function createBoardScene(map, viewer) {
     dispose() {
       resize.disconnect();
       renderer.setAnimationLoop(null);
+      arrow.dispose();
       for (const pawn of pawns.values()) pawn.dispose?.();
       arena.dispose();
       scene.traverse(model => {
@@ -361,10 +367,11 @@ function trophy(scene,x,y,z,color) {
 /**
  * 순위대로 대표, 단상과 트로피를 배치하고 승리 애니메이션을 재생한다.
  * @param {HTMLElement} container 시상대 캔버스를 넣을 영역.
- * @param {{avatar:string}[]} winners 순위 순서로 정렬한 최대 세 명.
+ * @param {{avatar:string,name:string}[]} winners 순위 순서로 정렬한 최대 세 명.
+ * @param {string} viewer 시상대에서 표식을 붙일 로컬 계정 이름.
  * @returns {{dispose:Function}} 시상대 렌더러와 자원을 정리하는 API.
  */
-export function createPodiumScene(container,winners) {
+export function createPodiumScene(container,winners,viewer) {
   const renderer = new T.WebGLRenderer({antialias:true});
   const canvas = renderer.domElement;
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
@@ -401,6 +408,8 @@ export function createPodiumScene(container,winners) {
     if (index === 0) cup.scale.setScalar(1.24);
     awards.push(cup);
   }
+  const mine = podiumPawns[winners.findIndex(player => player.name === viewer)];
+  const arrow = mine ? mountPlayerArrow(container,viewer) : null;
   addLabels(scene,plaques,false);
   for (let index=0; index<25; index++) {
     const x = Math.sin(index*2.4)*(1.8+(index%4)*.48);
@@ -418,6 +427,10 @@ export function createPodiumScene(container,winners) {
       if (!pawn.animation) continue;
       pawn.animation.play('Salute');
       pawn.animation.update(reduced ? 0 : delta);
+    }
+    if (arrow) {
+      camera.updateMatrixWorld();
+      arrow.update(camera,mine.animation,mine.model,.85*mine.scale);
     }
     if (!reduced) awards.forEach((cup,index) => { cup.rotation.y = Math.sin(time*.0016+index)*.36; });
     renderer.render(scene,camera);
@@ -445,6 +458,7 @@ export function createPodiumScene(container,winners) {
   return {dispose() {
     resize.disconnect();
     renderer.setAnimationLoop(null);
+    arrow?.dispose();
     for (const pawn of podiumPawns) pawn.dispose?.();
     scene.traverse(model => {
       model.material?.map?.dispose();

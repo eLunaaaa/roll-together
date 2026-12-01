@@ -587,3 +587,12 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 #challenge[data-signal=blue]{--signal:#356aca;background:#edf3ff}
 #challenge[data-signal=red]{--signal:#bc3651;background:#ffeff1}
 #challenge[data-signal=both] #challenge-symbol{background:linear-gradient(90deg,#356aca 50%,#bc3651 50%);background-clip:text;color:transparent}
+
+/* 로컬 플레이어만 가리키는 고정 크기 표식. 카메라가 상대를 따라갈 때에도 대상과 색이 유지된다. */
+#practice-model,.award-stage,.marked-portrait{position:relative}
+.marked-portrait{display:inline-grid}
+.player-arrow{position:absolute;width:22px;height:17px;translate:-50% -100%;z-index:2;pointer-events:none;filter:drop-shadow(0 1px 2px #29203955)}
+.player-arrow[hidden],.award-stage:not(.has-podium-3d)>.player-arrow,.board.has-3d .track .player-arrow{display:none}
+.player-arrow::before,.player-arrow::after{content:"";position:absolute;inset:0;background:#342748;clip-path:polygon(0 0,50% 21%,100% 0,100% 39%,50% 100%,0 39%)}
+.player-arrow::after{inset:2px 3px 3px;background:#e5ff69}
+.marked-portrait>.player-arrow{top:0;left:50%}

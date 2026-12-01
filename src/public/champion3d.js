@@ -1,6 +1,6 @@
 /**
  * 보드·시상대·연습 화면에 Kenney 모델의 독립 스킨과 애니메이션 믹서를 제공한다.
- * 연습 화면은 MediaPipe 관절 좌표에서 팔 올림 정도를 구해 실제 모델에 적용한다.
+ * 내 캐릭터의 머리 위 표식을 카메라 화면에 투영하고, 연습 화면은 MediaPipe 관절 좌표에서 팔 올림 정도를 구해 실제 모델에 적용한다.
  */
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -87,6 +87,11 @@ export async function loadChampion(id) {
     updateFace();
   }
 
+  // 헬멧까지 몸통 뼈에 묶인 모델이다. 기본 자세의 머리 위 점을 뼈 좌표로 한 번만 변환한다.
+  const anchor = bones.get('torso') ?? model;
+  const crown = new T.Vector3(0,champions[id].height + .06,0);
+  anchor.worldToLocal(model.localToWorld(crown));
+
   const release = new T.Vector3();
   play('Throw');
   seek(throwRelease);
@@ -95,6 +100,8 @@ export async function loadChampion(id) {
 
   return {
     model,bones,release,play,seek,
+    /** @param {T.Vector3} out 재사용 벡터. @returns {T.Vector3} 이동·점프·부모 배율까지 적용한 머리 위 월드 위치. */
+    headPosition(out) { return anchor.localToWorld(out.copy(crown)); },
     /**
      * 현재 손 자세에서 모델 기준 주사위 위치를 구한다.
      * @param {T.Vector3} out 결과를 담을 벡터.
@@ -171,4 +178,37 @@ function lift(from,to) {
   const up = from.y-to.y;
   const dz = to.z-from.z;
   return up / (Math.hypot(dx,up,dz)||1);
+}
+
+/**
+ * 현재 사용자의 3D 대표 위에 카메라를 향하는 일정 픽셀 크기의 화살표 하나를 붙인다.
+ * @param {HTMLElement} container 캔버스와 크기가 같은 오버레이 또는 캔버스를 감싼 요소.
+ * @param {string} owner 현재 사용자를 식별할 이름 또는 대표 ID. 접근성 이름에도 사용한다.
+ * @returns {object} update로 월드 좌표를 화면에 투영하고 dispose로 표식을 제거한다.
+ */
+export function mountPlayerArrow(container,owner) {
+  const arrow = document.createElement('span');
+  arrow.className = 'player-arrow';
+  arrow.setAttribute('role','img');
+  arrow.setAttribute('aria-label','내 캐릭터 · '+owner);
+  arrow.hidden = true;
+  container.append(arrow);
+  const point = new T.Vector3();
+  return {
+    /**
+     * @param {T.Camera} camera 현재 카메라. @param {object|undefined} subject 로드된 대표.
+     * @param {T.Object3D} fallback GLB 로딩 중 표시하는 말. @param {number} height 초상화 기준 머리 높이.
+     */
+    update(camera,subject,fallback,height) {
+      if (subject) subject.headPosition(point);
+      else fallback.localToWorld(point.set(0,height,0));
+      point.project(camera);
+      arrow.hidden = Math.abs(point.x) >= 1 || Math.abs(point.y) >= 1 || Math.abs(point.z) >= 1;
+      if (arrow.hidden) return;
+      arrow.style.left = (50 + point.x * 50) + '%';
+      arrow.style.top = (50 - point.y * 50) + '%';
+    },
+    /** 화면 종료 시 DOM 표식을 해제한다. */
+    dispose() { arrow.remove(); },
+  };
 }
