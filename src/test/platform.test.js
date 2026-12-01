@@ -107,7 +107,20 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   await request(host, roomPath+'/ready', {ready:false});
   assert.equal((await request(members.at(-1), roomPath+'/ready', {ready:true})).phase, 'lobby');
   let room = await request(host, roomPath+'/avatar', {avatar:'lime', ready:true});
-  assert.equal(room.phase, 'game');
+  assert.equal(room.phase, 'practice');
+  assert.equal(room.minigame.kind, 'intro');
+  const intro = {round:1,serial:0};
+  await request(host,roomPath+'/roll',intro,409);
+  await request(host,roomPath+'/miniresult',{...intro,result:'complete'},409);
+  await request(host,roomPath+'/miniready',{...intro,serial:1,ready:true},409);
+  for (const user of members.slice(0,-1)) assert.equal((await request(user,roomPath+'/miniready',{...intro,ready:true})).phase,'practice');
+  await request(host,roomPath+'/miniready',{...intro,ready:false});
+  assert.equal((await request(members.at(-1),roomPath+'/miniready',{...intro,ready:true})).phase,'practice');
+  room = await request(host,roomPath+'/miniready',{...intro,ready:true});
+  assert.equal(room.phase,'game');
+  assert.equal(room.roll,null);
+  assert.ok(room.players.every(player => player.position === 0));
+  await request(host,roomPath+'/miniready',{...intro,ready:true},409);
   await request(guest, roomPath+'/roll', {serial:0}, 409);
   const totals = new Map(members.map(member => [member.name,0]));
   for (const round of [1,2]) {

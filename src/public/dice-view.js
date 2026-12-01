@@ -11,7 +11,7 @@ import { champions } from './characters.js';
  * 카메라 앞의 손과 주사위, 배경 보드를 만든다.
  * @param {HTMLElement} container 캔버스를 붙일 영역.
  * @param {{map:string,avatar:string,position:number}} options 방의 맵·캐릭터·보드 위치.
- * @returns {{setHeight:Function,dispose:Function}} 손 높이 입력과 자원 해제 함수.
+ * @returns {{setHeight:Function,throwPreview:Function,reset:Function,dispose:Function}} 손 높이·연습 던지기·초기화·자원 해제 API.
  */
 export function createDiceView(container,{map,avatar,position}) {
   const renderer = new T.WebGLRenderer({antialias:true});
@@ -52,7 +52,7 @@ export function createDiceView(container,{map,avatar,position}) {
     thumb.position.set(side*.16,-.025,.14);
     hands.add(thumb);
   }
-  let target = 0;
+  let target = 0, thrownAt;
   const observer = new ResizeObserver(([entry]) => {
     const {width,height} = entry.contentRect;
     if (!width || !height) return;
@@ -64,11 +64,26 @@ export function createDiceView(container,{map,avatar,position}) {
   observer.observe(container);
   renderer.setAnimationLoop(() => {
     hands.position.y = T.MathUtils.lerp(hands.position.y,-.20+target,.18);
+    if (thrownAt !== undefined) {
+      const t=Math.min(1,(performance.now()-thrownAt)/850);
+      die.model.position.set(0,.09+Math.sin(t*Math.PI)*1.1,-t*2.4);
+      die.model.rotation.set(t*6,t*4,t*2);
+      die.model.visible=t<1;
+    }
     renderer.render(scene,camera);
   });
   return {
     /** 정규화된 손 높이 입력을 화면에 보이는 작은 이동량으로 바꾼다. */
     setHeight(height) { target=T.MathUtils.clamp(height*.12,-.10,.15); },
+    /** 서버와 독립적으로 주사위만 위·앞으로 던져 연습 성공을 보여준다. */
+    throwPreview() { thrownAt=performance.now(); },
+    /** 같은 카메라·WebGL 컨텍스트를 유지한 채 반복 연습을 위해 주사위를 손으로 돌린다. */
+    reset() {
+      thrownAt=undefined;target=0;
+      die.model.visible=true;
+      die.model.position.set(0,.09,0);
+      die.model.rotation.set(.1,.27,-.07);
+    },
     /** 크기 감시, 렌더 루프와 경기장·손의 GPU 자원을 정리한다. */
     dispose() {
       observer.disconnect();

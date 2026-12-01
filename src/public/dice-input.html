@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 내 차례의 주사위 입력창. pose-test.js가 좌표를 추론하고 dice-input.js가 완료를 부모에게 전달한다. -->
+<!-- 내 차례의 주사위 입력창. pose-test.js가 좌표를 추론하고 dice-input.js가 완료를 부모에게 전달한다. practice=1은 반복 연습만 처리하고 서버 요청을 만들지 않는다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -18,8 +18,8 @@
   <header class="dice-input-heading"><h1>양손을 아래에서 위로 던져 주세요</h1><button id="dice-cancel">닫기</button></header>
   <section class="dice-input-controls">
     <p id="dice-progress" role="status">주사위를 든 자세에서 양손을 위로 던져 올려 주세요.</p>
-    <div class="row"><button id="pose-toggle" class="primary">카메라 켜기</button><button id="dice-submit">버튼으로 던지기</button></div>
-    <p id="pose-status" role="status">기본 동작 인식</p>
+    <div class="row"><button id="pose-toggle" class="primary">카메라 켜기</button><button id="dice-submit">버튼으로 던지기</button><button id="dice-again" hidden>다시 연습</button></div>
+    <p id="pose-status" role="status">카메라를 켜거나 버튼으로 연습할 수 있어요.</p>
   </section>
 </main>
 </body>

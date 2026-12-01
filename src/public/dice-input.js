@@ -1,6 +1,7 @@
 /**
  * 주사위 입력 iframe. 양손 3D 연출과 교체 가능한 인식 세션을 연결한다.
- * 완료 신호를 한 번만 부모에게 보내며, 서버의 턴·중복 검증은 부모 앱에서 수행한다.
+ * 실전에서는 완료를 한 번만 부모에 보내고, practice=1에서는 서버 요청 없이 던지기 연출과 재시작만 처리한다.
+ * 서버의 턴·중복 검증은 부모 앱에서 수행한다.
  */
 import { createDiceRecognizer } from './dice-gesture.js';
 import { createDiceInputSession } from './dice-input-session.js';
@@ -9,6 +10,12 @@ import { champions } from './characters.js';
 import { arenas } from './arenas.js';
 
 const query=new URLSearchParams(location.search);
+const practicing=query.get('practice')==='1';
+if (practicing) {
+  document.body.classList.add('dice-practice');
+  document.querySelector('h1').textContent='양손으로 던져 보세요';
+  document.querySelector('#dice-cancel').hidden=true;
+}
 const avatar=Object.hasOwn(champions,query.get('avatar'))?query.get('avatar'):'lime';
 const map=Object.hasOwn(arenas,query.get('map'))?query.get('map'):'island';
 const position=Math.max(0,Math.min(11,Number(query.get('position'))||0));
@@ -32,9 +39,15 @@ const session=createDiceInputSession({
     };
     progress.textContent=result.tracked?instructions[result.phase]:'양쪽 어깨와 손목을 카메라에 넣어 주세요.';
   },
+  /** 완료 시 실전은 부모에 한 번 알리고, 연습은 로컬 던지기·재시작 버튼만 갱신한다. */
   onComplete() {
     document.querySelector('#dice-submit').disabled=true;
-    progress.textContent='주사위를 던지는 중…';
+    progress.textContent=practicing ? '좋아요! 다시 연습하거나 준비를 눌러 주세요.' : '주사위를 던지는 중…';
+    if (practicing) {
+      scene?.throwPreview();
+      document.querySelector('#dice-again').hidden=false;
+      return;
+    }
     if (window.parent!==window) window.parent.postMessage({type:'dice-input-complete'},location.origin);
   },
 });
@@ -46,6 +59,15 @@ document.querySelector('#dice-submit').addEventListener('click',session.confirm)
 document.querySelector('#dice-cancel').addEventListener('click',() => {
   window.parent.postMessage({type:'dice-input-cancel'},location.origin);
 });
+/** 연습만 초기화한다. 서버 요청 없이 손 위치·잠금·완료 안내를 처음으로 돌린다. */
+function resetPractice() {
+  session.reset();
+  scene?.reset();
+  document.querySelector('#dice-submit').disabled=false;
+  document.querySelector('#dice-again').hidden=true;
+  progress.textContent='양손을 낮게 모은 뒤 위로 던져 올려 주세요.';
+}
+document.querySelector('#dice-again').addEventListener('click',resetPractice);
 // 부모 요청이 잠겨 있었다면 완료 신호를 다시 보낼 수 있게 복구한다.
 window.addEventListener('message',event => {
   if (event.origin!==location.origin || event.source!==window.parent || event.data?.type!=='dice-input-retry') return;

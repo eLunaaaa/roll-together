@@ -14,3 +14,10 @@
 .dice-camera video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .dice-camera canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
 @media(max-width:480px){.dice-camera{top:85px;width:100px}.dice-input-heading{padding:12px;gap:7px}.dice-input-heading h1{padding:10px}.dice-input-controls{padding:10px}.dice-input-controls button{font-size:.85rem;padding:10px}}
+/* 안내 화면 안의 반복 연습. 헤더 대신 부모의 제목을 쓰고 손과 주사위에 공간을 준다. */
+.dice-practice .dice-input-heading{display:none}
+.dice-practice .dice-camera{top:16px;width:120px}
+.dice-practice .dice-input-controls{width:calc(100% - 32px);max-width:520px;padding:12px;bottom:14px}
+.dice-practice .dice-input-controls p{font-size:.8rem}
+.dice-practice .dice-input-controls button{font-size:.8rem;padding:10px}
+.dice-practice #pose-status{font-size:.7rem}

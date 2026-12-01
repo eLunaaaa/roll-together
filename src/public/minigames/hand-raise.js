@@ -1,9 +1,12 @@
 /**
  * 양손 들기 미니게임 규칙. 개인 연습과 단체 본게임에서 같은 판정을 사용한다.
  * 세션마다 손을 올리기 시작한 시각과 성공 여부를 별도로 보관한다.
+ * demo는 판정과 독립된 흰 장갑 시범이며 공용 조작 안내 화면이 재생한다.
  */
+import { raiseAndHold } from './control-motions.js';
+
 export const handRaise = {
-  id:'hand-raise', title:'양손 들기',
+  id:'hand-raise', title:'양손 들기', demo:raiseAndHold,
   instruction:'두 손목을 어깨보다 높이 올려 1초 유지하세요.',
   /**
    * 양손 들기용 새 판정 세션을 만든다.

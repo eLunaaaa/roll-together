@@ -290,20 +290,78 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 .practice-dialog form{display:flex;justify-content:space-between;align-items:center;padding:10px 18px}
 .practice-dialog iframe{width:100%;height:min(70dvh,620px);display:block;border:0}
 #practice-model{height:clamp(200px,32vw,330px);overflow:hidden;border-radius:12px}
-.group-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(200px,1fr);gap:18px;margin-top:16px;align-items:start}
-.group-layout iframe{width:100%;height:min(70vh,660px);border:1px solid var(--line);border-radius:18px;background:white}
-.group-actions{display:grid;gap:9px}
-@media(max-width:760px){.group-layout{grid-template-columns:1fr}.group-layout iframe{height:63vh}}
-.group-camera .dashboard-grid{grid-template-columns:minmax(0,1.45fr) minmax(180px,1fr);align-items:start}
-.group-camera .dashboard-grid>section:last-child{grid-area:1 / 1}
-.group-camera .dashboard-grid>section:first-child{grid-area:1 / 2}
-.group-camera .room{width:calc(100% - 28px);margin:14px auto}
-@media(max-width:510px){.group-camera .dashboard-grid{display:flex;flex-direction:column-reverse}.group-camera .panel{width:100%}}
-
-/* 내 차례의 1인칭 입력창. 닫으면 iframe과 해당 카메라 스트림을 정리한다. */
 .dice-input-dialog{width:min(1100px,calc(100vw - 28px));height:min(760px,calc(100dvh - 28px));max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#c9eee8}
 .dice-input-dialog::backdrop{background:#211936b8}
 .dice-input-dialog iframe{display:block;width:100%;height:100%;border:0}
 
-.dice-input-dialog{transition:opacity .18s ease,transform .18s ease}
-.dice-input-dialog.is-throwing{opacity:0;transform:scale(.985);pointer-events:none}
+/* 시작 전 안내: 직접 플레이하는 화면과 조작·전원 준비를 한 화면에 둔다. */
+.game-guide{max-width:1240px;margin:18px auto 32px}
+.guide-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+.guide-heading h1{font-size:clamp(1.8rem,3.7vw,3rem);letter-spacing:-.05em}
+.guide-kicker{font-size:.82rem;font-weight:750;color:#706286;margin-bottom:6px}
+.guide-phase{font-size:.9rem;font-weight:800;white-space:nowrap;color:#6a4c9c}
+.group-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:28px;align-items:start}
+.guide-play{min-width:0}
+.guide-viewport{position:relative;overflow:hidden;border:5px solid white;border-radius:24px;box-shadow:0 8px 30px #4a396318;background:#d5e9ed}
+.guide-viewport iframe{display:block;width:100%;height:clamp(390px,45vw,570px);border:0}
+.practice-ribbon{position:absolute;left:16px;top:16px;padding:7px 13px;background:#fff9dc;color:#594527;border-radius:30px;font-size:.8rem;font-weight:800;pointer-events:none}
+.practice-ribbon[hidden]{display:none}
+.guide-description{padding:20px 8px 0;max-width:650px}
+.guide-description p{font-size:1.08rem;color:#35304a;font-weight:650;line-height:1.7}
+.guide-description small{display:block;color:#79728a;margin-top:8px}
+.guide-sidebar{display:grid;gap:24px}
+.guide-instructions h2,.guide-players h2{font-size:1rem;letter-spacing:-.03em;color:#35304a}
+.guide-instructions ol{padding:0;margin:18px 0 0;list-style:none;counter-reset:steps;display:grid;gap:16px}
+.guide-instructions li{counter-increment:steps;display:flex;gap:12px;font-size:.94rem;line-height:1.6;color:#5c526c}
+.guide-instructions li::before{content:counter(steps);flex:0 0 25px;height:25px;display:grid;place-items:center;border-radius:50%;background:#e9e3f6;color:#654499;font-size:.78rem;font-weight:800}
+.group-actions{display:grid;gap:10px;padding:20px 0;border-block:1px solid #e1dbea}
+.group-actions .primary{width:100%;padding:15px 12px;background:#7651bf;border-color:#7651bf;color:white;border-radius:14px;font-size:1.05rem;box-shadow:0 4px 0 #53358f}
+.group-actions .primary.is-ready{background:#268577;border-color:#268577;box-shadow:0 4px 0 #176559}
+.group-actions p{font-size:.8rem;color:#79728a;line-height:1.7}
+.guide-players h2{display:flex;justify-content:space-between;align-items:center}
+.ready-count{font-size:.82rem;color:#79728a;font-variant-numeric:tabular-nums}
+.guide-players .people{margin:12px 0 0;padding:0;display:grid;gap:8px;list-style:none}
+.guide-players .people li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;background:#ffffff9c;border:1px solid #e9e4f0;border-radius:14px}
+.guide-players .people li.is-ready{background:#e4f5ef;border-color:#b2d8ce}
+.guide-players .people .member-name{min-width:0;display:flex;align-items:center;gap:10px;font-size:.88rem}
+.guide-players .people strong{overflow-wrap:anywhere}
+.guide-players .portrait{width:40px;height:40px;object-fit:contain;flex-shrink:0}
+.guide-players small{font-size:.7rem;white-space:nowrap;color:#79728a}
+.guide-players .is-ready small{color:#237464;font-weight:750}
+/* 단체 연습 iframe: 내 캐릭터가 주인공이며 카메라는 작은 확인창으로 띄운다. */
+.group-camera{height:100dvh;overflow:hidden}
+.group-camera .pose-test{position:relative;width:100%;height:100%;margin:0}
+.group-camera .room-heading{display:none}
+.group-camera .dashboard-grid{display:block;position:relative;height:100%;margin:0}
+.group-camera .panel{padding:0;border:0;box-shadow:none;background:none;border-radius:0}
+.group-camera .dashboard-grid>section:last-child{position:absolute;inset:0}
+.group-camera #practice-model{height:100%;border-radius:0;background:#e5e0f1}
+.group-camera #practice-model canvas{display:block;width:100%;height:100%}
+.group-camera #tracking{display:none}
+.group-camera #progress{position:absolute;bottom:70px;left:50%;translate:-50% 0;text-align:center;background:#fffdf4ee;padding:12px 18px;border-radius:14px;width:max-content;max-width:90%;font-size:.95rem;color:#47375e}
+.group-camera #again{position:absolute;bottom:15px;left:50%;translate:-50% 0;background:#fffdf4}
+.group-camera .dashboard-grid>section:first-child{position:absolute;right:12px;top:12px;width:140px;z-index:1}
+.group-camera .pose-preview{min-height:0;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#322a46}
+.group-camera .pose-placeholder{min-height:0;height:100%;font-size:.72rem;color:#e2dbea;padding:10px}
+.group-camera #pose-toggle{font-size:.75rem;padding:8px;width:100%;margin-top:7px}
+.group-camera #pose-status{font-size:.65rem;line-height:1.4;color:#47375e;background:#fffc;padding:3px;border-radius:6px}
+.group-camera .row{gap:5px}
+/* 최상위 전환막의 캔버스만 색을 칠한다. 원 안은 실제 현재 화면을 보여준다. */
+.screen-iris{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;margin:0;padding:0;background:transparent;overflow:hidden;outline:0}
+.screen-iris::backdrop{background:transparent}
+.screen-iris canvas{display:block;width:100%;height:100%}
+@media(max-width:900px){.group-layout{grid-template-columns:minmax(0,1fr) 240px;gap:18px}.game-guide{margin-top:10px}}
+@media(max-width:680px){.game-guide{width:calc(100% - 24px)}.guide-heading{margin-bottom:14px}.guide-phase{font-size:.75rem}.group-layout{grid-template-columns:1fr;gap:18px}.guide-viewport{border-width:3px;border-radius:18px}.guide-viewport iframe{height:420px}.guide-description{padding:12px 4px 0}.guide-description p{font-size:.94rem}.guide-description small{font-size:.73rem}.guide-sidebar{gap:18px}.guide-instructions ol{gap:9px;margin-top:12px}.group-actions{padding:14px 0}.guide-players .people{grid-template-columns:repeat(2,minmax(0,1fr))}.guide-players .people li{flex-wrap:wrap}.guide-players .people .member-name{font-size:.8rem}.guide-players .portrait{width:32px;height:32px}}
+
+/* 조작 시범은 흰 장갑과 방향 표시만 사용한다. 실제 카메라 입력·게임 점수와 분리된 공용 모듈이다. */
+.control-guide{margin-top:14px}
+.hand-demo-stage{position:relative;border-radius:18px;background:#eee8f8;overflow:hidden;border:1px solid #e4daef}
+.hand-demo-stage svg{display:block;width:100%;height:155px}
+.hand-demo-toggle{position:absolute;right:8px;bottom:8px;width:27px;height:27px;padding:0;border:0;border-radius:50%;background:#fff9;color:#67507e;font-size:.7rem}
+.hand-demo-cues{display:flex;justify-content:center;gap:10px;align-items:center;margin:8px 0 2px;color:#716080;font-size:.73rem;font-weight:700}
+.hand-demo-cues span+span::before{content:'→';margin-right:10px;color:#b39cce}
+.guide-sidebar{gap:18px}
+.guide-instructions ol{gap:10px;margin-top:14px}
+.guide-instructions li{font-size:.85rem}
+.guide-players .people li{padding:5px 8px}
+@media(max-width:680px){.control-guide{max-width:360px;margin:12px auto}.hand-demo-stage svg{height:165px}}

@@ -64,7 +64,7 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
-for (const module of ['champion3d', 'arenas', 'court3d', 'kenney-throw']) {
+for (const module of ['champion3d', 'arenas', 'court3d', 'kenney-throw', 'screen-transition', 'control-guide']) {
   assets.set('/' + module + '.js', [module + '.js', 'text/javascript; charset=utf-8']);
 }
 for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) {
@@ -301,7 +301,11 @@ const server = createServer(async (req, res) => {
       if (practice) {
         if (typeof input.ready !== 'boolean') fail('준비 상태를 확인해 주세요.');
         member.ready = input.ready;
-        if (mini.members.every(entry => entry.ready)) room.phase = 'minigame';
+        if (mini.members.every(entry => entry.ready)) {
+          // 첫 주사위 연습은 이동·점수를 만들지 않는다. 전원 동의한 순간 보드의 첫 턴을 연다.
+          room.phase = mini.kind === 'intro' ? 'game' : 'minigame';
+          if (mini.kind === 'intro') delete room.minigame;
+        }
       } else {
         if (!['complete','skip'].includes(input.result)) fail('미니게임 결과를 확인해 주세요.');
         // 같은 결과 요청이 재전송돼도 최초 제출을 유지한다. 전원 제출 후에는 이미 계산해 둔 보드 차례로 복귀한다.
@@ -383,7 +387,11 @@ const server = createServer(async (req, res) => {
         if (!room.invited.includes(input.target)) room.invited.push(input.target);
       } else fail('알 수 없는 작업이에요.', 404);
       // 대표 선택이나 준비 변경 후 전원 준비 여부를 서버에서 다시 확인한다.
-      if (room.players.length >= 2 && room.players.every(member => member.ready)) room.phase = 'game';
+      if (room.players.length >= 2 && room.players.every(member => member.ready)) {
+        room.phase = 'practice';
+        room.minigame = {game:'dice-throw',kind:'intro',serial:0,
+          members:room.players.map(({name}) => ({name,ready:false,result:null}))};
+      }
     }
     json(res, room);
   } catch (error) {

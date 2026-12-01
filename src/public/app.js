@@ -6,6 +6,10 @@
 import { roundOptions, starsByPlace, rollTiming, movementStart, rollDuration } from '/series.js';
 import { arenas } from '/arenas.js';
 import { champions, characters, portraitUrl, maxPlayers } from '/characters.js';
+import { getGameGuide } from '/minigames/registry.js';
+import { mountControlGuide } from '/control-guide.js';
+import { createScreenTransition } from '/screen-transition.js';
+const screenTransition = createScreenTransition();
 const panelRoot = location.pathname.match(/^\/debug\/[ab]\//)?.[0] ?? '/';
 const roomKey = panelRoot === '/' ? 'roll-room' : 'roll-room:' + panelRoot;
 const app = document.querySelector('#app');
@@ -185,7 +189,6 @@ function diceTurnKey() {
 function closeDiceInput() {
   dismissedDiceTurn=diceInput?.key??dismissedDiceTurn;
   diceInput=null;
-  diceDialog.classList.remove('is-throwing');
   if (diceDialog.open) diceDialog.close();
   diceDialog.replaceChildren();
 }
@@ -217,18 +220,16 @@ window.addEventListener('message',event=>{
   const input=diceInput;
   if (input.key!==diceTurnKey()) return closeDiceInput();
   run(async()=>{
-    diceDialog.classList.add('is-throwing');
     try {
-      const delay=matchMedia('(prefers-reduced-motion: reduce)').matches?0:180;
-      const [next]=await Promise.all([
-        api('rooms/'+input.code+'/roll',{serial:input.serial,round:input.round}),
-        new Promise(resolve=>setTimeout(resolve,delay)),
-      ]);
-      closeDiceInput();
-      if (room?.code===input.code && room.round===input.round) {
-        room=next;
-        render();
-      }
+      const next=await api('rooms/'+input.code+'/roll',{serial:input.serial,round:input.round});
+      await screenTransition.run(() => {
+        closeDiceInput();
+        if (room?.code===input.code && room.round===input.round) {
+          room=next;
+          renderScreen();
+          displayedScene=sceneKey();
+        }
+      });
     } catch (error) {
       closeDiceInput();
       throw error;
@@ -504,6 +505,7 @@ function groupKey() { return [room.code,room.round,room.minigame.serial].join('-
  * null} 현재 iframe 또는 null.
  */
 function groupFrame() { return app.querySelector('#group-practice iframe'); }
+let controlGuide;
 /**
  * 단체 미니게임의 단계, 참가자별 준비·결과, 내 버튼 상태를 서버 상태와 맞춘다.
  * 같은 미니게임에서는 명단만 갱신하고 iframe을 유지해 카메라와 모델이 다시 로드되지 않게 한다.
@@ -512,31 +514,42 @@ function updateGroup() {
   const {minigame} = room;
   const key = groupKey();
   const practice = room.phase === 'practice';
+  const intro = minigame.kind === 'intro';
+  const guide = getGameGuide(minigame.game);
   const self = minigame.members.find(player => player.name === profile.name);
   if (app.querySelector('#group-practice')?.dataset.key !== key) {
+    controlGuide?.dispose();
     const avatar = room.players.find(p => p.name === profile.name).avatar;
     const peers = room.players.filter(p => p.name !== profile.name).map(p => p.avatar).join(',');
-    app.innerHTML = header() + `<main class="room" id="group-practice" data-key="${key}">
-      <div class="crumb">${room.round}판 · 단체 미니게임</div><h1></h1>
-      <div class="group-layout"><iframe title="내 캐릭터 플레이 화면" allow="camera" src="/practice?id=${avatar}&amp;game=${encodeURIComponent(minigame.game)}&amp;peers=${encodeURIComponent(peers)}"></iframe>
-      <aside class="panel"><h2>참가자</h2><ul class="people"></ul><div class="group-actions"></div></aside></div></main>`;
+    const query = new URLSearchParams(intro ? {practice:'1',avatar,map:room.map,position:'0'} : {id:avatar,game:minigame.game,peers});
+    const src = (intro ? '/dice-input?' : '/practice?') + escape(query.toString());
+    app.innerHTML = header() + `<main class="room game-guide" id="group-practice" data-key="${key}">
+      <div class="guide-heading"><div><p class="guide-kicker">${room.round}판 · ${intro ? '시작 전 연습' : '미니게임'}</p><h1>${escape(guide?.title ?? '미니게임')}</h1></div><span class="guide-phase"></span></div>
+      <div class="group-layout"><section class="guide-play"><div class="guide-viewport"><iframe title="내 캐릭터 플레이 화면" allow="camera" src="${src}"></iframe><span class="practice-ribbon">연습 중</span></div>
+      <div class="guide-description"><p>${escape(guide?.description ?? '')}</p><small>연습 기록은 점수에 반영되지 않아요.</small></div></section>
+      <aside class="guide-sidebar"><section class="guide-instructions"><h2>조작 방법</h2><div class="control-guide"></div><ol>${(guide?.steps ?? []).map(text=>`<li>${escape(text)}</li>`).join('')}</ol></section>
+      <div class="group-actions" aria-live="polite"></div><section class="guide-players"><h2>함께하는 친구들 <span class="ready-count"></span></h2><ul class="people"></ul></section></aside></div></main>`;
+    if (guide?.demo) controlGuide=mountControlGuide(app.querySelector('.control-guide'),guide.demo);
     syncBoardScene(null);
   }
-  const root = app.querySelector('#group-practice');
-  if (root.dataset.phase !== room.phase) {
+  const guideRoot = app.querySelector('#group-practice');
+  if (guideRoot.dataset.phase !== room.phase) {
     passedLocally = false;
-    root.dataset.phase = room.phase;
+    guideRoot.dataset.phase = room.phase;
     groupFrame().contentWindow.postMessage({type:'group-phase',phase:room.phase},location.origin);
   }
-  root.querySelector('h1').textContent = practice ? '미니게임 연습' : '미니게임';
-  root.querySelector('ul').innerHTML = room.players.map((p,i) => {
-    const entry = minigame.members[i];
+  guideRoot.querySelector('.guide-phase').textContent = practice ? '먼저 해볼까요?' : '도전 시작!';
+  guideRoot.querySelector('.practice-ribbon').hidden = !practice;
+  guideRoot.querySelector('.guide-description small').hidden = !practice;
+  guideRoot.querySelector('.ready-count').textContent = practice ? `${minigame.members.filter(p=>p.ready).length}/${minigame.members.length}` : '';
+  guideRoot.querySelector('ul').innerHTML = room.players.map(p => {
+    const entry = minigame.members.find(member => member.name === p.name);
     const label = practice ? (entry.ready ? '준비 완료' : '연습 중') : ({complete:'성공',skip:'건너뜀'}[entry.result] || '도전 중');
-    return `<li><span class="member-name">${portrait(p.avatar)}<strong>${escape(p.name)}${p.name === profile.name ? ' (나)' : ''}</strong></span><small>${label}</small></li>`;
+    return `<li class="${entry.ready && practice ? 'is-ready' : ''}"><span class="member-name">${portrait(p.avatar)}<strong>${escape(p.name)}${p.name === profile.name ? ' (나)' : ''}</strong></span><small>${label}</small></li>`;
   }).join('');
-  root.querySelector('.group-actions').innerHTML = practice
-    ? `<p>모두 준비하면 본게임을 시작해요.</p><button class="primary" data-action="miniready">${self.ready ? '준비 취소' : '준비 완료'}</button>`
-    : self.result ? '<p>다른 참가자를 기다리고 있어요.</p>'
+  guideRoot.querySelector('.group-actions').innerHTML = practice
+    ? `<button class="primary ${self.ready ? 'is-ready' : ''}" data-action="miniready">${self.ready ? '✓ 준비 완료 · 취소' : '준비 완료'}</button><p>${self.ready ? '친구들이 준비하는 동안 더 연습해도 돼요.' : '충분히 연습했으면 준비를 눌러 주세요.'}<br>모두 준비하면 ${intro ? '보드로 출발해요.' : '본게임을 시작해요.'}</p>`
+    : self.result ? '<p>친구들이 마칠 때까지 잠깐 기다려 주세요.</p>'
     : `<button class="primary" data-action="miniresult" data-value="complete" ${passedLocally ? '' : 'disabled'}>성공 제출</button><button data-action="miniresult" data-value="skip">건너뛰기</button>`;
 }
 // 현재 단체 연습 iframe의 메시지만 받는다. 본게임 성공 신호는 제출 버튼을 활성화한다.
@@ -549,11 +562,40 @@ window.addEventListener('message',event => {
     updateGroup();
   }
 });
+let displayedScene, screenChanging = false;
 /**
- * 로그인과 서버 방 단계에 따라 앱 화면을 갱신한다.
- * 새 주사위 기록이면 이동부터 재생한다. 해당 연출이 끝나면 단체 연습이나 시상대로 넘어간다.
+ * 현재 보이는 큰 장면을 구분한다. 같은 장면의 준비 상태 갱신에는 전환을 재생하지 않는다.
+ * @returns {string} 로그인·대시보드 또는 방 코드·판·단계를 조합한 장면 식별자.
+ */
+function sceneKey() {
+  if (!profile) return 'auth';
+  if (!room) return 'dashboard';
+  const moving = presentation || (activeRound === room.code+':'+room.round && (room.roll?.serial ?? 0) > displayedRoll);
+  return [room.code,room.round,moving ? 'game' : room.phase].join(':');
+}
+/**
+ * 장면이 달라질 때 원형 전환을 한 번 실행한다. 폴링 중 새 상태가 오면 가린 시점의 최신 상태를 그린다.
+ * @returns {void} 같은 장면은 즉시 갱신하며, 비동기 전환 중에는 중복 DOM 교체를 보류한다.
  */
 function render() {
+  if (screenChanging) return;
+  const key=sceneKey();
+  if (displayedScene !== undefined && displayedScene !== key) {
+    screenChanging=true;
+    screenTransition.run(() => {
+      renderScreen();
+      displayedScene=sceneKey();
+    }).catch(error=>message(error.message)).finally(() => {screenChanging=false;render();});
+    return;
+  }
+  renderScreen();
+  displayedScene=sceneKey();
+}
+/**
+ * 현재 서버 단계와 주사위 연출을 실제 DOM에 반영하고 장면별 3D 자원을 연결한다.
+ * 새 주사위 기록이면 이동부터 재생하고, 연출 종료 후 단체 연습이나 시상대로 넘어간다.
+ */
+function renderScreen() {
   if (practiceDialog.open && room?.phase !== 'lobby') practiceDialog.close();
   if (selectionDialog.open && (room?.phase !== 'lobby' || room.code !== selection?.roomCode)) selectionDialog.close();
   const roundKey = room ? room.code + ':' + room.round : undefined;
@@ -574,6 +616,8 @@ function render() {
     updateGroup();
     return;
   }
+  controlGuide?.dispose();
+  controlGuide=undefined;
   app.innerHTML = header() + (!profile ? auth() : !room ? dashboard() : room.phase === 'lobby' ? lobby() : resultsRoom === roundKey ? results() : board());
   if (localStream) document.querySelector('#camera-preview')?.append(camera);
   syncBoardScene(animated);
