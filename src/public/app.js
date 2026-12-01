@@ -648,14 +648,17 @@ app.addEventListener('click', event => {
 });
 render();
 try {
-  profile = await api('profile');
+  // 로컬 디버그는 패널별 고정 계정으로 로그인하고, 일반 화면은 기존 세션을 조회한다.
+  profile = await (panelRoot === '/' ? api('profile') : api('debug-login', {}));
   const previous = localStorage.getItem(roomKey);
   if (!inviteCode() && previous) {
     try { openRoom(await api('rooms/' + previous)); }
     catch { localStorage.removeItem(roomKey); }
   }
   render();
-} catch { /* 로그인 화면을 유지한다. */ }
+} catch (error) {
+  if (panelRoot !== '/') message('자동 로그인 실패 · ' + error.message);
+}
 // 900ms마다 방의 최신 상태를 읽는다. 조회 도중 내 요청으로 상태가 바뀌면 오래된 응답은 반영하지 않는다.
 setInterval(async () => {
   if (!room || busy) return;

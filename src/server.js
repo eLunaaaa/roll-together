@@ -207,6 +207,22 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) fail('JSON 요청이 필요합니다.', 415);
     const input = req.method === 'POST' ? await body(req) : {};
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail('요청 형식이 올바르지 않습니다.');
+    // 디버그 패널만 고정 계정 세션을 만든다. 일반 API에서는 같은 경로를 허용하지 않는다.
+    if (req.method === 'POST' && path === '/api/debug-login' && lane) {
+      if (req.headers.origin !== 'http://' + req.headers.host &&
+          req.headers.origin !== 'https://' + req.headers.host) fail('디버그 화면에서 다시 시도해 주세요.', 403);
+      const user = lane === 'a' ? '플레이어1' : '플레이어2';
+      if (name === user) return json(res, await profile(user));
+      if (!await db.getAccount(user)) {
+        const salt = randomBytes(16).toString('hex');
+        const key = await hash(randomBytes(32).toString('hex'), salt, 64);
+        await db.createAccount(user, salt, key.toString('hex'));
+      }
+      const fresh = randomBytes(32).toString('hex');
+      const now = Date.now();
+      await db.createSession(token, fresh, user, now, now + week * 1000);
+      return json(res, await profile(user), sessionCookie(fresh, week, lane));
+    }
     if (req.method === 'POST' && path === '/api/auth') {
       const user = String(input.name ?? '').trim();
       const password = typeof input.password === 'string' ? input.password : '';

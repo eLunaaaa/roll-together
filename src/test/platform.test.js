@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -170,4 +171,51 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   assert.equal((await request(host, 'profile')).name, host.name);
   await request(host, 'logout', {});
   await request(host, 'profile', undefined, 401);
+});
+
+test('local debug panels log in separately without enabling normal-route automatic login', { timeout:15000 }, async context => {
+  const data = await mkdtemp(join(tmpdir(), 'roll-debug-test-'));
+  const server = await startServer(data);
+  context.after(async () => {
+    await server.stop();
+    await rm(data, {recursive:true, force:true});
+  });
+  const origin = `http://127.0.0.1:${server.port}`;
+  const cookies = [];
+
+  for (const [index, lane] of ['a','b'].entries()) {
+    const response = await fetch(origin + '/debug/' + lane + '/api/debug-login', {
+      method:'POST', headers:{'Content-Type':'application/json', Origin:origin}, body:'{}',
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).name, '플레이어' + (index + 1));
+    const cookie = response.headers.get('set-cookie');
+    assert.ok(cookie.includes('Path=/debug/' + lane + '/'));
+    cookies.push(cookie.split(';')[0]);
+    const repeat = await fetch(origin + '/debug/' + lane + '/api/debug-login', {
+      method:'POST', headers:{'Content-Type':'application/json', Origin:origin, Cookie:cookies[index]}, body:'{}',
+    });
+    assert.equal(repeat.status, 200);
+    assert.equal(repeat.headers.get('set-cookie'), null, 'refresh reuses the debug session');
+  }
+  const otherPanel = await fetch(origin + '/debug/b/api/profile', {headers:{Cookie:cookies[0]}});
+  assert.equal(otherPanel.status, 401);
+  const regular = await fetch(origin + '/api/debug-login', {
+    method:'POST', headers:{'Content-Type':'application/json', Origin:origin}, body:'{}',
+  });
+  assert.equal(regular.status, 401);
+  const crossSite = await fetch(origin + '/debug/a/api/debug-login', {
+    method:'POST', headers:{'Content-Type':'application/json', Origin:'https://example.com'}, body:'{}',
+  });
+  assert.equal(crossSite.status, 403);
+  // HTTP 클라이언트로 Host를 명시해 외부 호스트로 접근하는 요청도 차단되는지 확인한다.
+  const remoteStatus = await new Promise((resolve, reject) => {
+    const request = httpRequest(origin + '/debug/a/api/debug-login', {
+      method:'POST',
+      headers:{'Content-Type':'application/json', Host:'example.com', Origin:'http://example.com'},
+    }, response => { response.resume(); resolve(response.statusCode); });
+    request.on('error', reject);
+    request.end('{}');
+  });
+  assert.equal(remoteStatus, 404);
 });
