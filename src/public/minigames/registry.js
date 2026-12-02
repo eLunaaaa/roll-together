@@ -1,10 +1,11 @@
 /**
  * 연습과 단체 미니게임에서 조회하는 종목 목록과 조작 안내. 각 종목은 ID, 제목, 안내 문구와 독립 세션을 만드는 create 함수를 제공한다.
  */
+import { expansionGames } from './party-expansion.js';
 import { handRaise } from './hand-raise.js';
 import { scoopUp } from './control-motions.js';
 import { partyGames } from './pose-party.js';
-export const games = [handRaise, ...partyGames];
+export const games = [handRaise, ...partyGames, ...expansionGames];
 
 /**
  * 화면이 판정 로직과 독립적으로 조회하는 조작 안내. 시작 전 주사위도 같은 안내 틀을 쓴다.

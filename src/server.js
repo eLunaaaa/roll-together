@@ -5,6 +5,7 @@
  */
 import { transcribe } from './stt.js';
 import { roundOptions, starsByPlace } from './public/series.js';
+import {contestGames,createContest,chooseContest,advanceContest,viewContest} from './public/minigames/party-contest.js';
 import { games } from './public/minigames/registry.js';
 import { arenas } from './public/arenas.js';
 import { champions, characters, maxPlayers } from './public/characters.js';
@@ -24,6 +25,14 @@ const db = await openDatabase({
   process.exit(1);
 });
 const rooms = new Map();
+const contests = new WeakMap();
+/** 서버의 비공개 선택을 숨기고 현재 계정의 대결 상태만 응답한다. */
+function publicRoom(room,name) {
+  const contest=contests.get(room.minigame);
+  if(!contest)return room;
+  advanceContest(contest,Date.now());
+  return {...room,minigame:{...room.minigame,contest:viewContest(contest,name)}};
+}
 const avatars = Object.keys(characters);
 const maps = Object.keys(arenas);
 const defaultGroupGame = 'flag-call';
@@ -267,7 +276,7 @@ const server = createServer(async (req, res) => {
       do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
       const room = {code, host:name, map:'island', limit:maxPlayers, party:false, groupPractice:true, groupGame:defaultGroupGame, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:3, standings:[]};
       rooms.set(code, room);
-      return json(res, room);
+      return json(res, publicRoom(room,name));
     }
     const match = /^\/api\/rooms\/([a-f0-9]{6})(?:\/([a-z]+))?$/i.exec(path);
     if (!match) fail('요청한 페이지를 찾을 수 없어요.', 404);
@@ -280,10 +289,10 @@ const server = createServer(async (req, res) => {
         if (room.phase !== 'lobby' || room.players.length >= room.limit) fail('이미 시작했거나 인원이 가득 찬 방이에요.');
         room.players.push({name, avatar:null, ready:false, position:0});
       }
-      return json(res, room);
+      return json(res, publicRoom(room,name));
     }
     if (!player) fail('먼저 방에 입장해 주세요.', 403);
-    if (req.method === 'GET' && !action) return json(res, room);
+    if (req.method === 'GET' && !action) return json(res, publicRoom(room,name));
     if (req.method !== 'POST') fail('허용되지 않는 요청이에요.', 405);
     if (action === 'leave') {
       if (room.phase === 'lobby') {
@@ -295,7 +304,12 @@ const server = createServer(async (req, res) => {
       return json(res, {});
     }
     // 단체 연습과 본게임은 같은 판·일련번호를 사용한다. 단계도 확인해야 늦게 도착한 준비 요청이 본게임에 반영되지 않는다.
-    if (action === 'miniready' || action === 'miniresult') {
+    if (action === 'miniaction') {
+      const contest=contests.get(room.minigame);
+      if(room.phase!=='minigame' || !contest || input.round!==room.round ||
+         input.serial!==room.minigame.serial) fail('이미 바뀐 미니게임 단계예요.',409);
+      if(!chooseContest(contest,name,input,Date.now())) fail('이미 선택했거나 선택 시간이 끝났어요.',409);
+    } else if (action === 'miniready' || action === 'miniresult') {
       const mini = room.minigame;
       const practice = action === 'miniready';
       if (!mini || room.phase !== (practice ? 'practice' : 'minigame') || input.round !== room.round || input.serial !== mini.serial) fail('이미 바뀐 미니게임 단계예요.',409);
@@ -307,10 +321,13 @@ const server = createServer(async (req, res) => {
           // 첫 주사위 연습은 이동·점수를 만들지 않는다. 전원 동의한 순간 보드의 첫 턴을 연다.
           room.phase = mini.kind === 'intro' ? 'game' : 'minigame';
           if (mini.kind === 'intro') delete room.minigame;
+          else if(contestGames.includes(mini.game)) contests.set(mini,createContest(mini.game,mini.members.map(p=>p.name),Date.now()));
         }
       } else {
         if (!['complete','skip'].includes(input.result)) fail('미니게임 결과를 확인해 주세요.');
         // 같은 결과 요청이 재전송돼도 최초 제출을 유지한다. 전원 제출 후에는 이미 계산해 둔 보드 차례로 복귀한다.
+        const contest=contests.get(mini);
+        if(contest && input.result==='complete' && !contest.done) fail('대결이 진행 중이에요.',409);
         member.result ??= input.result;
         if (mini.members.every(entry => entry.result)) room.phase = 'game';
       }
@@ -398,7 +415,7 @@ const server = createServer(async (req, res) => {
           members:room.players.map(({name}) => ({name,ready:false,result:null}))};
       }
     }
-    json(res, room);
+    json(res, publicRoom(room,name));
   } catch (error) {
     const status = error.status || 500;
     if (status === 500) console.error(error);

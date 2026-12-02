@@ -34,6 +34,10 @@ PROFILES = [
           "어깨 퍼팅 오른쪽 조향", "tilt_right"),
     guide("alternate_mine", "교대 채굴", "왼손 올리기 → 양손 내리기 → 오른손 올리기를 반복해요.",
           "교대 채굴장", "alternate"),
+    guide("right_chop", "오른손 내려치기", "오른손을 어깨 위로 준비했다가 아래로 한 번 내려쳐요.",
+          "리듬 도마", "chop"),
+    guide("snow_charge", "눈덩이 충전", "양손을 옆으로 벌렸다가 배 앞에 모으는 동작을 반복해요.",
+          "눈덩이 한 방 충전", "charge"),
     guide("idle", "대기", "두 손을 내리거나 배 앞에 모으고 편하게 기다려요.",
           "오인식 방지 · 퍼팅 수평", "idle"),
     guide("other", "기타 움직임", "손은 어깨 아래에서 가볍게 흔들고 얼굴 만지기, 자세 고치기를 해요.",
@@ -56,6 +60,12 @@ def pose_at(profile, progress):
     if motion == "throw":
         # 양손 유지와 구분되도록 던진 뒤 손을 내려 한 구간 안에 동작을 끝낸다.
         lifted = min(lifted, max(0, (1-progress)/.25))
+    if motion == "chop":
+        right = UP
+        lifted = 1-min(1,max(0,(progress-.38)/.18))
+    if motion == "charge":
+        left = right = (.16,.56,.10,.68)
+        lifted = math.sin(progress*math.pi*2)**2
     if motion == "spread":
         left = right = SIDE
     if motion == "alternate":

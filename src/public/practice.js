@@ -7,6 +7,7 @@ import * as T from 'three';
 import { loadChampion, mountPlayerArrow, practiceRig } from './champion3d.js';
 import { champions } from './characters.js';
 import { mountProps } from './minigames/props.js';
+import { mountExpansionStage } from './minigames/expansion-stage.js';
 import { games } from './minigames/registry.js';
 
 const select = document.querySelector('#game');
@@ -14,12 +15,26 @@ const progress = document.querySelector('#progress');
 for (const game of games) select.add(new Option(game.title,game.id));
 const fixedGame = new URLSearchParams(location.search).get('game');
 let groupPhase, announced = false;
+let contestSnapshot;
 if (fixedGame && games.some(game => game.id === fixedGame)) {
   select.value = fixedGame;
   select.disabled = true;
   document.body.classList.add('group-camera');
   window.addEventListener('message',event => {
-    if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'group-phase') return;
+    if (event.origin !== location.origin || event.source !== window.parent) return;
+    if(event.data?.type==='contest-state'){
+      contestSnapshot=event.data.contest;
+      session?.receive?.(contestSnapshot);
+      if(groupPhase==='minigame' && session?.complete && !announced){
+        announced=true;
+        window.parent.postMessage('group-success',location.origin);
+      }
+      showChallenge();
+      renderStage?.();
+      return;
+    }
+    if(event.data?.type==='contest-retry'){session?.retry?.();return;}
+    if(event.data?.type!=='group-phase')return;
     const phase = event.data.phase;
     if (!['practice','minigame'].includes(phase) || groupPhase === phase) return;
     groupPhase = phase;
@@ -35,6 +50,7 @@ const symbol = challenge.querySelector('#challenge-symbol');
 const score = challenge.querySelector('#challenge-score');
 const lane = challenge.querySelector('.putting-lane');
 const meter = challenge.querySelector('.challenge-meter i');
+const gameStage=mountExpansionStage(document.querySelector('#practice-model'));
 
 /** 필드 값이 달라질 때만 텍스트를 바꾼다. @param {Element} node 대상 @param {string} value 표시값 */
 function write(node,value) {
@@ -43,12 +59,13 @@ function write(node,value) {
 /** 현재 세션의 목표·점수·타이밍과 골프공 좌표(0~1)를 화면에 반영한다. */
 function showChallenge() {
   const state=session.state;
+  gameStage.update(select.value,state);
   challenge.hidden=!state;
   if (!state) return;
   if (challenge.dataset.signal !== state.signal) challenge.dataset.signal=state.signal;
   write(cue,state.cue);
   write(symbol,state.symbol);
-  write(score,state.score+' / '+state.goal);
+  write(score,state.players?.length?state.players.map(p=>p.name+' '+p.score+'점').join(' · '):state.score+' / '+state.goal);
   meter.style.transform='scaleX('+state.meter+')';
   if (!lane.hidden) {
     lane.style.setProperty('--ball',state.ball*100+'%');
@@ -63,6 +80,8 @@ function restart() {
   session?.dispose?.();
   const game = games.find(item => item.id === select.value);
   session = game.create();
+  session.configure?.({live:groupPhase==='minigame',send:input=>window.parent.postMessage({type:'contest-action',input},location.origin)});
+  if(groupPhase==='minigame')session.receive?.(contestSnapshot);
   challenge.dataset.game=game.id;
   lane.hidden=game.id !== 'tilt-putt';
   document.body.classList.toggle('party-challenge', Boolean(session.state));

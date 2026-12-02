@@ -596,3 +596,7 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 .player-arrow::before,.player-arrow::after{content:"";position:absolute;inset:0;background:#342748;clip-path:polygon(0 0,50% 21%,100% 0,100% 39%,50% 100%,0 39%)}
 .player-arrow::after{inset:2px 3px 3px;background:#e5ff69}
 .marked-portrait>.player-arrow{top:0;left:50%}
+/* 신규 미니게임 조작 필드는 3D 무대 하단에 배치해 내 대표와 함께 읽는다. */
+#practice-model .expansion-stage{position:absolute;left:0;bottom:0;width:100%;height:43%;z-index:1;border-radius:12px}
+#practice-model .expansion-stage[hidden]{display:none}
+#challenge-score{white-space:normal;font-size:.85rem;max-width:48%}

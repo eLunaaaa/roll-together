@@ -628,6 +628,7 @@ function updateGroup() {
     syncBoardScene(null);
   }
   const guideRoot = app.querySelector('#group-practice');
+  if(minigame.contest)groupFrame().contentWindow.postMessage({type:'contest-state',contest:minigame.contest},location.origin);
   if (guideRoot.dataset.phase !== room.phase) {
     passedLocally = false;
     guideRoot.dataset.phase = room.phase;
@@ -656,10 +657,22 @@ function updateGroup() {
     : `<button class="primary" data-action="miniresult" data-value="complete" ${passedLocally ? '' : 'disabled'}>성공 제출</button><button data-action="miniresult" data-value="skip">건너뛰기</button>`;
 }
 // 현재 단체 연습 iframe의 메시지만 받는다. 본게임 성공 신호는 제출 버튼을 활성화한다.
-window.addEventListener('message',event => {
+window.addEventListener('message',async event => {
   const frame = groupFrame();
   if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
-  if (event.data === 'group-loaded') frame.contentWindow.postMessage({type:'group-phase',phase:room.phase},location.origin);
+  if (event.data === 'group-loaded') {
+    frame.contentWindow.postMessage({type:'group-phase',phase:room.phase},location.origin);
+    if(room.minigame.contest)frame.contentWindow.postMessage({type:'contest-state',contest:room.minigame.contest},location.origin);
+  }
+  if(event.data?.type==='contest-action' && room.phase==='minigame'){
+    try {
+      room=await act('miniaction',{...event.data.input,round:room.round,serial:room.minigame.serial});
+      updateGroup();
+    }catch(error){
+      frame.contentWindow.postMessage({type:'contest-retry'},location.origin);
+      message(error.message);
+    }
+  }
   if (event.data === 'group-success' && room.phase === 'minigame') {
     passedLocally = true;
     updateGroup();
