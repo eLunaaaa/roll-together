@@ -2,7 +2,7 @@
 
 PrepareGestures.command가 실행한다. 메뉴는 카메라를 열지 않고 예시를 재생하며,
 수집 버튼을 누르면 기존 record-gestures.py를 별도 프로세스로 실행한다.
-완료·취소 후 메뉴로 돌아와 다음 동작을 고를 수 있다.
+완료·취소 후 메뉴로 돌아와 다음 동작을 고를 수 있다. 이미 학습한 주사위는 새 수집 목록에서 제외한다.
 """
 
 import signal
@@ -16,6 +16,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 from gesture_guides import PROFILES, draw_demo
 
 ROOT = Path(__file__).resolve().parents[1]
+# 주사위 예시는 기존 수집기의 호환성을 위해 공유 정의에 두고 미니게임 메뉴에서는 제외한다.
+CAPTURE_PROFILES = [profile for profile in PROFILES if profile["label"] != "dice_throw"]
 
 
 def main():
@@ -26,13 +28,13 @@ def main():
     root.minsize(850,620)
     root.configure(background="#faf8ff",padx=24,pady=22)
     ttk.Label(root,text="게임 동작 수집",font=("",23,"bold")).pack(anchor="w")
-    ttk.Label(root,text="동작을 고르고 예시를 따라 해 보세요. 기본 수집은 3초씩 20회예요.").pack(anchor="w",pady=(6,16))
+    ttk.Label(root,text="동작을 고르고 예시를 따라 해 보세요. 주사위 학습은 완료됐어요. 새 동작은 3초씩 20회 모아요.").pack(anchor="w",pady=(6,16))
     columns = ttk.Frame(root)
     columns.pack(fill="both",expand=True)
     left, right = ttk.Frame(columns), ttk.Frame(columns)
     left.pack(side="left",fill="both",expand=True,padx=(0,22))
     right.pack(side="right",fill="both",expand=True)
-    select = ttk.Combobox(left,state="readonly",values=[profile["title"] for profile in PROFILES],width=32)
+    select = ttk.Combobox(left,state="readonly",values=[profile["title"] for profile in CAPTURE_PROFILES],width=32)
     select.pack(fill="x")
     select.current(0)
     info = tk.StringVar()
@@ -60,14 +62,14 @@ def main():
     def refresh(event=None):
         """선택한 동작의 종목·행동 지시·라벨을 표시하고 예시 진행을 처음으로 돌린다."""
         nonlocal epoch
-        profile = PROFILES[select.current()]
+        profile = CAPTURE_PROFILES[select.current()]
         info.set(profile["games"]+"\n\n"+profile["instruction"]+"\n\n저장 라벨  "+profile["label"])
         epoch = time.monotonic()
 
     def animate():
         """80ms마다 시범을 다시 그린다. 사용자 입력과 실제 카메라 좌표에는 접근하지 않는다."""
         image = Image.new("RGB",(370,390),"#faf8ff")
-        draw_demo(ImageDraw.Draw(image),(0,0,370,390),PROFILES[select.current()],
+        draw_demo(ImageDraw.Draw(image),(0,0,370,390),CAPTURE_PROFILES[select.current()],
                   ((time.monotonic()-epoch)%3.6)/3, font)
         preview.image = ImageTk.PhotoImage(image)
         preview.configure(image=preview.image)
@@ -99,7 +101,7 @@ def main():
         except ValueError:
             messagebox.showinfo("수집 조건","횟수는 1~200의 정수, 길이는 1~30초로 입력해 주세요.",parent=root)
             return
-        profile = PROFILES[select.current()]
+        profile = CAPTURE_PROFILES[select.current()]
         child = subprocess.Popen([
             sys.executable,str(ROOT/"scripts/record-gestures.py"),"--label",profile["label"],
             "--data-dir",str(ROOT/"data/gestures-party"),
