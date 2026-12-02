@@ -1,5 +1,5 @@
 /**
- * 독립 포트에서 서버를 실행해 HTTP로 계정, 8인 방, 단체 미니게임, 상점, 수동 왕관 교환과 다음 판의 지갑 유지를 확인한다.
+ * 독립 포트에서 서버를 실행해 HTTP로 계정, 8인 방, 무작위 미니게임, 상점, 수동 왕관 교환과 다음 판의 지갑 유지를 확인한다.
  * 기본은 임시 SQLite를 쓰고, TEST_DATABASE_URL이 있으면 같은 흐름을 PostgreSQL에서 실행한다.
  */
 import assert from 'node:assert/strict';
@@ -16,10 +16,11 @@ import test from 'node:test';
 /**
  * 테스트용 서버가 출력한 주소를 읽고 종료 함수와 함께 반환한다.
  * @param {string} directory 테스트 서버의 임시 SQLite 디렉터리.
+ * @param {boolean} [preload=false] true일 때만 자식 서버의 난수를 테스트용으로 고정한다.
  * @returns {Promise<{port:number,stop:function():Promise<void>}>} 포트와 서버 종료 함수.
  */
-async function startServer(directory) {
-  const server = spawn(process.execPath, ['src/server.js'], {
+async function startServer(directory,preload=false) {
+  const server = spawn(process.execPath, [...(preload?['--import','./src/test/fixtures/roll-three.mjs']:[]),'src/server.js'], {
     env: {
       ...process.env, PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:directory,
       DATABASE_URL:process.env.TEST_DATABASE_URL ?? '',
@@ -90,9 +91,8 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const {code} = await request(host, 'rooms', {});
   const roomPath = 'rooms/' + code;
   await request(host, roomPath+'/options', {map:'meadow', limit:9}, 400);
-  await request(host, roomPath+'/options', {map:'meadow', limit:8, groupGame:'unknown'}, 400);
-  assert.equal((await request(host, roomPath)).groupGame, 'flag-call');
-  await request(host, roomPath+'/options', {map:'meadow', limit:8, party:true, roundCount:2, groupGame:'tilt-putt'});
+  assert.equal((await request(host, roomPath)).groupPractice,true);
+  await request(host, roomPath+'/options', {map:'meadow', limit:8, party:true, roundCount:2, groupPractice:false});
   await request(host, roomPath+'/invite', {target:guest.name});
   assert.equal((await request(guest, 'profile')).invites[0].code, code);
   for (const user of members.slice(1)) await request(user, roomPath+'/join', {});
@@ -131,7 +131,6 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   await request(host,roomPath+'/exchange',{round:1,revision:0,count:1},409);
   for (const round of [1,2]) {
     const finishOrder = [];
-    let groupSessions = 0;
     while (room.phase === 'game') {
       const player = players[room.turn];
       assert.ok(room.players[room.turn].position < 11, 'finished players no longer take turns');
@@ -180,32 +179,7 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
       assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
       await request(player, roomPath+'/roll', {serial, round}, 409);
       assert.deepEqual(await request(guest, roomPath), room);
-      if (room.phase === 'practice') {
-        groupSessions++;
-        assert.equal(room.minigame.game,'tilt-putt');
-        const token = {round,serial:room.roll.serial};
-        assert.equal(room.turns,8);
-        const turn = room.turn;
-        await request(host, roomPath+'/miniresult',{...token,result:'complete'},409);
-        for (const user of members.slice(0,-1)) assert.equal((await request(user,roomPath+'/miniready',{...token,ready:true})).phase,'practice');
-        await request(host,roomPath+'/miniready',{...token,ready:false});
-        await request(members.at(-1),roomPath+'/miniready',{...token,ready:true});
-        room = await request(host,roomPath+'/miniready',{...token,ready:true});
-        assert.equal(room.phase,'minigame');
-        await request(host,roomPath+'/miniready',{...token,ready:true},409);
-        await request(players[turn],roomPath+'/roll',token,409);
-        await request(host,roomPath+'/miniresult',{...token,round:round-1,result:'complete'},409);
-        for (const user of members.slice(0,-1)) assert.equal((await request(user,roomPath+'/miniresult',{...token,result:'complete'})).phase,'minigame');
-        room = await request(members.at(-1),roomPath+'/miniresult',{...token,result:'skip'});
-        for(const user of members.slice(0,-1))totals.set(user.name,totals.get(user.name)+20);
-        assert.equal(room.minigame.members.at(-1).gold,0);
-        await request(host,roomPath+'/miniresult',{...token,result:'complete'},409);
-        assert.equal(room.phase,'game');
-        assert.equal(room.turn,turn);
-        assert.equal(room.roll.serial,token.serial);
-      }
     }
-    assert.equal(groupSessions,1);
     const remaining = room.players.filter(player => player.position < 11);
     assert.equal(remaining.length, 1);
     assert.equal(finishOrder.length, 7);
@@ -312,4 +286,72 @@ test('local debug panels log in separately without enabling normal-route automat
     request.end('{}');
   });
   assert.equal(remoteStatus, 404);
+});
+
+test('minigame landing selects once, blocks turns and brings every player to practice', {timeout:35000}, async context=>{
+  const data=await mkdtemp(join(tmpdir(),'roll-selection-'));
+  const server=await startServer(data,true);
+  context.after(async()=>{await server.stop();await rm(data,{recursive:true,force:true});});
+  const users=[{name:'drawa',cookie:''},{name:'drawb',cookie:''}];
+  /** 참가자 쿠키로 API를 호출하고 기대 상태를 검증한다. 입력 생략 시 GET, 반환은 방/계정 JSON. */
+  async function api(user,path,body,status=200){
+    const response=await fetch(`http://127.0.0.1:${server.port}/api/${path}`,{method:body?'POST':'GET',headers:{cookie:user.cookie,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    assert.equal(response.status,status,path);
+    if(response.headers.get('set-cookie'))user.cookie=response.headers.get('set-cookie').split(';')[0];
+    return response.json();
+  }
+  for(const user of users)await api(user,'auth',{name:user.name,password:'test-password',mode:'signup'});
+  let room=await api(users[0],'rooms',{});
+  const path='rooms/'+room.code;
+  await api(users[0],path+'/options',{map:'island',limit:2,roundCount:2});
+  await api(users[1],path+'/join',{});
+  for(const [i,u] of users.entries())room=await api(u,path+'/avatar',{avatar:i?'blue':'lime',ready:true});
+  for(const u of users)room=await api(u,path+'/miniready',{round:1,serial:0,ready:true});
+  // 두 참가자가 차례로 4번 칸에 도착한다. 첫 바퀴 조건이 아니라 도착마다 추첨해야 한다.
+  for(let visit=0;visit<2;visit++){
+    const actor=users[visit];
+    const serial=room.roll?.serial??0;
+    room=await api(actor,path+'/roll',{round:1,serial});
+    assert.equal(room.players[visit].position,3);
+    assert.equal(room.phase,'roulette');
+    assert.equal(room.draw.trigger,actor.name);
+    assert.equal(room.gameHistory.length,visit+1);
+    assert.equal(room.draw.options.length,10);
+    assert.equal(room.minigame.members.length,2);
+    const selection=room.draw.game, token={round:1,serial:room.roll.serial};
+    assert.equal(selection,'flag-call'); // 고정 난수는 첫 후보 구간을 선택한다.
+    if(visit)assert.ok(room.draw.options[0].probability<room.draw.options[1].probability);
+    await api(actor,path+'/roll',{round:1,serial},409);
+    await api(users[1-visit],path+'/roll',token,409);
+    await api(actor,path+'/miniready',{...token,ready:true},409);
+    const other=await api(users[1-visit],path);
+    assert.equal(other.draw.game,selection);
+    assert.equal(other.draw.stopAt,room.draw.stopAt);
+    assert.deepEqual(other.gameHistory,room.gameHistory);
+    // 실제 서버 마감 시각까지 기다린다. 다음 POST만으로도 단계가 전환되어야 한다.
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,room.draw.readyAt-Date.now()+25)));
+    room=await api(users[0],path+'/miniready',{...token,ready:true});
+    assert.equal(room.phase,'practice');
+    room=await api(users[1],path+'/miniready',{...token,ready:true});
+    assert.equal(room.phase,'minigame');
+    await api(users[0],path+'/miniready',{...token,ready:true},409);
+    room=await api(users[0],path+'/miniresult',{...token,result:'complete'});
+    assert.equal(room.phase,'minigame');
+    room=await api(users[1],path+'/miniresult',{...token,result:'skip'});
+    assert.equal(room.phase,'game');
+    assert.equal(room.turn,1-visit);
+    assert.equal(room.players[0].gold,30+20*(visit+1));
+    assert.equal(room.players[1].gold,30);
+    await api(users[0],path+'/miniresult',{...token,result:'complete'},409);
+    assert.equal(room.gameHistory.length,visit+1);
+  }
+  // 출발 4번 → 상점 5번에서 정지 → 원래 도착 7번으로 재개한 후에도 발동한다.
+  room=await api(users[0],path+'/roll',{round:1,serial:room.roll.serial});
+  assert.equal(room.phase,'shop');
+  const token={round:1,serial:room.shop.serial};
+  room=await api(users[0],path+'/shopcontinue',token);
+  assert.equal(room.phase,'roulette');
+  assert.equal(room.players[0].position,6);
+  assert.equal(room.gameHistory.length,3);
+  await api(users[0],path+'/shopcontinue',token,409);
 });

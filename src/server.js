@@ -5,9 +5,10 @@
  */
 import {wallet,rankCrowns,crownPrice,finishGold,shopPosition,items} from './public/economy.js';
 import { transcribe } from './stt.js';
-import { roundOptions } from './public/series.js';
+import {beginSelection,advanceSelection,minigamePositions} from './public/minigames/selection.js';
+import { roundOptions, rollDuration } from './public/series.js';
 import {contestGames,createContest,chooseContest,advanceContest,viewContest} from './public/minigames/party-contest.js';
-import { games } from './public/minigames/registry.js';
+import { boardGames } from './public/minigames/registry.js';
 import { arenas } from './public/arenas.js';
 import { champions, characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
@@ -35,6 +36,8 @@ const contests = new WeakMap();
  */
 function publicRoom(room,name) {
   room.players.forEach(wallet);
+  advanceSelection(room,Date.now());
+  if(room.phase==='roulette')return {...room,draw:{...room.draw,serverNow:Date.now()}};
   const contest=contests.get(room.minigame);
   if(!contest)return room;
   advanceContest(contest,Date.now());
@@ -42,7 +45,6 @@ function publicRoom(room,name) {
 }
 const avatars = Object.keys(characters);
 const maps = Object.keys(arenas);
-const defaultGroupGame = 'flag-call';
 const week = 7 * 24 * 60 * 60;
 const library = new Map(['three.module.js', 'three.core.js'].map(file => [
   '/' + file, new URL('../node_modules/three/build/' + file, import.meta.url),
@@ -140,9 +142,8 @@ function finishMove(room,player){
     do {
       room.turn = (room.turn + 1) % room.players.length;
     } while (room.players[room.turn].position === 11);
-    if (room.groupPractice && room.turns === room.players.length) {
-      room.phase = 'practice';
-      room.minigame = {game:room.groupGame ?? defaultGroupGame,serial:room.roll.serial,members:room.players.map(({name}) => ({name,ready:false,result:null}))};
+    if (room.groupPractice && minigamePositions.includes(player.position)) {
+      beginSelection(room,player.name,boardGames,randomInt,Date.now()+rollDuration(room.roll));
     }
   }
 }
@@ -313,7 +314,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/rooms') {
       let code;
       do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
-      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, groupPractice:true, groupGame:defaultGroupGame, phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:3, standings:[]};
+      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, groupPractice:true, gameHistory:[], phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:3, standings:[]};
       rooms.set(code, room);
       return json(res, publicRoom(room,name));
     }
@@ -333,6 +334,7 @@ const server = createServer(async (req, res) => {
     if (!player) fail('먼저 방에 입장해 주세요.', 403);
     if (req.method === 'GET' && !action) return json(res, publicRoom(room,name));
     if (req.method !== 'POST') fail('허용되지 않는 요청이에요.', 405);
+    advanceSelection(room,Date.now());
     if (action === 'leave') {
       if (room.phase === 'lobby') {
         room.players = room.players.filter(member => member !== player);
@@ -415,6 +417,7 @@ const server = createServer(async (req, res) => {
       if (room.phase !== 'finished' || room.round >= room.roundCount || input.round !== room.round) fail('다음 판을 시작할 수 없어요.', 409);
       if(!room.players.every(p=>p.settlementReady))fail('모두 왕관 교환을 마쳐야 해요.',409);
       delete room.minigame;
+      delete room.draw;
       room.turns=0;
       room.round++;
       room.phase = 'game';
@@ -442,12 +445,9 @@ const server = createServer(async (req, res) => {
         if (room.host !== name) fail('방장만 옵션을 바꿀 수 있어요.', 403);
         if (!maps.includes(input.map) || (!Number.isInteger(input.limit) || input.limit < 2 || input.limit > maxPlayers) || input.limit < room.players.length) fail('맵 또는 정원을 확인해 주세요.');
         if (input.groupPractice !== undefined && typeof input.groupPractice !== 'boolean') fail('단체 미니게임 옵션을 확인해 주세요.');
-        // 등록된 종목만 받아 모든 참가자가 같은 규칙과 안내를 불러오게 한다.
-        const groupGame = input.groupGame ?? room.groupGame ?? defaultGroupGame;
-        if (!games.some(game => game.id === groupGame)) fail('미니게임 종목을 확인해 주세요.');
         const roundCount = input.roundCount ?? room.roundCount;
         if (!roundOptions.includes(roundCount)) fail('판수는 1~5판에서 골라 주세요.');
-        Object.assign(room, {groupGame,map:input.map, limit:input.limit, party:input.party === true, groupPractice:input.groupPractice ?? room.groupPractice, roundCount});
+        Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true, groupPractice:input.groupPractice ?? room.groupPractice, roundCount});
         room.players.forEach(member => { member.ready = false; });
       } else if (action === 'avatar') {
         const available = avatars.filter(avatar => !room.players.some(member => member !== player && member.avatar === avatar));

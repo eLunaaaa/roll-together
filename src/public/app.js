@@ -3,6 +3,8 @@
  * 서버 API로 받은 방 상태를 화면에 반영하고, 카메라와 주사위 연출은 각 브라우저에서 처리한다.
  * 금화 지갑·상점 선택·왕관 교환은 서버 응답으로 갱신한다. 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
  */
+import {minigamePositions} from '/minigames/selection.js';
+import {mountRoulette} from '/minigames/roulette.js';
 import {crownPrice,finishGold,shopPosition,items} from '/economy.js';
 import { roundOptions, rollTiming, movementStart, rollDuration } from '/series.js';
 import { arenas } from '/arenas.js';
@@ -249,7 +251,7 @@ function syncDiceInput(force=false) {
   const frame=document.createElement('iframe');
   frame.title='1인칭 주사위 입력';
   frame.allow='camera';
-  const query=new URLSearchParams({map:room.map,avatar:self.avatar,position:String(self.position)});
+  const query=new URLSearchParams({map:room.map,avatar:self.avatar,position:String(self.position),minigames:String(room.groupPractice)});
   frame.src='/dice-input?'+query;
   diceDialog.append(frame);
   diceDialog.showModal();
@@ -446,9 +448,8 @@ function lobby() {
             <button type="button" data-round-step="1" aria-label="판수 늘리기" ${room.roundCount === roundOptions.at(-1) ? 'disabled' : ''}>+</button>
           </div></div>
         </div>
-        <label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}>첫 바퀴 뒤 미니게임</label>
-        <label>미니게임 종목<select name="groupGame">${games.map(game =>
-          `<option value="${game.id}" ${game.id === (room.groupGame ?? 'flag-call') ? 'selected' : ''}>${game.title}</option>`).join('')}</select></label>
+        <label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}>미니게임 칸 사용</label>
+        <p class="muted">4·7·10번 칸에 도착하면 전원이 미니게임에 참가해요. 최근 게임은 덜 나오도록 무작위로 골라요.</p>
         <label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}>파티 미션</label>
         <button class="primary">캐릭터 고르기</button>
       </form>` : `
@@ -481,7 +482,7 @@ function syncBoardScene(animated) {
   }
   if (!container || !board3d || webglUnavailable) return;
   try {
-    boardScene ??= board3d.createBoardScene(room.map,profile.name);
+    boardScene ??= board3d.createBoardScene(room.map,profile.name,room.groupPractice);
     boardScene.attach(container);
     boardScene.update(room,animated);
   } catch {
@@ -506,11 +507,11 @@ function board() {
   const tossing = presentation && !presentation.revealed;
   displayedRoll = roll?.serial ?? 0;
   const current = room.players[room.turn];
-  const title = presentation ? escape(roll.name) + '님의 주사위'
+  const title = room.phase==='roulette'&&!presentation ? '미니게임!' : presentation ? escape(roll.name) + '님의 주사위'
     : current.name === profile.name ? '내 차례' : escape(current.name) + '님 차례';
   const tiles = route.map(([x,y],i) => {
     const finish = i === route.length-1;
-    return `<div class="tile ${finish ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : i===shopPosition ? '상점' : i+1}</span></div>`;
+    return `<div class="tile ${finish ? 'finish' : minigamePositions.includes(i)&&room.groupPractice ? 'minigame-tile' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : i===shopPosition ? '상점' : minigamePositions.includes(i)&&room.groupPractice ? '게임' : i+1}</span></div>`;
   });
   const pawns = room.players.map((player,i) => {
     const [x,y] = route[player.position];
@@ -606,7 +607,34 @@ function groupKey() { return [room.code,room.round,room.minigame.serial].join('-
  * null} 현재 iframe 또는 null.
  */
 function groupFrame() { return app.querySelector('#group-practice iframe'); }
-let controlGuide;
+let controlGuide, roulette;
+/**
+ * 보드와 3D 캔버스를 유지한 채 자동 추첨 모달을 연다.
+ * 같은 추첨의 폴링은 시각만 갱신하며, 새로고침 복귀 시에는 배경 보드를 먼저 만든다.
+ */
+function updateRoulette(){
+  const key=groupKey();
+  if(roulette?.key!==key){
+    roulette?.dispose();controlGuide?.dispose();controlGuide=undefined;
+    // 보드 장면 객체는 재사용한다. 연출 종료 시 배경의 주사위/차례 UI만 최신 상태로 맞춘다.
+    app.innerHTML=header()+board();
+    if(localStream)app.querySelector('#camera-preview')?.append(camera);
+    syncBoardScene(null);
+    const dialog=document.createElement('dialog');
+    dialog.className='roulette-dialog';
+    dialog.setAttribute('aria-labelledby','roulette-title');
+    dialog.setAttribute('tabindex','-1');
+    // 서버가 자동으로 다음 단계로 보내므로 Esc로 결과 연출만 건너뛰지 못하게 한다.
+    dialog.addEventListener('cancel',event=>event.preventDefault());
+    document.body.append(dialog);
+    const reel=mountRoulette(dialog,room.draw,room.players.length);
+    dialog.showModal();
+    roulette={key,update:reel.update,
+      /** 단계가 바뀌면 타이머·모달을 함께 해제해 배경 입력 잠금이 남지 않게 한다. */
+      dispose(){reel.dispose();dialog.close();dialog.remove();},
+    };
+  }else roulette.update(room.draw);
+}
 /**
  * 참가 인원이 고정된 단체 종목에서 이름별 행을 한 번 만들고 서버가 보낸 상태만 반영한다.
  * @param {HTMLUListElement} list 해당 연습 종목의 참가자 목록. 새 종목에서는 빈 요소를 받는다.
@@ -643,7 +671,7 @@ function updateGroup() {
     controlGuide?.dispose();
     const avatar = room.players.find(p => p.name === profile.name).avatar;
     const peers = room.players.filter(p => p.name !== profile.name).map(p => p.avatar).join(',');
-    const query = new URLSearchParams(intro ? {practice:'1',avatar,map:room.map,position:'0'} : {id:avatar,game:minigame.game,peers});
+    const query = new URLSearchParams(intro ? {practice:'1',avatar,map:room.map,position:'0',minigames:String(room.groupPractice)} : {id:avatar,game:minigame.game,peers});
     const src = (intro ? '/dice-input?' : '/practice?') + escape(query.toString());
     app.innerHTML = header() + `<main class="room game-guide" id="group-practice" data-key="${key}">
       <div class="guide-heading"><div><p class="guide-kicker"></p><h1>${escape(guide?.title ?? '미니게임')}</h1></div></div>
@@ -714,7 +742,7 @@ function sceneKey() {
   if (!profile) return 'auth';
   if (!room) return 'dashboard';
   const moving = presentation || (activeRound === room.code+':'+room.round && (room.roll?.serial ?? 0) > displayedRoll);
-  return [room.code,room.round,moving ? 'game' : room.phase].join(':');
+  return [room.code,room.round,moving || room.phase==='roulette' ? 'game' : room.phase].join(':');
 }
 /**
  * 장면이 달라질 때 원형 전환을 한 번 실행한다. 폴링 중 새 상태가 오면 가린 시점의 최신 상태를 그린다.
@@ -775,6 +803,8 @@ function renderScreen() {
   if (room?.phase === 'finished' && !presentation) resultsRoom = roundKey;
   if (!diceTurnKey()) closeDiceInput();
   if (localStream && !presentation && ['practice','minigame','finished'].includes(room?.phase)) stopCamera();
+  if(!presentation && room?.phase==='roulette'){updateRoulette();return;}
+  roulette?.dispose();roulette=undefined;
   if (!presentation && ['practice','minigame'].includes(room?.phase)) {
     updateGroup();
     return;
@@ -893,7 +923,7 @@ app.addEventListener('submit', event => {
       case 'friend': profile = await api('friends', fields); break;
       case 'join': return openRoom(await api(`rooms/${fields.code.toUpperCase()}/join`, {}));
       case 'options':
-        room = await act('options', {map:fields.map, limit:Number(fields.limit), roundCount:Number(fields.roundCount), party:fields.party === 'on', groupGame:fields.groupGame, groupPractice:fields.groupPractice === 'on'});
+        room = await act('options', {map:fields.map, limit:Number(fields.limit), roundCount:Number(fields.roundCount), party:fields.party === 'on', groupPractice:fields.groupPractice === 'on'});
         step = 'avatar';
         break;
     }

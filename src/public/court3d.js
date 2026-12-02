@@ -6,6 +6,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {createShop} from './shop3d.js';
+import {minigamePositions} from './minigames/selection.js';
 import {shopPosition} from './economy.js';
 import { arenas } from './arenas.js';
 
@@ -54,11 +55,11 @@ export function addLabels(scene, labels, faceUp) {
   const ctx = canvas.getContext('2d');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const parts = labels.map(({text,x,y,z,width,height},i) => {
+  const parts = labels.map(({text,x,y,z,width,height,color},i) => {
     const column = i % columns, row = Math.floor(i / columns);
     const cx = (column + .5) * cell, cy = (row + .5) * cell;
     if (faceUp) {
-      ctx.fillStyle = '#fff0d5';
+      ctx.fillStyle = color ?? '#fff0d5';
       ctx.beginPath();
       ctx.roundRect(cx-57,cy-37,114,74,20);
       ctx.fill();
@@ -157,9 +158,10 @@ function releaseAssets(roots) {
  * 보드를 조립하고 3D 발판과 비동기 텍스처 로딩 결과를 제공한다.
  * @param {T.Scene} scene 연결할 장면.
  * @param {string} id arenas에 등록된 경기장 ID.
+ * @param {boolean} [minigames=true] 미니게임 칸 표시 여부.
  * @returns {{points:T.Vector3[],ready:Promise<boolean>,update:Function,dispose:Function}} 보드 좌표, NPC 프레임 갱신과 자원 수명.
  */
-export function buildArena(scene,id) {
+export function buildArena(scene,id,minigames=true) {
   const points = arenas[id].route.map(arenaPoint);
   const pieces = layout(fields[id],points);
   const shop=createShop(scene,points[shopPosition],id);
@@ -175,7 +177,8 @@ export function buildArena(scene,id) {
     temporary.add(tile);
   }
   addLabels(scene,points.map((point,index) => ({
-    text:index===0?'출발':index===points.length-1?'결승':index===shopPosition?'상점':String(index+1),
+    text:index===0?'출발':index===points.length-1?'결승':index===shopPosition?'상점':minigames&&minigamePositions.includes(index)?'게임':String(index+1),
+    color:minigames&&minigamePositions.includes(index)?'#dccbff':undefined,
     x:point.x,y:.307,z:point.z+.34,width:.57,height:.57,
   })),true);
 

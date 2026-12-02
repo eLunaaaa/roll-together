@@ -1,7 +1,7 @@
 /**
  * 주사위 입력 iframe. 양손 3D 연출과 교체 가능한 인식 세션을 연결한다.
  * 실전에서는 완료를 한 번만 부모에 보내고, practice=1에서는 서버 요청 없이 던지기 연출과 재시작만 처리한다.
- * 부모가 굴리기를 요청하면 서버가 차례와 중복 여부를 검증한다.
+ * 부모가 굴리기를 요청하면 서버가 차례와 중복 여부를 검증한다. 미니게임 칸 표시는 방 옵션을 따른다.
  */
 import { createDiceRecognizer } from './dice-gesture.js';
 import { createDiceInputSession } from './dice-input-session.js';
@@ -22,7 +22,7 @@ const position=Math.max(0,Math.min(11,Number(query.get('position'))||0));
 const progress=document.querySelector('#dice-progress');
 let scene;
 try {
-  scene=createDiceView(document.querySelector('#dice-view'),{map,avatar,position});
+  scene=createDiceView(document.querySelector('#dice-view'),{map,avatar,position,minigames:query.get('minigames')!=='false'});
 } catch {
   progress.textContent='3D 화면을 열지 못했어요. 카메라나 버튼으로 던질 수 있어요.';
 }

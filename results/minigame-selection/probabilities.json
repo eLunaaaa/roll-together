@@ -1,0 +1,189 @@
+{
+  "kind": "규칙에서 계산한 이론 확률 (표본 측정 아님)",
+  "initial": [
+    {
+      "id": "flag-call",
+      "title": "깃발 신호소",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "crystal-mine",
+      "title": "교대 채굴장",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "quick-catch",
+      "title": "찌를 봐!",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "pose-photo",
+      "title": "포즈 사진관",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "tilt-putt",
+      "title": "어깨 퍼팅",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "meteor-run",
+      "title": "우주 운석 피하기",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "rhythm-chop",
+      "title": "리듬 도마",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "balance-stack",
+      "title": "흔들흔들 탑 쌓기",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "hide-seek",
+      "title": "어디 숨었게?",
+      "weight": 1000,
+      "probability": 0.1
+    },
+    {
+      "id": "snow-fight",
+      "title": "눈덩이 한 방!",
+      "weight": 1000,
+      "probability": 0.1
+    }
+  ],
+  "afterFirstFlag": [
+    {
+      "id": "flag-call",
+      "title": "깃발 신호소",
+      "weight": 100,
+      "probability": 0.01098901098901099
+    },
+    {
+      "id": "crystal-mine",
+      "title": "교대 채굴장",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "quick-catch",
+      "title": "찌를 봐!",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "pose-photo",
+      "title": "포즈 사진관",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "tilt-putt",
+      "title": "어깨 퍼팅",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "meteor-run",
+      "title": "우주 운석 피하기",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "rhythm-chop",
+      "title": "리듬 도마",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "balance-stack",
+      "title": "흔들흔들 탑 쌓기",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "hide-seek",
+      "title": "어디 숨었게?",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    },
+    {
+      "id": "snow-fight",
+      "title": "눈덩이 한 방!",
+      "weight": 1000,
+      "probability": 0.10989010989010989
+    }
+  ],
+  "afterThreeDifferent": [
+    {
+      "id": "flag-call",
+      "title": "깃발 신호소",
+      "weight": 400,
+      "probability": 0.05161290322580645
+    },
+    {
+      "id": "crystal-mine",
+      "title": "교대 채굴장",
+      "weight": 250,
+      "probability": 0.03225806451612903
+    },
+    {
+      "id": "quick-catch",
+      "title": "찌를 봐!",
+      "weight": 100,
+      "probability": 0.012903225806451613
+    },
+    {
+      "id": "pose-photo",
+      "title": "포즈 사진관",
+      "weight": 1000,
+      "probability": 0.12903225806451613
+    },
+    {
+      "id": "tilt-putt",
+      "title": "어깨 퍼팅",
+      "weight": 1000,
+      "probability": 0.12903225806451613
+    },
+    {
+      "id": "meteor-run",
+      "title": "우주 운석 피하기",
+      "weight": 1000,
+      "probability": 0.12903225806451613
+    },
+    {
+      "id": "rhythm-chop",
+      "title": "리듬 도마",
+      "weight": 1000,
+      "probability": 0.12903225806451613
+    },
+    {
+      "id": "balance-stack",
+      "title": "흔들흔들 탑 쌓기",
+      "weight": 1000,
+      "probability": 0.12903225806451613
+    },
+    {
+      "id": "hide-seek",
+      "title": "어디 숨었게?",
+      "weight": 1000,
+      "probability": 0.12903225806451613
+    },
+    {
+      "id": "snow-fight",
+      "title": "눈덩이 한 방!",
+      "weight": 1000,
+      "probability": 0.12903225806451613
+    }
+  ]
+}

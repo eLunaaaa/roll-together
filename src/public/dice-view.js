@@ -1,6 +1,6 @@
 /**
  * 주사위 입력창의 1인칭 3D 화면. 현재 보드 위치에서 양손과 들고 있는 주사위를 그린다.
- * 입력 높이로 손을 함께 움직이고, iframe 종료 시 렌더러와 경기장 자원을 해제한다.
+ * 방 옵션에 따라 미니게임 칸을 표시하고 입력 높이로 손을 함께 움직이고, iframe 종료 시 렌더러와 경기장 자원을 해제한다.
  */
 import * as T from 'three';
 import { makeDie } from './board3d.js';
@@ -10,10 +10,10 @@ import { champions } from './characters.js';
 /**
  * 카메라 앞의 손과 주사위, 배경 보드를 만든다.
  * @param {HTMLElement} container 캔버스를 붙일 영역.
- * @param {{map:string,avatar:string,position:number}} options 방의 맵·캐릭터·보드 위치.
+ * @param {{map:string,avatar:string,position:number,minigames?:boolean}} options 방의 맵·캐릭터·위치·미니게임 칸 사용 여부.
  * @returns {{setHeight:Function,throwPreview:Function,reset:Function,dispose:Function}} 손 높이·연습 던지기·초기화·자원 해제 API.
  */
-export function createDiceView(container,{map,avatar,position}) {
+export function createDiceView(container,{map,avatar,position,minigames=true}) {
   const renderer = new T.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -23,7 +23,7 @@ export function createDiceView(container,{map,avatar,position}) {
   const light = new T.DirectionalLight(0xfff3df,2);
   light.position.set(-3,7,5);
   scene.add(light);
-  const arena = buildArena(scene,map);
+  const arena = buildArena(scene,map,minigames);
   const start = arena.points[Math.min(position,arena.points.length-1)];
   const camera = new T.PerspectiveCamera(56,1,.05,50);
   camera.position.copy(start).add(new T.Vector3(0,1.1,1.1));

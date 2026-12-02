@@ -626,3 +626,20 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 @media(min-width:851px){.game-grid{grid-template-columns:minmax(0,2.6fr) minmax(290px,1fr)}.dice-panel{padding:20px}}
 
 .asset-credit{display:block;margin-top:14px;font-size:10px;color:#776c80}.asset-credit a{color:inherit}
+
+/* 미니게임 칸과 서버 결과를 표시하는 슬롯 릴. 이름만 움직이고 판정은 서버가 담당한다. */
+.tile.minigame-tile{background:#d9c6ff;border-color:#8e69d1;box-shadow:0 4px #9875c7}
+.roulette-dialog{text-align:center;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:24px;border:2px solid #ded3f1;border-radius:26px;background:#faf7ff;color:#302345;box-shadow:0 18px 64px #21133455;overflow:auto;animation:roulette-popup .24s ease-out}
+.roulette-dialog::backdrop{background:#20132f45}
+.roulette-dialog h2{font-size:clamp(23px,4vw,32px);margin:10px 0 18px;letter-spacing:-.05em}
+.roulette-dialog .roulette-trigger{font-size:12px;line-height:1.6}
+@keyframes roulette-popup{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+.roulette-machine{padding:24px;border:3px solid #d3b16d;border-radius:30px;background:#352854;box-shadow:0 9px 0 #201535,0 16px 40px #30204d22}
+.roulette-lights{color:#ffd785;letter-spacing:10px;font-size:17px;padding:0 0 20px;white-space:nowrap;overflow:hidden}
+.roulette-window{height:96px;overflow:hidden;background:#fffdf7;border-radius:16px;border:3px solid #dbc5ef;box-sizing:content-box}
+.roulette-reel{will-change:transform}
+.roulette-reel>div{height:96px;display:flex;align-items:center;justify-content:center;font-size:clamp(21px,4vw,34px);font-weight:900;letter-spacing:-.04em;color:#33204d;padding:0 10px}
+.roulette-status{color:#e5d9fa;margin-top:22px;min-height:26px;font-weight:750}
+.roulette-machine.is-selected{border-color:#ffe5a2}.roulette-machine.is-selected .roulette-status{color:#ffde88}
+.roulette-footnote{margin-top:20px;color:#746884;font-size:14px}
+@media(max-width:500px){.roulette-dialog{padding:16px}.roulette-machine{padding:16px}.roulette-lights{letter-spacing:6px}.roulette-trigger{font-size:12px}}

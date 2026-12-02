@@ -127,10 +127,11 @@ export function makeDie(scene) {
 /**
  * 경기장, 카메라, 말 렌더 루프를 만든다. 클라이언트에서는 서버가 정한 눈금과 위치를 받아 연출한다.
  * @param {string} map 경기장 ID.
+ * @param {boolean} [minigames=true] 미니게임 칸 표시 여부.
  * @param {string} viewer 이 화면을 보는 플레이어 이름.
  * @returns {{attach:Function,update:Function,dispose:Function}} 캔버스 연결, 상태 반영, 자원 해제 API.
  */
-export function createBoardScene(map, viewer) {
+export function createBoardScene(map, viewer, minigames=true) {
   const meadow = map === 'meadow';
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false});
   const canvas = renderer.domElement;
@@ -160,7 +161,7 @@ export function createBoardScene(map, viewer) {
   const sun = new T.DirectionalLight(0xfff3d5,2);
   sun.position.set(-4,8,5);
   scene.add(sun);
-  const arena = buildArena(scene,map);
+  const arena = buildArena(scene,map,minigames);
   const {points} = arena;
   const die = makeDie(scene);
   die.model.visible = false;
