@@ -1,6 +1,6 @@
 /**
  * 서버 방 상태를 받아 3D 보드와 시상대를 그린다.
- * 보드에서는 주사위 회전, 말의 경로 이동, 내 시점과 다른 참가자 관전을 처리한다. 화면이 바뀌면 렌더러를 정리한다.
+ * 보드에서는 주사위 회전, 말의 경로 이동, 내 시점, 상점 방문자 관전과 상점 이후의 연속 이동을 처리한다. 화면이 바뀌면 렌더러를 정리한다.
  */
 import * as T from 'three';
 import { champions, portraitUrl } from './characters.js';
@@ -147,6 +147,8 @@ export function createBoardScene(map, viewer) {
   const camera = new T.OrthographicCamera(-7,7,4,-4,.1,60);
   const cameraOffset = new T.Vector3(3.9,7.4,9);
   const cameraTarget = new T.Vector3();
+  const orbitOffset=new T.Vector3(), orbitAxis=new T.Vector3(0,1,0);
+  let shopAngle=0;
   const projected = new T.Vector3();
   const overlay = document.createElement('div');
   overlay.className = 'board-overlay';
@@ -185,17 +187,19 @@ export function createBoardScene(map, viewer) {
   // 프레임마다 눈금 공개와 말 이동을 같은 경과 시간에서 계산한다. 완주한 사용자는 현재 차례를 관전한다.
   renderer.setAnimationLoop(time => {
     if (!state || !canvas.isConnected || renderer.getContext().isContextLost()) return;
+    arena.update(reduceMotion.matches?0:time);
     const delta = lastFrame == null ? 0 : Math.min((time-lastFrame)/1000, .1);
     const elapsed = Math.max(0,time-started);
-    const walkingEnd = pending ? movementStart+(pending.to-pending.from)*stepDuration : 0;
+    const walkStart = pending?.continuation ? 0 : movementStart;
+    const walkingEnd = pending ? walkStart+(pending.to-pending.from)*stepDuration : 0;
     const following = pending && elapsed < (reduceMotion.matches ? rollTiming.reveal : walkingEnd+focusHold);
     const viewerFinished = state.players.find(player => player.name === viewer)?.position === points.length-1;
-    const actor = following ? pending.name : viewerFinished ? state.players[state.turn].name : viewer;
+    const actor = following ? pending.name : state.phase==='shop' ? state.shop.name : viewerFinished ? state.players[state.turn].name : viewer;
     const landed = die.orientations.get(state.roll?.value ?? 1);
     for (const [index,player] of state.players.entries()) {
       const pawn = pawns.get(player.name);
       const travelling = !reduceMotion.matches && pending?.name === player.name && elapsed < walkingEnd;
-      const step = travelling ? Math.max(0,elapsed-movementStart)/stepDuration + pending.from : player.position;
+      const step = travelling ? Math.max(0,elapsed-walkStart)/stepDuration + pending.from : player.position;
       const current = Math.floor(step);
       const fraction = step-current;
       const destination = points[Math.min(current+1, points.length-1)];
@@ -205,12 +209,12 @@ export function createBoardScene(map, viewer) {
       pawn.model.position.z += (index < (crowd ? 4 : 2) ? -1 : 1) * (crowd ? .28 : .33);
       if (pawn.animation) {
         // 같은 서버 연출 시각에서 팔 자세와 주사위 이탈 위치를 계산한다.
-        if (travelling && elapsed < movementStart) {
+        if (travelling && elapsed < walkStart) {
           pawn.animation.play('Throw',pawn.throwSerial !== pending.serial);
           pawn.throwSerial = pending.serial;
           pawn.animation.seek(elapsed/1000);
         } else {
-          const moving = travelling && elapsed >= movementStart;
+          const moving = travelling && elapsed >= walkStart;
           pawn.animation.play(moving ? (pending.to-pending.from>=4?'Run':'Walk') : 'Standing');
           pawn.animation.update(reduceMotion.matches ? 0 : delta*(moving ? 1.8 : 1));
         }
@@ -228,7 +232,11 @@ export function createBoardScene(map, viewer) {
       // 시점은 높이를 고정해 캐릭터의 걸음에 맞춰 흔들리지 않게 한다.
       const blend = lastFrame == null || reduceMotion.matches ? 1 : 1-Math.exp(-Math.min(time-lastFrame,100)/165);
       cameraTarget.lerp(target,blend);
-      camera.position.copy(cameraTarget).add(cameraOffset);
+      // 남쪽에 놓인 눈꽃 상점에서는 앞쪽으로 돌아 NPC 얼굴과 선택 장면을 보여준다.
+      const desiredAngle=meadow && state.phase==='shop' && (!following || elapsed>=walkingEnd)?Math.PI:0;
+      shopAngle+=(desiredAngle-shopAngle)*blend;
+      orbitOffset.copy(cameraOffset).applyAxisAngle(orbitAxis,shopAngle);
+      camera.position.copy(cameraTarget).add(orbitOffset);
       camera.lookAt(cameraTarget);
       camera.updateMatrixWorld();
       if (focusName !== actor) {
@@ -238,7 +246,7 @@ export function createBoardScene(map, viewer) {
     }
     lastFrame = time;
 
-    die.model.visible = Boolean(following && focus && elapsed < movementStart);
+    die.model.visible = Boolean(following && focus && elapsed < walkStart);
     if (die.model.visible) {
       const avatar = actorPawn.animation;
       const model = avatar?.model || actorPawn.model;

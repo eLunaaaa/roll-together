@@ -1,9 +1,10 @@
 /**
  * Roll Together 브라우저 진입점. 계정, 대기실, 보드, 단체 미니게임과 순위 화면을 관리한다.
  * 서버 API로 받은 방 상태를 화면에 반영하고, 카메라와 주사위 연출은 각 브라우저에서 처리한다.
- * 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
+ * 금화 지갑·상점 선택·왕관 교환은 서버 응답으로 갱신한다. 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
  */
-import { roundOptions, starsByPlace, rollTiming, movementStart, rollDuration } from '/series.js';
+import {crownPrice,finishGold,shopPosition,items} from '/economy.js';
+import { roundOptions, rollTiming, movementStart, rollDuration } from '/series.js';
 import { arenas } from '/arenas.js';
 import { champions, characters, portraitUrl, maxPlayers } from '/characters.js';
 import { games, getGameGuide } from '/minigames/registry.js';
@@ -242,6 +243,8 @@ function syncDiceInput(force=false) {
   if (diceInput) closeDiceInput();
   if (!key || (!force && dismissedDiceTurn===key)) return;
   const self=room.players.find(player=>player.name===profile.name);
+  // 아이템을 갖고 있으면 사용 여부를 고를 시간을 주고 '주사위 들기'로 입력창을 연다.
+  if(!force && self.inventory.length && !self.nextItem)return;
   diceInput={key,code:room.code,round:room.round,serial:room.roll?.serial??0};
   const frame=document.createElement('iframe');
   frame.title='1인칭 주사위 입력';
@@ -295,7 +298,7 @@ function resetPresentation() {
  * @returns {string} 주사위 결과 또는 라운드 시작 안내 HTML.
  */
 function rollText(roll) {
-  return roll ? `${escape(roll.name)} · <b>${roll.value}</b>칸` : `결승까지 ${arenas[room.map].route.length - 1}칸`;
+  return roll ? `${escape(roll.name)} · <b>${roll.total ?? roll.value}</b>칸${roll.bonus ? ` (${roll.value} + ${roll.bonus})` : ''}` : `결승까지 ${arenas[room.map].route.length - 1}칸`;
 }
 /**
  * 눈금 공개와 화면 전환을 보드 연출 시간에 맞춘다. 연출 중에는 다음 주사위 입력이 잠긴다.
@@ -304,9 +307,9 @@ function rollText(roll) {
 function presentRoll(roll) {
   resetPresentation();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const state = {revealed:reduced};
+  const state = {revealed:reduced || roll.continuation};
   presentation = state;
-  if (!reduced) revealTimer = setTimeout(() => {
+  if (!reduced && !roll.continuation) revealTimer = setTimeout(() => {
     if (presentation !== state) return;
     state.revealed = true;
     const face = app.querySelector('[data-roll-face]');
@@ -507,7 +510,7 @@ function board() {
     : current.name === profile.name ? '내 차례' : escape(current.name) + '님 차례';
   const tiles = route.map(([x,y],i) => {
     const finish = i === route.length-1;
-    return `<div class="tile ${finish ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : i+1}</span></div>`;
+    return `<div class="tile ${finish ? 'finish' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : i===shopPosition ? '상점' : i+1}</span></div>`;
   });
   const pawns = room.players.map((player,i) => {
     const [x,y] = route[player.position];
@@ -516,19 +519,36 @@ function board() {
   const standings = room.players.map(player => {
     const position = presentation && roll.name === player.name ? roll.from : player.position;
     const place = position === route.length-1 ? (room.ranking.indexOf(player.name)+1)+'위 · 도착' : (position+1)+'번 칸';
-    return `<li><span>${portrait(player.avatar)} <b>${escape(player.name)}</b></span><small>${place}</small></li>`;
+    return `<li><span>${portrait(player.avatar)} <b>${escape(player.name)}</b></span><small>${place}<br><span class="gold-icon" aria-label="금화"></span> ${player.gold} · 👑 ${player.crowns}</small></li>`;
   });
   return `<main class="room">
     <div class="room-heading game-heading"><div><p class="crumb">${arenas[room.map].name} · ${room.round}/${room.roundCount}판</p><h1>${title}</h1></div></div>
     <div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${arenas[room.map].name} 보드">
       <div class="track">${tiles.join('')}${pawns.join('')}</div></section>
     <aside class="panel dice-panel" aria-label="주사위와 참가자">
-      <div class="roll-controls">
+      ${room.phase==='shop'&&!presentation?economyPanel():''}<div class="roll-controls">
         <div data-roll-face class="${tossing ? 'rolling' : ''}" style="--toss:${rollTiming.toss}ms">${die(tossing ? 5 : roll?.value ?? 1)}</div>
         <p data-roll-status role="status">${tossing ? '굴리는 중…' : rollText(roll)}</p>
         <button class="primary" data-action="roll" ${current.name === profile.name && !presentation && room.phase === 'game' ? '' : 'disabled'}>${presentation ? '이동 중' : current.name === profile.name ? '주사위 들기' : '상대 차례'}</button>
       </div>
-      <ul class="people board-players">${standings.join('')}</ul>${cameraPanel()}</aside></div></main>`;
+      ${room.phase==='shop'&&!presentation?'':economyPanel()}<ul class="people board-players">${standings.join('')}</ul>${cameraPanel()}</aside></div></main>`;
+}
+/**
+ * 보드의 금화·아이템과 상점 방문 UI를 만든다. 구매·사용·통과는 서버 검증 이후에만 반영한다.
+ * @returns {string} 내 지갑과 현재 방문자의 상점 선택 HTML.
+ */
+function economyPanel(){
+  const self=room.players.find(p=>p.name===profile.name);
+  const shop=room.shop;
+  const reward=room.minigame?.members.find(p=>p.name===self.name)?.gold;
+  const canUse=room.phase==='game' && room.players[room.turn]===self && !presentation && !self.nextItem;
+  const inventory=self.inventory.map(id=>items.find(item=>item.id===id));
+  const walletMarkup=`<section class="wallet-panel"><h3>내 주머니 <span><span class="gold-icon" aria-label="금화"></span> ${self.gold} · 👑 ${self.crowns}</span></h3>
+    <p class="muted">${self.nextItem?`${items.find(i=>i.id===self.nextItem).name} 준비됨`:'아이템은 내 차례에 주사위를 들기 전에 써요.'}</p>
+    ${reward!==undefined?`<p class="reward-note">이번 미니게임 +${reward} 금화</p>`:''}<div class="inventory">${inventory.length?inventory.map(item=>`<button data-action="useitem" data-value="${item.id}" title="${item.description}" ${canUse?'':'disabled'}>${item.name}</button>`).join(''):'<span class="muted">아이템이 없어요 · 최대 3개</span>'}</div></section>`;
+  const shopMarkup=`${room.phase==='shop' && !presentation ? `<section class="shop-panel" aria-label="까마귀 상점"><h2>까마귀 상점</h2><p>${shop.name===profile.name?'잠깐 들렀다 갈까요?':escape(shop.name)+'님이 상점을 보는 중이에요.'}</p><p class="muted">남은 이동 ${shop.to-shopPosition}칸 · 내 금화 <span class="gold-icon" aria-label="금화"></span> ${self.gold}</p>
+      ${shop.name===profile.name?shop.entered?`<div class="shop-items">${items.map(item=>`<button data-action="shopbuy" data-value="${item.id}" ${shop.purchased||self.gold<item.price||self.inventory.length>=3?'disabled':''}><strong>${item.name}<b><span class="gold-icon" aria-label="금화"></span> ${item.price}</b></strong><small>${item.description}</small></button>`).join('')}</div><p class="muted">${shop.purchased?'구매 완료! 다음 차례부터 쓸 수 있어요.':'한 번 들를 때 하나를 살 수 있어요.'}</p><button class="primary" data-action="shopcontinue">${shop.to===shopPosition?'차례 마치기':'남은 길 이동하기'}</button>`:`<div class="economy-actions"><button class="primary" data-action="shopenter">상점 들르기</button><button data-action="shopcontinue">그냥 지나가기</button></div>`:''}<small class="asset-credit"><a href="https://blendswap.com/blend/31727" target="_blank" rel="noopener noreferrer">Crow_rig · RazielNozac · CC-BY</a></small></section>`:''}`;
+  return shopMarkup+walletMarkup;
 }
 /**
  * 순위 화면에서 3D 시상대를 연결한다. WebGL 초기화에 실패하면 기존 HTML 시상대를 사용한다.
@@ -544,28 +564,35 @@ function syncPodium() {
   } catch { /* Keep the illustrated podium if WebGL is unavailable. */ }
 }
 /**
- * 판 종료 직후에는 시상대를, 확인을 누른 뒤에는 해당 판과 누적 순위를 만든다.
+ * 판 종료 직후에는 시상대를, 확인 뒤에는 수동 왕관 교환과 누적 순위를 만든다.
+ * 전원 교환 완료 후 다음 판을 허용하고 마지막 판의 우승자를 표시한다.
  * @returns {string} 게임 결과 화면 HTML.
  */
 function results() {
   const ranks = room.ranking.map(name => room.players.find(player => player.name === name));
   const final = room.round === room.roundCount;
-  const title = final ? '최종 순위' : '누적 순위';
+  const settled=room.players.every(p=>p.settlementReady);
+  const self=room.players.find(p=>p.name===profile.name);
+  const title = final && settled ? '최종 순위' : '왕관 교환';
   if (rankingOpened) {
     return `<main class="room results-screen"><p class="crumb">${room.round}/${room.roundCount}판 종료</p><h1>${title}</h1>
-      ${final ? `<p class="champion-announcement">${room.standings.filter(entry => entry.place === 1).map(entry => escape(entry.name)).join(' · ')} · ${room.standings.filter(entry => entry.place === 1).length > 1 ? '공동 우승' : '우승'}</p>` : ''}
+      ${final && settled ? `<p class="champion-announcement">${room.standings.filter(entry => entry.place === 1).map(entry => escape(entry.name)).join(' · ')} · ${room.standings.filter(entry => entry.place === 1).length > 1 ? '공동 우승' : '우승'}</p>` : ''}
+      <section class="panel exchange-panel"><h2><span>내 금화 <span class="gold-icon" aria-label="금화"></span> ${self.gold}</span><span>왕관 👑 ${self.crowns}</span></h2>
+      <p>금화 ${crownPrice}개로 왕관 1개를 살 수 있어요.${final?' 마지막 교환이에요. 남은 금화는 최종 순위에 반영되지 않아요.':' 남긴 금화와 아이템은 다음 판에도 쓸 수 있어요.'}</p>
+      ${!self.settlementReady ? `<div class="economy-actions"><button data-action="exchange" data-value="1" ${self.gold<crownPrice?'disabled':''}>왕관 1개 교환</button><button data-action="exchange" data-value="${Math.floor(self.gold/crownPrice)}" ${self.gold<crownPrice?'disabled':''}>모두 교환 (${Math.floor(self.gold/crownPrice)}개)</button><button class="primary" data-action="settle">${final?(self.gold>=crownPrice?'금화 남기고 교환 마치기':'교환 마치기'):'이대로 준비 완료'}</button></div>`:`<p class="muted">${settled?'모두 교환을 마쳤어요.':'교환을 마쳤어요. 다른 친구들을 기다리는 중이에요.'}</p>`}
+      <p class="muted">${room.players.filter(p=>p.settlementReady).length}/${room.players.length}명 완료 · 왕관 수가 같으면 공동 순위예요.</p></section>
       <div class="dashboard-grid score-grid">
-        <section class="panel"><h2>${room.round}판 순위</h2><ol class="final-ranking">${ranks.map((player,index) => `<li><strong>${index+1}위</strong>${portrait(player.avatar)}<span>${escape(player.name)}</span><b>+${starsByPlace[index] ?? 0} ★</b></li>`).join('')}</ol></section>
-        <section class="panel"><h2>${title}</h2><ol class="final-ranking">${room.standings.map(entry => `<li><strong>${entry.place}위</strong>${portrait(room.players.find(player => player.name === entry.name).avatar)}<span>${escape(entry.name)}${entry.name === profile.name ? ' (나)' : ''}</span><b>${entry.stars} ★</b></li>`).join('')}</ol><p class="muted">별이 같으면 1위 횟수로 순위를 정해요.</p></section>
+        <section class="panel"><h2>${room.round}판 도착 순위</h2><ol class="final-ranking">${ranks.map((player,index) => `<li><strong>${index+1}위</strong>${portrait(player.avatar)}<span>${escape(player.name)}</span><b>+${finishGold[index] ?? 15} <span class="gold-icon" aria-label="금화"></span></b></li>`).join('')}</ol></section>
+        <section class="panel"><h2>${settled?'누적 순위':'교환 중 순위'}</h2><ol class="final-ranking">${room.standings.map(entry => `<li><strong>${entry.place}위</strong>${portrait(room.players.find(player => player.name === entry.name).avatar)}<span>${escape(entry.name)}${entry.name === profile.name ? ' (나)' : ''}<small><span class="gold-icon" aria-label="금화"></span> ${entry.gold}</small></span><b>${entry.crowns} 👑</b></li>`).join('')}</ol></section>
       </div>
-      ${final ? '<button class="primary" data-action="home">나가기</button>' : profile.name === room.host ? '<button class="primary" data-action="next">다음 판 시작</button>' : '<p>방장이 다음 판을 시작하면 이동해요.</p>'}</main>`;
+      ${final ? `<button class="primary" data-action="home" ${settled?'':'disabled'}>나가기</button>` : profile.name === room.host ? `<button class="primary" data-action="next" ${settled?'':'disabled'}>다음 판 시작</button>` : '<p>모두 준비되면 방장이 다음 판을 시작해요.</p>'}</main>`;
   }
   return `<main class="room results-screen"><div class="crumb">${room.round}/${room.roundCount}판 종료</div><h1>이번 판 순위</h1><div class="award-stage" data-podium><div class="podium ${ranks.length === 2 ? 'two-players' : ''}">${[1,0,2].filter(index => ranks[index]).map(index => {
     const player = ranks[index];
     return `<section class="podium-place place-${index+1}">${playPortrait(player)}<div class="podium-block">${index+1}위</div></section>`;
   }).join('')}</div></div><div class="award-recipients ${ranks.length === 2 ? 'two-players' : ''}">
-  ${[1,0,2].filter(index => ranks[index]).map(index => `<div><strong>${index+1}위 · ${escape(ranks[index].name)}</strong><span>+${starsByPlace[index]} ★</span></div>`).join('')}
-  </div><button class="primary" data-action="ranking">확인</button></main>`;
+  ${[1,0,2].filter(index => ranks[index]).map(index => `<div><strong>${index+1}위 · ${escape(ranks[index].name)}</strong><span>+${finishGold[index]} <span class="gold-icon" aria-label="금화"></span></span></div>`).join('')}
+  </div><button class="primary" data-action="ranking">왕관 교환 · 전체 순위</button></main>`;
 }
 let passedLocally = false;
 /**
@@ -767,7 +794,7 @@ function renderScreen() {
     transform:`translate(${(x-endX)*100}%, ${(y-endY)*100}%) translateY(${index % 2 && index < animated.to-animated.from ? -12 : 0}px)`
   }));
 
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) pawn?.animate(frames, {duration: rollTiming.step*(animated.to-animated.from), delay:movementStart, fill:'backwards'});
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) pawn?.animate(frames, {duration: rollTiming.step*(animated.to-animated.from), delay:animated.continuation?0:movementStart, fill:'backwards'});
 }
 /**
  * 서버 응답으로 현재 방을 전환하고 새로고침 복귀용 방 코드를 저장한다.
@@ -904,6 +931,18 @@ app.addEventListener('click', event => {
       case 'home': if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem(roomKey); history.replaceState(null,'',panelRoot); break;
       case 'logout': if (room?.phase === 'lobby') await act('leave', {}); await api('logout', {}); stopCamera(); profile = room = null; localStorage.removeItem(roomKey); break;
       case 'ranking': rankingOpened = true; break;
+      case 'exchange':
+      case 'settle': {
+        const self=room.players.find(p=>p.name===profile.name);
+        room=await act(action,{round:room.round,revision:self.walletRevision,count:Number(value)});
+        break;
+      }
+      case 'shopenter':
+      case 'shopbuy':
+      case 'shopcontinue':
+      case 'useitem':
+        room=await act(action,{round:room.round,serial:room.roll?.serial??0,item:value});
+        break;
       case 'next': room = await act('next', {round:room.round}); break;
       case 'refresh': profile = await api('profile'); break;
       case 'friend': profile = await api('friends', {target:value}); break;

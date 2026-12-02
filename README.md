@@ -259,3 +259,16 @@ macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 �
 | 판수 설정 | 증감 방향에 맞춰 숫자가 바뀌는 [Number stepper](https://designbookmark.com/motion#db-number-stepper) |
 | 캐릭터 준비 확정 | 요청 중에 진행 표시를 띄우고 응답으로 완료를 확인하는 [Loading to success](https://designbookmark.com/motion#db-loading-success) |
 | 연습 참가자 목록 | 준비한 사람의 체크가 그려지는 [Checkbox list](https://designbookmark.com/motion#db-checkbox-list) |
+
+## 금화·왕관과 까마귀 상점
+
+미니게임과 보드 도착 순위로 금화를 모아 아이템에 쓰거나 왕관으로 바꾼다. 1~5판이 끝나면 왕관이 가장 많은 사람이 우승한다. 금화 잔액은 최종 동점 판정에 사용하지 않는다.
+
+- 시작 금화 30개. 도착 1~8위 보상은 80·60·45·35·30·25·20·15개.
+- 미션형 완료 20개, 건너뛰기 0개. 서버 대결형은 점수 순위에 따라 30·20·10·5개.
+- 5번 칸을 지나면 상점에 들르거나 통과한다. 구매 후 남은 이동을 이어간다.
+- 아이템: 이동 +2칸(20개), 다음 눈금 3 고정(15개), 두 주사위 합산(30개). 방문당 1개 구매·최대 3개 보유·턴당 1개 사용.
+- 판 종료 시 **직접 100금화 → 1왕관 교환**. 금화를 남겨 다음 판에 써도 된다. 전원 교환을 마치면 방장이 다음 판을 시작한다. 마지막 판도 교환한 뒤 우승을 확정한다.
+- 수치는 [경제 규칙](src/public/economy.js), 흐름은 [Architecture.md](Architecture.md#금화왕관과-상점-2026-12-02)를 참고한다. 방 지갑은 메모리 상태이므로 서버 재시작 시 초기화된다.
+
+NPC는 [Crow_rig — RazielNozac, BlendSwap](https://blendswap.com/blend/31727), **CC-BY** 모델이다. 사용자가 제공한 원본을 보존했고 게임용 포즈 메시와 호환 재질로 변환했다. [출처와 변경 내역](src/assets/npc/crow/ATTRIBUTION.md)을 배포물에 함께 포함한다. 가판대는 프로젝트 자체 도형이다.

@@ -1,10 +1,12 @@
 /**
  * Kenney Platformer Kit의 지형과 소품으로 3D 보드를 조립한다.
- * 서버의 보드 경로를 그대로 쓰며 GLB가 도착하면 임시 발판을 텍스처 지형으로 교체한다.
+ * 서버의 보드 경로와 상점 칸을 그대로 쓰며 GLB가 도착하면 임시 발판을 텍스처 지형으로 교체한다.
  */
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {createShop} from './shop3d.js';
+import {shopPosition} from './economy.js';
 import { arenas } from './arenas.js';
 
 const fields = {
@@ -92,7 +94,12 @@ function layout(field,points) {
         width:2.12,height:.84,depth:2.12,angle:0});
     }
   }
-  for (const [name,x,z,width] of field.props) pieces.push({name,x,z,y:.06,width,angle:0});
+  // 상점 중심에서 가까운 소품을 빼 천막·NPC와 나무가 겹치지 않게 한다.
+  const shop=points[shopPosition];
+  const shopZ=shop.z+(shop.z>0?1.48:-1.48);
+  for (const [name,x,z,width] of field.props) {
+    if(Math.hypot(x-shop.x,z-shopZ)>1.9)pieces.push({name,x,z,y:.06,width,angle:0});
+  }
   points.forEach((point,index) => {
     if (index>0) {
       const previous=points[index-1];
@@ -150,11 +157,12 @@ function releaseAssets(roots) {
  * 보드를 조립하고 3D 발판과 비동기 텍스처 로딩 결과를 제공한다.
  * @param {T.Scene} scene 연결할 장면.
  * @param {string} id arenas에 등록된 경기장 ID.
- * @returns {{points:T.Vector3[],ready:Promise<boolean>,dispose:Function}} 보드 좌표와 자원 수명.
+ * @returns {{points:T.Vector3[],ready:Promise<boolean>,update:Function,dispose:Function}} 보드 좌표, NPC 프레임 갱신과 자원 수명.
  */
 export function buildArena(scene,id) {
   const points = arenas[id].route.map(arenaPoint);
   const pieces = layout(fields[id],points);
+  const shop=createShop(scene,points[shopPosition],id);
   const root = new T.Group();
   const temporary = new T.Group();
   scene.add(root,temporary);
@@ -167,7 +175,7 @@ export function buildArena(scene,id) {
     temporary.add(tile);
   }
   addLabels(scene,points.map((point,index) => ({
-    text:index===0?'출발':index===points.length-1?'결승':String(index+1),
+    text:index===0?'출발':index===points.length-1?'결승':index===shopPosition?'상점':String(index+1),
     x:point.x,y:.307,z:point.z+.34,width:.57,height:.57,
   })),true);
 
@@ -190,10 +198,11 @@ export function buildArena(scene,id) {
     return true;
   });
   return {
-    points,ready,
+    points,ready,update:shop.update,
     /** 화면이 바뀌는 경우 현재와 뒤늦게 도착하는 에셋을 해제한다. */
     dispose() {
       disposed=true;
+      shop.dispose();
       root.removeFromParent();
       if (temporary.parent) {
         temporary.removeFromParent();

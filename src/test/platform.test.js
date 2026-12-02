@@ -1,8 +1,9 @@
 /**
- * 독립 포트에서 서버를 실행해 HTTP로 계정, 8인 방, 단체 미니게임과 누적 점수를 확인한다.
+ * 독립 포트에서 서버를 실행해 HTTP로 계정, 8인 방, 단체 미니게임, 상점, 수동 왕관 교환과 다음 판의 지갑 유지를 확인한다.
  * 기본은 임시 SQLite를 쓰고, TEST_DATABASE_URL이 있으면 같은 흐름을 PostgreSQL에서 실행한다.
  */
 import assert from 'node:assert/strict';
+import {finishGold,items,crownPrice} from '../public/economy.js';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
@@ -124,7 +125,10 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   assert.ok(room.players.every(player => player.position === 0));
   await request(host,roomPath+'/miniready',{...intro,ready:true},409);
   await request(guest, roomPath+'/roll', {serial:0}, 409);
-  const totals = new Map(members.map(member => [member.name,0]));
+  const totals = new Map(members.map(member => [member.name,30]));
+  const crowns = new Map(members.map(member => [member.name,0]));
+  assert.ok(room.players.every(p=>p.gold===30 && p.crowns===0));
+  await request(host,roomPath+'/exchange',{round:1,revision:0,count:1},409);
   for (const round of [1,2]) {
     const finishOrder = [];
     let groupSessions = 0;
@@ -132,7 +136,46 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
       const player = players[room.turn];
       assert.ok(room.players[room.turn].position < 11, 'finished players no longer take turns');
       const serial = room.roll?.serial ?? 0;
+      const before=room.players[room.turn];
+      const item=round===2?before.inventory[0]:null;
+      if(item){
+        const token={round,serial,item};
+        const other=members.find(p=>p.name!==player.name);
+        await request(other,roomPath+'/useitem',token,409);
+        room=await request(player,roomPath+'/useitem',token);
+        assert.equal(room.players.find(p=>p.name===player.name).nextItem,item);
+        await request(player,roomPath+'/useitem',token,409);
+      }
       room = await request(player, roomPath+'/roll', {serial, round});
+      if(item==='steady')assert.equal(room.roll.total,3);
+      if(item==='boost')assert.equal(room.roll.total,room.roll.value+2);
+      if(item==='double')assert.ok(room.roll.bonus>=1 && room.roll.bonus<=6);
+      if(room.phase==='shop'){
+        assert.equal(room.players.find(p=>p.name===player.name).position,4);
+        const target=room.shop.to;
+        const token={round,serial:room.shop.serial};
+        const other=members.find(p=>p.name!==player.name);
+        await request(other,roomPath+'/shopcontinue',token,409);
+        await request(player,roomPath+'/shopbuy',{...token,item:'steady'},409);
+        await request(player,roomPath+'/roll',{round,serial:token.serial},409);
+        if(members.indexOf(player)%2===0){
+          room=await request(player,roomPath+'/shopenter',token);
+          await request(player,roomPath+'/shopbuy',{...token,item:'unknown'},409);
+          const purchase=items[[2,1,0,1][members.indexOf(player)/2]];
+          const old=room.players.find(p=>p.name===player.name);
+          if(old.gold>=purchase.price){
+            // 동일 구매를 다시 보내도 한 번만 차감하는지 확인한다.
+            room=await request(player,roomPath+'/shopbuy',{...token,item:purchase.id});
+            totals.set(player.name,totals.get(player.name)-purchase.price);
+            await request(player,roomPath+'/shopbuy',{...token,item:purchase.id},409);
+          }
+        }
+        room=await request(player,roomPath+'/shopcontinue',token);
+        assert.equal(room.players.find(p=>p.name===player.name).position,target);
+        assert.equal(room.roll.continuation,true);
+        assert.equal(room.roll.from,4);
+        await request(player,roomPath+'/shopcontinue',token,409);
+      }
       if (room.roll.to === 11) finishOrder.push(player.name);
       assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
       await request(player, roomPath+'/roll', {serial, round}, 409);
@@ -141,7 +184,7 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
         groupSessions++;
         assert.equal(room.minigame.game,'tilt-putt');
         const token = {round,serial:room.roll.serial};
-        assert.equal(token.serial,8);
+        assert.equal(room.turns,8);
         const turn = room.turn;
         await request(host, roomPath+'/miniresult',{...token,result:'complete'},409);
         for (const user of members.slice(0,-1)) assert.equal((await request(user,roomPath+'/miniready',{...token,ready:true})).phase,'practice');
@@ -154,6 +197,9 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
         await request(host,roomPath+'/miniresult',{...token,round:round-1,result:'complete'},409);
         for (const user of members.slice(0,-1)) assert.equal((await request(user,roomPath+'/miniresult',{...token,result:'complete'})).phase,'minigame');
         room = await request(members.at(-1),roomPath+'/miniresult',{...token,result:'skip'});
+        for(const user of members.slice(0,-1))totals.set(user.name,totals.get(user.name)+20);
+        assert.equal(room.minigame.members.at(-1).gold,0);
+        await request(host,roomPath+'/miniresult',{...token,result:'complete'},409);
         assert.equal(room.phase,'game');
         assert.equal(room.turn,turn);
         assert.equal(room.roll.serial,token.serial);
@@ -165,9 +211,41 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
     assert.equal(finishOrder.length, 7);
     assert.deepEqual(room.ranking, [...finishOrder, remaining[0].name]);
     assert.equal(room.winner, finishOrder[0]);
-    room.ranking.forEach((name,index) => totals.set(name,totals.get(name)+([3,2,1][index] ?? 0)));
-    for (const entry of room.standings) assert.equal(entry.stars,totals.get(entry.name));
-    assert.equal(room.standings.reduce((sum,entry) => sum+entry.stars,0),6*round);
+    room.ranking.forEach((name,index)=>totals.set(name,totals.get(name)+finishGold[index]));
+    for(const entry of room.players){
+      assert.equal(entry.gold,totals.get(entry.name));
+      assert.equal(entry.crowns,crowns.get(entry.name),'왕관 자동 전환 없음');
+    }
+    await request(host,roomPath+'/next',{round},409);
+    for(const user of members){
+      const self=room.players.find(p=>p.name===user.name);
+      const count=Math.floor(self.gold/crownPrice);
+      let token={round,revision:self.walletRevision};
+      await request(user,roomPath+'/exchange',{...token,count:count+1},400);
+      await request(user,roomPath+'/exchange',{...token,count:0.5},400);
+      // 방장은 첫 판 금화를 남기고 둘째 판에 직접 교환한다.
+      if(count && (round===2 || user!==host)){
+        // 같은 지갑 버전으로 동시에 교환해도 한 요청만 차감/지급해야 한다.
+        const responses=await Promise.all([0,1].map(()=>fetch(`http://127.0.0.1:${server.port}/api/${roomPath}/exchange`,{
+          method:'POST',headers:{cookie:user.cookie,'Content-Type':'application/json'},body:JSON.stringify({...token,count}),
+        })));
+        assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+        room=await responses.find(r=>r.status===200).json();
+        await responses.find(r=>r.status===409).json();
+        totals.set(user.name,totals.get(user.name)-count*crownPrice);
+        crowns.set(user.name,crowns.get(user.name)+count);
+        await request(user,roomPath+'/exchange',{...token,count},409);
+        token={round,revision:room.players.find(p=>p.name===user.name).walletRevision};
+      }
+      room=await request(user,roomPath+'/settle',token);
+      await request(user,roomPath+'/settle',token,409);
+      await request(user,roomPath+'/exchange',{...token,revision:token.revision+1,count:1},409);
+    }
+    for(const entry of room.standings){
+      assert.equal(entry.gold,totals.get(entry.name));assert.equal(entry.crowns,crowns.get(entry.name));
+      assert.equal(entry.place,1+room.standings.filter(p=>p.crowns>entry.crowns).length);
+    }
+    if(round===2)assert.deepEqual(room.seriesWinners,room.standings.filter(p=>p.place===1).map(p=>p.name));
     if (round === 1) {
       await request(guest, roomPath+'/next', {round}, 403);
       room = await request(host, roomPath+'/next', {round});

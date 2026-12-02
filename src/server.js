@@ -3,8 +3,9 @@
  * 계정·세션·친구는 SQLite 또는 PostgreSQL에 저장하고, 진행 중인 방은 프로세스 메모리에서 관리한다.
  * 방 API는 로그인 계정과 방 소속을 확인한 뒤 현재 단계, 판 번호, 차례에 따라 상태를 갱신한다.
  */
+import {wallet,rankCrowns,crownPrice,finishGold,shopPosition,items} from './public/economy.js';
 import { transcribe } from './stt.js';
-import { roundOptions, starsByPlace } from './public/series.js';
+import { roundOptions } from './public/series.js';
 import {contestGames,createContest,chooseContest,advanceContest,viewContest} from './public/minigames/party-contest.js';
 import { games } from './public/minigames/registry.js';
 import { arenas } from './public/arenas.js';
@@ -26,8 +27,14 @@ const db = await openDatabase({
 });
 const rooms = new Map();
 const contests = new WeakMap();
-/** 서버의 비공개 선택을 숨기고 현재 계정의 대결 상태만 응답한다. */
+/**
+ * 지갑 기본값을 준비하고 서버의 비공개 선택을 숨긴다.
+ * @param {object} room 조회할 방.
+ * @param {string} name 현재 계정 이름.
+ * @returns {object} 해당 계정에 허용한 대결 상태와 공개 게임/경제 상태.
+ */
 function publicRoom(room,name) {
+  room.players.forEach(wallet);
   const contest=contests.get(room.minigame);
   if(!contest)return room;
   advanceContest(contest,Date.now());
@@ -75,7 +82,7 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
-for (const module of ['champion3d', 'arenas', 'court3d', 'kenney-throw', 'screen-transition', 'control-guide']) {
+for (const module of ['economy', 'shop3d', 'champion3d', 'arenas', 'court3d', 'kenney-throw', 'screen-transition', 'control-guide']) {
   assets.set('/' + module + '.js', [module + '.js', 'text/javascript; charset=utf-8']);
 }
 for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) {
@@ -89,6 +96,7 @@ for (const [route,file,type] of [
   ['/dice-input-session.js','dice-input-session.js','text/javascript'],
   ['/dice-input.css','dice-input.css','text/css'],
 ]) assets.set(route,[file,type]);
+assets.set('/npc/crow.glb',['../assets/npc/crow/shopkeeper.glb','model/gltf-binary']);
 assets.set('/practice',['practice.html','text/html; charset=utf-8']);
 assets.set('/practice.js',['practice.js','text/javascript']);
 assets.set('/champion', ['kenney-preview.html', 'text/html; charset=utf-8']);
@@ -106,6 +114,37 @@ assets.set('/kenney-kit/Textures/colormap.png',
   ['../assets/kenney-platformer-kit/Textures/colormap.png','image/png']);
 for (const art of ['court','island','meadow']) {
   assets.set('/art/' + art + '.webp', ['art/' + art + '.webp', 'image/webp']);
+}
+/**
+ * 이동이 끝난 뒤 도착 보상·다음 차례·미니게임 진입을 한 번만 처리한다. 상점 경유 중에는 호출하지 않는다.
+ * @param {object} room 현재 방. 종료 시 순위·금화를 갱신하며 그 외에는 다음 차례를 연다.
+ * @param {object} player 이동을 완료한 참가자.
+ */
+function finishMove(room,player){
+  room.turns=(room.turns??0)+1;
+  if (player.position === 11) room.ranking.push(player.name);
+  const remaining = room.players.filter(member => member.position < 11);
+  if (remaining.length === 1) {
+    room.ranking.push(remaining[0].name);
+    room.phase = 'finished';
+    room.winner = room.ranking[0];
+    room.ranking.forEach((name,index)=>{
+      const member=room.players.find(p=>p.name===name);
+      member.gold+=finishGold[index]??15;
+      member.walletRevision++;
+      member.settlementReady=false;
+    });
+    rankCrowns(room);
+  } else {
+    // 결승에 도달한 말을 건너뛰고 다음 차례를 계산한 뒤 단체 연습에 들어간다.
+    do {
+      room.turn = (room.turn + 1) % room.players.length;
+    } while (room.players[room.turn].position === 11);
+    if (room.groupPractice && room.turns === room.players.length) {
+      room.phase = 'practice';
+      room.minigame = {game:room.groupGame ?? defaultGroupGame,serial:room.roll.serial,members:room.players.map(({name}) => ({name,ready:false,result:null}))};
+    }
+  }
 }
 /**
  * 요청을 중단하고 HTTP 오류 응답에 쓸 메시지를 전달한다.
@@ -303,8 +342,39 @@ const server = createServer(async (req, res) => {
       }
       return json(res, {});
     }
-    // 단체 연습과 본게임은 같은 판·일련번호를 사용한다. 단계도 확인해야 늦게 도착한 준비 요청이 본게임에 반영되지 않는다.
-    if (action === 'miniaction') {
+    // 상점 거래는 방문자·판·이동 일련번호를 확인한다. 구매부터 통과까지 다음 턴을 열지 않는다.
+    if(['shopenter','shopbuy','shopcontinue'].includes(action)){
+      const shop=room.shop;
+      if(room.phase!=='shop'||!shop||shop.name!==name||input.round!==room.round||input.serial!==shop.serial)fail('현재 상점 차례가 아니에요.',409);
+      if(action==='shopenter'){
+        shop.entered=true;
+      }else if(action==='shopbuy'){
+        const item=items.find(item=>item.id===input.item);
+        if(!shop.entered||shop.purchased||!item||player.gold<item.price||player.inventory.length>=3)fail('구매 조건을 확인해 주세요.',409);
+        player.gold-=item.price;player.inventory.push(item.id);player.walletRevision++;shop.purchased=true;
+      }else{
+        const from=player.position;
+        player.position=shop.to;
+        room.roll={...room.roll,from,to:shop.to,serial:room.roll.serial+1,continuation:true};
+        delete room.shop;room.phase='game';finishMove(room,player);
+      }
+    }else if(action==='useitem'){
+      if(room.phase!=='game'||room.players[room.turn]!==player||input.round!==room.round||
+         input.serial!==(room.roll?.serial??0)||player.nextItem||!player.inventory.includes(input.item))fail('지금 사용할 수 없어요.',409);
+      player.inventory.splice(player.inventory.indexOf(input.item),1);player.nextItem=input.item;player.walletRevision++;
+    }else if(action==='exchange'||action==='settle'){
+      // 지갑 버전으로 연속 클릭·재전송을 거절한다. 준비 완료 뒤에는 교환을 잠근다.
+      if(room.phase!=='finished'||input.round!==room.round||player.settlementReady||
+         input.revision!==player.walletRevision)fail('정산 화면을 다시 확인해 주세요.',409);
+      if(action==='exchange'){
+        if(!Number.isInteger(input.count)||input.count<1||input.count>Math.floor(player.gold/crownPrice))fail('교환할 금화가 부족해요.');
+        player.gold-=input.count*crownPrice;player.crowns+=input.count;
+      }else player.settlementReady=true;
+      player.walletRevision++;rankCrowns(room);
+      if(room.round===room.roundCount && room.players.every(p=>p.settlementReady)){
+        room.seriesWinners=room.standings.filter(p=>p.place===1).map(p=>p.name);
+      }
+    }else if (action === 'miniaction') {
       const contest=contests.get(room.minigame);
       if(room.phase!=='minigame' || !contest || input.round!==room.round ||
          input.serial!==room.minigame.serial) fail('이미 바뀐 미니게임 단계예요.',409);
@@ -329,12 +399,23 @@ const server = createServer(async (req, res) => {
         const contest=contests.get(mini);
         if(contest && input.result==='complete' && !contest.done) fail('대결이 진행 중이에요.',409);
         member.result ??= input.result;
-        if (mini.members.every(entry => entry.result)) room.phase = 'game';
+        if (mini.members.every(entry => entry.result)) {
+          for(const entry of mini.members){
+            const recipient=room.players.find(p=>p.name===entry.name);
+            const score=contest?.players.find(p=>p.name===entry.name)?.score;
+            const place=contest?contest.players.filter(p=>p.score>score).length:0;
+            entry.gold=entry.result==='complete'?(contest?([30,20,10][place]??5):20):0;
+            recipient.gold+=entry.gold;recipient.walletRevision++;
+          }
+          room.phase='game';
+        }
       }
     } else if (action === 'next') {
       if (room.host !== name) fail('방장만 다음 판을 시작할 수 있어요.', 403);
       if (room.phase !== 'finished' || room.round >= room.roundCount || input.round !== room.round) fail('다음 판을 시작할 수 없어요.', 409);
+      if(!room.players.every(p=>p.settlementReady))fail('모두 왕관 교환을 마쳐야 해요.',409);
       delete room.minigame;
+      room.turns=0;
       room.round++;
       room.phase = 'game';
       room.ranking = [];
@@ -345,38 +426,16 @@ const server = createServer(async (req, res) => {
     } else if (action === 'roll') {
       // 차례와 직전 일련번호가 모두 맞아야 새 주사위를 계산한다. 중복 요청은 이전 일련번호를 보내므로 거절된다.
       if (room.phase !== 'game' || room.players[room.turn] !== player || (input.round ?? 1) !== room.round || input.serial !== (room.roll?.serial ?? 0)) fail('현재 주사위를 굴릴 수 없어요.', 409);
-      const value = randomInt(1, 7);
+      const value=player.nextItem==='steady'?3:randomInt(1,7);
+      const bonus=player.nextItem==='double'?randomInt(1,7):player.nextItem==='boost'?2:0;
+      delete player.nextItem;
       const from = player.position;
-      player.position = Math.min(11, from + value);
-      room.roll = {name, value, from, to:player.position, serial:(room.roll?.serial ?? 0) + 1};
-      if (player.position === 11) room.ranking.push(name);
-      const remaining = room.players.filter(member => member.position < 11);
-      if (remaining.length === 1) {
-        room.ranking.push(remaining[0].name);
-        room.phase = 'finished';
-        room.winner = room.ranking[0];
-        const totals = new Map(room.standings.map(entry => [entry.name, entry]));
-        room.ranking.forEach((name, index) => {
-          const entry = totals.get(name) ?? {name, stars:0, wins:0};
-          entry.stars += starsByPlace[index] ?? 0;
-          entry.wins += Number(index === 0);
-          totals.set(name, entry);
-        });
-        room.standings = [...totals.values()].sort((a,b) => b.stars-a.stars || b.wins-a.wins || a.name.localeCompare(b.name));
-        room.standings.forEach((entry,index,array) => {
-          const previous = array[index-1];
-          entry.place = previous?.stars === entry.stars && previous.wins === entry.wins ? previous.place : index+1;
-        });
-      } else {
-        // 결승에 도달한 말을 건너뛰고 다음 차례를 계산한 뒤 단체 연습에 들어간다.
-        do {
-          room.turn = (room.turn + 1) % room.players.length;
-        } while (room.players[room.turn].position === 11);
-        if (room.groupPractice && room.roll.serial === room.players.length) {
-          room.phase = 'practice';
-          room.minigame = {game:room.groupGame ?? defaultGroupGame,serial:room.roll.serial,members:room.players.map(({name}) => ({name,ready:false,result:null}))};
-        }
-      }
+      player.position = Math.min(11, from + value + bonus);
+      room.roll = {name, value, bonus, total:value+bonus, from, to:player.position, serial:(room.roll?.serial ?? 0) + 1};
+      if(from<shopPosition && player.position>=shopPosition){
+        room.shop={name,round:room.round,serial:room.roll.serial,to:player.position,entered:false,purchased:false};
+        player.position=shopPosition;room.roll.to=shopPosition;room.phase='shop';
+      }else finishMove(room,player);
     } else {
       if (room.phase !== 'lobby') fail('이미 게임이 시작됐어요.', 409);
       if (action === 'options') {
