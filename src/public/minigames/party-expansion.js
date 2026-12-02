@@ -2,15 +2,15 @@
  * 두 번째 파티 종목 다섯 개의 입력 세션. Pose 어깨·손목 좌표로 조향·타이밍·선택을 처리한다.
  * 대결 종목은 서버 상태를 receive로 받고, 연습에서는 같은 규칙의 봇을 사용한다.
  */
-import { createContest, chooseContest, viewContest } from './party-contest.js';
+import { createContest, chooseContest, viewContest, advanceContest } from './party-contest.js';
 
 /** @param {number} n 값. @param {number} a 하한. @param {number} b 상한. @returns {number} 제한한 값. */
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
-/** @param {object[]} points 정규화 관절점. @returns {object|null} 어깨 폭 기준 높이·간격·기울기. */
-function poseOf(points) {
+/** @param {object[]} points 정규화 관절점. @param {boolean} wrists 손목 검출 필요 여부. @returns {object|null} 어깨 폭 기준 높이·간격·기울기. */
+function poseOf(points, wrists=true) {
   if (
-    ![11, 12, 15, 16].every(
+    !(wrists?[11,12,15,16]:[11,12]).every(
       (i) => points?.[i]?.visibility >= 0.55 && Number.isFinite(points[i].x) && Number.isFinite(points[i].y)
     )
   )
@@ -18,6 +18,7 @@ function poseOf(points) {
   const [l, r, a, b] = [11, 12, 15, 16].map((i) => points[i]);
   const width = Math.abs(l.x - r.x);
   if (width < 0.045) return null;
+  if(!wrists)return {tilt:(r.y-l.y)/width};
   return {
     tilt: (r.y - l.y) / width,
     left: (l.y - a.y) / width,
@@ -53,7 +54,8 @@ function create(id) {
     send,
     match,
     local,
-    issued = -1;
+    issued = -1,
+    clockStart;
   const targets = [0.18, 0.72, 0.42, 0.86, 0.28, 0.6, 0.12, 0.52, 0.82, 0.35];
   const competitive = ['hide-seek', 'snow-fight'].includes(id);
   if (competitive) local = createContest(id, ['나', '연습 봇'], 0);
@@ -65,19 +67,29 @@ function create(id) {
     const input = { version: match.version, lane: state.lane, power: state.power };
     if (live) send(input);
     else {
-      chooseContest(local, '나', input, state.elapsed);
+      chooseContest(local, '나', input, localTime());
       chooseContest(
         local,
         '연습 봇',
         { version: input.version, lane: (input.version * 3 + 1) % (id === 'hide-seek' ? 4 : 3), power: 2 },
-        state.elapsed
+        localTime()
       );
-      match = viewContest(local, '나');
+      // 다음 tick이 새 버전을 receive해 유지 시간과 충전을 초기화한다.
     }
   }
 
+  /** @returns {number} 연습 대결의 벽시계 경과 ms. 추적 손실과 무관하다. */
+  function localTime(){return state.contestTime??0;}
+
   return {
     state,
+    /** @param {number} now 단조 시각 ms. 연습 대결의 마감은 손이 가려져도 진행한다. */
+    tick(now){
+      if(!competitive || live || clockStart===undefined)return;
+      state.contestTime=Math.max(0,now-clockStart);
+      advanceContest(local,localTime());
+      this.receive(viewContest(local,'나'));
+    },
     /** @returns {boolean} 목표 달성 또는 서버 경기 종료 여부. */
     get complete() {
       return finished;
@@ -101,6 +113,11 @@ function create(id) {
       state.players = snapshot.players;
       state.score = snapshot.players.find((p) => p.name === snapshot.self)?.score ?? 0;
       state.goal = snapshot.total;
+      state.round=snapshot.round;
+      state.reveal=snapshot.reveal;
+      state.lastMessage=snapshot.message;
+      state.deadline=snapshot.deadline;
+      state.actor=snapshot.actor;
       state.cue = snapshot.done
         ? '경기 종료'
         : snapshot.submitted
@@ -109,25 +126,30 @@ function create(id) {
     },
     /** 요청 실패 시 같은 단계의 선택을 다시 시도할 수 있게 한다. */
     retry() {
-      issued = -1;
+      issued = -1,
+    clockStart;
       holding = 0;
     },
     /** @param {object} frame points와 now(ms). @returns {string} 플레이 안내. */
     update({ points, now }) {
       if (finished) return competitive ? '경기 종료 · 점수를 확인하세요.' : '도전 성공!';
-      const pose = poseOf(points);
+      if(clockStart===undefined && Number.isFinite(now))clockStart=now;
+      this.tick(now);
+      if(finished)return '경기 종료';
+      const wrists=!['meteor-run','balance-stack'].includes(id);
+      const pose = poseOf(points,wrists);
       const gap = now - last;
       last = now;
       if (!pose || !Number.isFinite(now) || gap > 500 || gap < 0) {
         last = undefined;
         armed = false;
         holding = 0;
-        return '양쪽 어깨와 손목을 화면 안에 보여 주세요.';
+        return wrists?'양쪽 어깨와 손목을 화면 안에 보여 주세요.':'양쪽 어깨를 화면 안에 보여 주세요.';
       }
       const dt = Number.isFinite(gap) ? gap : 0;
       state.elapsed += dt;
       if (competitive) {
-        if (!live) match = viewContest(local, '나');
+        if (!live) this.receive(viewContest(local, '나'));
         if (!match) return '참가자 연결 중…';
         if (match.done) {
           finished = true;
@@ -161,7 +183,7 @@ function create(id) {
         state.meter = holding / 450;
         if (holding >= 450) submit();
         return actor
-          ? '몸으로 조준 · 양손 모았다 벌려 충전 · 양손 들어 던지기'
+          ? '몸으로 조준 · 양손 벌렸다 모아 충전 · 양손 들어 던지기'
           : '몸으로 피할 곳 선택 · 양손 들어 확정';
       }
       if (id === 'meteor-run') {
@@ -251,7 +273,7 @@ const descriptions = [
     [
       '몸을 기울여 왼쪽·가운데·오른쪽을 골라요.',
       '공격자는 양손을 벌렸다 모아 최대 3단계로 충전해요.',
-      '양손을 들어 발사하거나 피할 곳을 확정해요.'
+      '양손을 어깨 위로 0.45초 들어 발사하거나 피할 곳을 확정해요.'
     ]
   ]
 ];

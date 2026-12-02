@@ -303,7 +303,7 @@ export const partyGames = [
       '들지 않는 손은 어깨 아래로 내려요.',
       '두 깃발이면 양손을 함께 들어요.'
     ],
-    demo: alternate,
+    demo: handDemo([[145,145],[70,145],[145,70],[70,70],[145,145]],['왼손','오른손','양손']),
     create: flags
   },
   {

@@ -58,7 +58,7 @@ export function advanceContest(match, now) {
   match.version++;
   match.choices = Object.create(null);
   match.done = match.round >= match.total;
-  match.deadline = now + 14000;
+  match.deadline = now + 12000;
 }
 
 /**
