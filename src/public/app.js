@@ -595,7 +595,6 @@ function results() {
   ${[1,0,2].filter(index => ranks[index]).map(index => `<div><strong>${index+1}위 · ${escape(ranks[index].name)}</strong><span>+${finishGold[index]} <span class="gold-icon" aria-label="금화"></span></span></div>`).join('')}
   </div><button class="primary" data-action="ranking">왕관 교환 · 전체 순위</button></main>`;
 }
-let passedLocally = false;
 /**
  * 같은 단체 미니게임의 연습과 본게임에서 iframe을 재사용할 때 쓰는 식별자를 만든다.
  * @returns {string} 방 코드·판 번호·주사위 일련번호의 조합.
@@ -651,7 +650,7 @@ function updatePracticeRoster(list, practice) {
     if (!member) continue;
     row.classList.toggle('is-ready', practice && member.ready);
     const label = practice ? (member.ready ? '준비 완료' : '연습 중')
-      : ({complete:'성공',skip:'건너뜀'}[member.result] || '도전 중');
+      : ({complete:'완료',timeout:'시간 종료',skip:'건너뜀'}[member.result] || '도전 중');
     const status = row.querySelector('small span');
     if (status.textContent !== label) status.textContent = label;
   }
@@ -664,6 +663,7 @@ function updateGroup() {
   const {minigame} = room;
   const key = groupKey();
   const practice = room.phase === 'practice';
+  const results=room.phase==='minigame-results';
   const intro = minigame.kind === 'intro';
   const guide = getGameGuide(minigame.game);
   const self = minigame.members.find(player => player.name === profile.name);
@@ -683,14 +683,14 @@ function updateGroup() {
     syncBoardScene(null);
   }
   const guideRoot = app.querySelector('#group-practice');
+  sendGroupState();
   if(minigame.contest)groupFrame().contentWindow.postMessage({type:'contest-state',contest:minigame.contest},location.origin);
   if (guideRoot.dataset.phase !== room.phase) {
-    passedLocally = false;
     guideRoot.dataset.phase = room.phase;
-    groupFrame().contentWindow.postMessage({type:'group-phase',phase:room.phase},location.origin);
+    sendGroupState();
   }
   guideRoot.querySelector('.guide-kicker').textContent = room.round + '판 · ' +
-    (intro ? '보드 시작 전 연습' : practice ? '미니게임 연습' : '미니게임 진행 중');
+    (intro ? '보드 시작 전 연습' : practice ? '미니게임 연습' : results ? '미니게임 결과' : '미니게임 진행 중');
   guideRoot.querySelector('.practice-ribbon').hidden = !practice;
   guideRoot.querySelector('.guide-description small').hidden = !practice;
   guideRoot.querySelector('.ready-count').textContent = practice ? `${minigame.members.filter(p=>p.ready).length}/${minigame.members.length}` : '';
@@ -708,29 +708,56 @@ function updateGroup() {
       intro ? '모두 준비하면 첫 주사위를 던져요.' : '모두 준비하면 미니게임이 시작돼요.';
     return;
   }
-  actions.innerHTML = self.result ? '<p>친구들이 마칠 때까지 잠깐 기다려 주세요.</p>'
-    : `<button class="primary" data-action="miniresult" data-value="complete" ${passedLocally ? '' : 'disabled'}>성공 제출</button><button data-action="miniresult" data-value="skip">건너뛰기</button>`;
+  if(results){
+    let scoreboard=guideRoot.querySelector('.mini-scoreboard');
+    if(!scoreboard){
+      scoreboard=document.createElement('section');scoreboard.className='mini-scoreboard';
+      scoreboard.setAttribute('aria-label','미니게임 순위와 금화');
+      scoreboard.innerHTML=`<h2>이번 게임 결과</h2><p>금화가 지갑에 들어왔어요.</p><ol>${minigame.results.map(entry=>{
+        const player=room.players.find(p=>p.name===entry.name);
+        return `<li class="${entry.name===profile.name?'is-me':''}"><b>${entry.place}위</b>${portrait(player.avatar)}<span><strong>${escape(entry.name)}${entry.name===profile.name?' (나)':''}</strong><small>${entry.result==='skip'?'건너뜀':entry.score+'점'+(entry.result==='complete'&&!minigame.contest?' · '+(entry.elapsedMs/1000).toFixed(2)+'초':entry.result==='timeout'?' · 시간 종료':'')}</small></span><strong class="mini-gold">+${entry.gold} <span class="gold-icon" aria-label="금화"></span></strong></li>`;
+      }).join('')}</ol>`;
+      guideRoot.querySelector('.guide-viewport').append(scoreboard);
+    }
+    actions.innerHTML=`<button class="primary" data-action="miniack" ${self.ack?'disabled':''}>${self.ack?'확인 완료':'보드로 돌아가기'}</button><p>${self.ack?'친구가 결과를 확인하고 있어요.':'모두 확인하면 이어서 주사위를 던져요.'}</p>`;
+    return;
+  }
+  actions.innerHTML = self.result ? '<p>기록 완료! 친구들이 마칠 때까지 기다려 주세요.</p>'
+    : '<p>목표를 달성하거나 시간이 끝나면 기록이 자동으로 저장돼요.</p><button data-action="miniresult" data-value="skip">이번 게임 건너뛰기</button>';
 }
-// 현재 단체 연습 iframe의 메시지만 받는다. 본게임 성공 신호는 제출 버튼을 활성화한다.
+/** 현재 단계·서버 시계·경기 토큰을 iframe에 전달한다. 조회마다 시계를 보정하되 판정은 초기화하지 않는다. */
+function sendGroupState(){
+  if(!room?.minigame)return;
+  groupFrame()?.contentWindow.postMessage({type:'group-phase',phase:room.phase,round:room.round,
+    serial:room.minigame.serial,startedAt:room.minigame.startedAt,deadline:room.minigame.deadline,serverNow:room.minigame.serverNow},location.origin);
+}
+let submittingMini=false;
+// 현재 단체 iframe의 출처와 경기 토큰을 확인한다. 기록은 자동 제출하고 중복/이전 경기 메시지를 무시한다.
 window.addEventListener('message',async event => {
   const frame = groupFrame();
   if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
   if (event.data === 'group-loaded') {
-    frame.contentWindow.postMessage({type:'group-phase',phase:room.phase},location.origin);
+    sendGroupState();
     if(room.minigame.contest)frame.contentWindow.postMessage({type:'contest-state',contest:room.minigame.contest},location.origin);
   }
   if(event.data?.type==='contest-action' && room.phase==='minigame'){
     try {
       room=await act('miniaction',{...event.data.input,round:room.round,serial:room.minigame.serial});
-      updateGroup();
+      render();
     }catch(error){
       frame.contentWindow.postMessage({type:'contest-retry'},location.origin);
       message(error.message);
     }
   }
-  if (event.data === 'group-success' && room.phase === 'minigame') {
-    passedLocally = true;
-    updateGroup();
+  if(event.data?.type==='group-result' && room.phase==='minigame' && !submittingMini){
+    const mini=room.minigame,input=event.data;
+    if(input.round!==room.round||input.serial!==mini.serial||mini.members.find(p=>p.name===profile.name)?.result)return;
+    submittingMini=true;
+    try{
+      const updated=await act('miniresult',input);
+      if(room?.minigame?.serial===mini.serial){room=updated;render();}
+    }catch(error){message(error.message);}
+    finally{submittingMini=false;}
   }
 });
 let displayedScene, screenChanging = false, renderPending = false;
@@ -802,10 +829,10 @@ function renderScreen() {
   if (animated) presentRoll(animated);
   if (room?.phase === 'finished' && !presentation) resultsRoom = roundKey;
   if (!diceTurnKey()) closeDiceInput();
-  if (localStream && !presentation && ['practice','minigame','finished'].includes(room?.phase)) stopCamera();
+  if (localStream && !presentation && ['practice','minigame','minigame-results','finished'].includes(room?.phase)) stopCamera();
   if(!presentation && room?.phase==='roulette'){updateRoulette();return;}
   roulette?.dispose();roulette=undefined;
-  if (!presentation && ['practice','minigame'].includes(room?.phase)) {
+  if (!presentation && ['practice','minigame','minigame-results'].includes(room?.phase)) {
     updateGroup();
     return;
   }
@@ -996,6 +1023,7 @@ app.addEventListener('click', event => {
         room = await act('ready', {ready:false});
         break;
       }
+      case 'miniack':
       case 'miniready':
       case 'miniresult': {
         const self = room.minigame.members.find(p => p.name === profile.name);

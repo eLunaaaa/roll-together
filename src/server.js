@@ -3,11 +3,12 @@
  * 계정·세션·친구는 SQLite 또는 PostgreSQL에 저장하고, 진행 중인 방은 프로세스 메모리에서 관리한다.
  * 방 API는 로그인 계정과 방 소속을 확인한 뒤 현재 단계, 판 번호, 차례에 따라 상태를 갱신한다.
  */
+import {startMinigame,validReport,advanceMinigame} from './minigame-round.js';
 import {wallet,rankCrowns,crownPrice,finishGold,shopPosition,items} from './public/economy.js';
 import { transcribe } from './stt.js';
 import {beginSelection,advanceSelection,minigamePositions} from './public/minigames/selection.js';
 import { roundOptions, rollDuration } from './public/series.js';
-import {contestGames,createContest,chooseContest,advanceContest,viewContest} from './public/minigames/party-contest.js';
+import {contestGames,createContest,chooseContest,viewContest} from './public/minigames/party-contest.js';
 import { boardGames } from './public/minigames/registry.js';
 import { arenas } from './public/arenas.js';
 import { champions, characters, maxPlayers } from './public/characters.js';
@@ -39,9 +40,9 @@ function publicRoom(room,name) {
   advanceSelection(room,Date.now());
   if(room.phase==='roulette')return {...room,draw:{...room.draw,serverNow:Date.now()}};
   const contest=contests.get(room.minigame);
-  if(!contest)return room;
-  advanceContest(contest,Date.now());
-  return {...room,minigame:{...room.minigame,contest:viewContest(contest,name)}};
+  advanceMinigame(room,contest,Date.now());
+  if(!room.minigame)return room;
+  return {...room,minigame:{...room.minigame,serverNow:Date.now(),...(contest?{contest:viewContest(contest,name)}:{})}};
 }
 const avatars = Object.keys(characters);
 const maps = Object.keys(arenas);
@@ -335,6 +336,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && !action) return json(res, publicRoom(room,name));
     if (req.method !== 'POST') fail('허용되지 않는 요청이에요.', 405);
     advanceSelection(room,Date.now());
+    advanceMinigame(room,contests.get(room.minigame),Date.now());
     if (action === 'leave') {
       if (room.phase === 'lobby') {
         room.players = room.players.filter(member => member !== player);
@@ -378,9 +380,14 @@ const server = createServer(async (req, res) => {
       }
     }else if (action === 'miniaction') {
       const contest=contests.get(room.minigame);
-      if(room.phase!=='minigame' || !contest || input.round!==room.round ||
+      if(room.phase!=='minigame' || !contest || Date.now()<room.minigame.startedAt || input.round!==room.round ||
          input.serial!==room.minigame.serial) fail('이미 바뀐 미니게임 단계예요.',409);
       if(!chooseContest(contest,name,input,Date.now())) fail('이미 선택했거나 선택 시간이 끝났어요.',409);
+    } else if(action==='miniack'){
+      const mini=room.minigame;
+      if(room.phase!=='minigame-results'||input.round!==room.round||input.serial!==mini?.serial)fail('이미 바뀐 결과 화면이에요.',409);
+      mini.members.find(p=>p.name===name).ack=true;
+      if(mini.members.every(p=>p.ack))room.phase='game';
     } else if (action === 'miniready' || action === 'miniresult') {
       const mini = room.minigame;
       const practice = action === 'miniready';
@@ -393,24 +400,21 @@ const server = createServer(async (req, res) => {
           // 첫 주사위 연습은 이동·점수를 만들지 않는다. 전원 동의한 순간 보드의 첫 턴을 연다.
           room.phase = mini.kind === 'intro' ? 'game' : 'minigame';
           if (mini.kind === 'intro') delete room.minigame;
-          else if(contestGames.includes(mini.game)) contests.set(mini,createContest(mini.game,mini.members.map(p=>p.name),Date.now()));
+          else {
+            startMinigame(mini,Date.now());
+            if(contestGames.includes(mini.game))contests.set(mini,createContest(mini.game,mini.members.map(p=>p.name),mini.startedAt));
+          }
         }
       } else {
-        if (!['complete','skip'].includes(input.result)) fail('미니게임 결과를 확인해 주세요.');
-        // 같은 결과 요청이 재전송돼도 최초 제출을 유지한다. 전원 제출 후에는 이미 계산해 둔 보드 차례로 복귀한다.
-        const contest=contests.get(mini);
-        if(contest && input.result==='complete' && !contest.done) fail('대결이 진행 중이에요.',409);
-        member.result ??= input.result;
-        if (mini.members.every(entry => entry.result)) {
-          for(const entry of mini.members){
-            const recipient=room.players.find(p=>p.name===entry.name);
-            const score=contest?.players.find(p=>p.name===entry.name)?.score;
-            const place=contest?contest.players.filter(p=>p.score>score).length:0;
-            entry.gold=entry.result==='complete'?(contest?([30,20,10][place]??5):20):0;
-            recipient.gold+=entry.gold;recipient.walletRevision++;
+        // 최초 결과만 보존한다. 서버 대결 점수는 클라이언트 제출로 바꿀 수 없다.
+        if(!member.result){
+          if(input.result==='skip')Object.assign(member,{result:'skip',score:0,elapsedMs:0});
+          else {
+            if(!validReport(mini,input,Date.now()))fail('기록이나 경기 종료 시간을 확인해 주세요.',409);
+            Object.assign(member,{result:input.outcome,score:input.score,elapsedMs:input.elapsedMs});
           }
-          room.phase='game';
         }
+        advanceMinigame(room,contests.get(mini),Date.now());
       }
     } else if (action === 'next') {
       if (room.host !== name) fail('방장만 다음 판을 시작할 수 있어요.', 403);

@@ -1,7 +1,7 @@
 /**
  * 개인·단체 미니게임 화면. 종목의 판정 세션과 3D 캐릭터를 초기화한다.
  * pose-test.js의 pose-frame 이벤트를 받아 내 모델의 자세와 종목의 판정을 각각 갱신한다.
- * 단체 모드에서는 부모 화면이 현재 단계를 전달하고, 이 파일은 본게임 성공을 부모에 알린다.
+ * 단체 모드는 서버 시계로 동시 시작하고 종료 기록을 부모에 재전송한다. 제한 시간은 검출 여부와 무관하게 흐른다.
  */
 import * as T from 'three';
 import { loadChampion, mountPlayerArrow, practiceRig } from './champion3d.js';
@@ -14,8 +14,8 @@ const select = document.querySelector('#game');
 const progress = document.querySelector('#progress');
 for (const game of games) select.add(new Option(game.title,game.id));
 const fixedGame = new URLSearchParams(location.search).get('game');
-let groupPhase, announced = false;
-let contestSnapshot;
+let groupPhase;
+let contestSnapshot, groupClock, groupToken, lastReport=0;
 if (fixedGame && games.some(game => game.id === fixedGame)) {
   select.value = fixedGame;
   select.disabled = true;
@@ -25,10 +25,7 @@ if (fixedGame && games.some(game => game.id === fixedGame)) {
     if(event.data?.type==='contest-state'){
       contestSnapshot=event.data.contest;
       session?.receive?.(contestSnapshot);
-      if(groupPhase==='minigame' && session?.complete && !announced){
-        announced=true;
-        window.parent.postMessage('group-success',location.origin);
-      }
+
       showChallenge();
       renderStage?.();
       return;
@@ -36,10 +33,15 @@ if (fixedGame && games.some(game => game.id === fixedGame)) {
     if(event.data?.type==='contest-retry'){session?.retry?.();return;}
     if(event.data?.type!=='group-phase')return;
     const phase = event.data.phase;
-    if (!['practice','minigame'].includes(phase) || groupPhase === phase) return;
-    groupPhase = phase;
-    document.querySelector('#again').hidden = phase === 'minigame';
-    restart();
+    if (!['practice','minigame','minigame-results'].includes(phase)) return;
+    groupToken={round:event.data.round,serial:event.data.serial};
+    groupClock={...event.data,received:performance.now()};
+    if(groupPhase!==phase){
+      groupPhase=phase;
+      document.querySelector('#again').hidden=phase!=='practice';
+      if(phase!=='minigame-results')restart();
+    }
+    if(phase==='minigame' && event.data.startedAt)session.setClock?.(event.data,performance.now());
   });
   window.parent.postMessage('group-loaded',location.origin);
 }
@@ -65,7 +67,7 @@ function showChallenge() {
   if (challenge.dataset.signal !== state.signal) challenge.dataset.signal=state.signal;
   write(cue,state.cue);
   write(symbol,state.symbol);
-  write(score,state.players?.length?state.players.map(p=>p.name+' '+p.score+'점').join(' · '):state.score+' / '+state.goal);
+  write(score,state.players?.length?state.players.map(p=>p.name+' '+p.score+'점').join(' · '):state.score+' / '+state.goal+(state.bestScore>state.score?' · 최고 '+state.bestScore:''));
   meter.style.transform='scaleX('+state.meter+')';
   if (!lane.hidden) {
     lane.style.setProperty('--ball',state.ball*100+'%');
@@ -76,7 +78,7 @@ function showChallenge() {
  * 현재 종목으로 새 판정 세션을 만들고 안내를 초기화한다. 연습 재시작과 단체 단계 전환에서 사용한다.
  */
 function restart() {
-  announced = false;
+  lastReport=0;
   session?.dispose?.();
   const game = games.find(item => item.id === select.value);
   session = game.create();
@@ -96,16 +98,40 @@ restart();
 // 같은 프레임을 모델에 전달하고 종목 판정에도 사용한다. 성공 신호는 본게임에서 세션당 한 번만 보낸다.
 document.addEventListener('pose-frame',event => {
   const frame = event.detail ?? {now:performance.now()};
-  let message = session.update(frame);
+  if(groupPhase==='minigame-results')return;
+  const waiting=groupPhase==='minigame' && serverTime()<groupClock?.startedAt;
+  let message=waiting?'곧 시작해요':session.update(frame);
   track?.(frame.points,frame.world,frame.now);
   showChallenge();
-  if (groupPhase === 'minigame' && session.complete) {
-    message = '도전 성공! 결과를 기록해 주세요.';
-    if (!announced) window.parent.postMessage('group-success',location.origin);
-    announced = true;
-  }
+  reportResult();
   if (progress.textContent !== message) progress.textContent = message;
 });
+/** @returns {number} 최근 서버 시각에 단조 경과 시간을 더한 Unix ms. 시스템 시계 변경에 영향받지 않는다. */
+function serverTime(){return groupClock?groupClock.serverNow+performance.now()-groupClock.received:0;}
+/** 종료 기록을 부모에게 전달한다. 네트워크 오류나 늦은 부모 초기화에도 1초 간격으로 재시도한다. */
+function reportResult(){
+  if(groupPhase!=='minigame'||!session.report||performance.now()-lastReport<1000)return;
+  lastReport=performance.now();
+  window.parent.postMessage({type:'group-result',...groupToken,...session.report},location.origin);
+}
+const clockLabel=document.createElement('strong');
+clockLabel.className='minigame-clock';
+clockLabel.setAttribute('role','timer');
+document.querySelector('#practice-model').append(clockLabel);
+// 렌더·검출 프레임이 멈춰도 마감된다. pagehide에서 타이머를 해제한다.
+const roundTicker=setInterval(()=>{
+  if(groupPhase==='minigame-results'){clockLabel.textContent='경기 종료';return;}
+  session.tick?.(performance.now());
+  const countdown=groupPhase==='minigame'?Math.max(0,Math.ceil((groupClock.startedAt-serverTime())/1000)):0;
+  let remaining=session.state?.remainingMs;
+  if(contestSnapshot && groupPhase==='minigame')remaining=contestSnapshot.deadline-serverTime();
+  else if(session.state?.contestTime!==undefined)remaining=session.state.deadline-session.state.contestTime;
+  clockLabel.textContent=countdown?String(countdown):session.complete?'경기 종료':Number.isFinite(remaining)?Math.max(0,Math.ceil(remaining/1000))+'초':'';
+  clockLabel.classList.toggle('is-countdown',countdown>0);
+  if(session.complete)progress.textContent=session.report?.outcome==='timeout'?'시간 종료 · 최고 기록으로 순위를 정해요.':'도전 완료!';
+  reportResult();showChallenge();renderStage?.();
+},100);
+window.addEventListener('pagehide',()=>clearInterval(roundTicker),{once:true});
 const id = new URLSearchParams(location.search).get('id');
 const avatar = Object.hasOwn(champions,id) ? id : 'lime';
 /**

@@ -19,10 +19,10 @@ import test from 'node:test';
  * @param {boolean} [preload=false] true일 때만 자식 서버의 난수를 테스트용으로 고정한다.
  * @returns {Promise<{port:number,stop:function():Promise<void>}>} 포트와 서버 종료 함수.
  */
-async function startServer(directory,preload=false) {
+async function startServer(directory,preload=false,sequence=false) {
   const server = spawn(process.execPath, [...(preload?['--import','./src/test/fixtures/roll-three.mjs']:[]),'src/server.js'], {
     env: {
-      ...process.env, PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:directory,
+      ...process.env, TEST_DRAW_SEQUENCE:sequence?'1':'', PORT:'0', HOST:'127.0.0.1', ROLL_HTTPS:'0', ROLL_DATA_DIR:directory,
       DATABASE_URL:process.env.TEST_DATABASE_URL ?? '',
     },
     stdio:['ignore','pipe','inherit'],
@@ -335,12 +335,15 @@ test('minigame landing selects once, blocks turns and brings every player to pra
     room=await api(users[1],path+'/miniready',{...token,ready:true});
     assert.equal(room.phase,'minigame');
     await api(users[0],path+'/miniready',{...token,ready:true},409);
-    room=await api(users[0],path+'/miniresult',{...token,result:'complete'});
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,room.minigame.startedAt-Date.now()+20)));
+    room=await api(users[0],path+'/miniresult',{...token,outcome:'complete',score:5,elapsedMs:1});
     assert.equal(room.phase,'minigame');
     room=await api(users[1],path+'/miniresult',{...token,result:'skip'});
+    assert.equal(room.phase,'minigame-results');
+    for(const u of users)room=await api(u,path+'/miniack',token);
     assert.equal(room.phase,'game');
     assert.equal(room.turn,1-visit);
-    assert.equal(room.players[0].gold,30+20*(visit+1));
+    assert.equal(room.players[0].gold,30+30*(visit+1));
     assert.equal(room.players[1].gold,30);
     await api(users[0],path+'/miniresult',{...token,result:'complete'},409);
     assert.equal(room.gameHistory.length,visit+1);
@@ -354,4 +357,64 @@ test('minigame landing selects once, blocks turns and brings every player to pra
   assert.equal(room.players[0].position,6);
   assert.equal(room.gameHistory.length,3);
   await api(users[0],path+'/shopcontinue',token,409);
+});
+
+test('10종 모두 두 계정이 연습·준비·본게임·순위 보상·확인·보드 복귀를 진행한다', {timeout:30000},async context=>{
+  const data=await mkdtemp(join(tmpdir(),'roll-ten-'));
+  const server=await startServer(data,true,true);
+  context.after(async()=>{await server.stop();await rm(data,{recursive:true,force:true});});
+  const users=[{name:'auditA'},{name:'auditB'}];
+  /** @param {object} user 쿠키 계정. @param {string} path API 상대 경로. @param {object} body POST 입력. @param {number} status 예상 HTTP 코드. @returns {Promise<object>} JSON 응답. */
+  async function api(user,path,body,status=200){
+    const response=await fetch(`http://127.0.0.1:${server.port}/api/${path}`,{method:body===undefined?'GET':'POST',headers:{cookie:user.cookie??'','Content-Type':'application/json'},body:JSON.stringify(body)});
+    assert.equal(response.status,status,path+': '+(response.status===status?'':await response.text()));
+    if(response.headers.get('set-cookie'))user.cookie=response.headers.get('set-cookie').split(';')[0];
+    return response.json();
+  }
+  for(const u of users)await api(u,'auth',{name:u.name,password:'audit-password',mode:'signup'});
+  const rounds=[];
+  for(let index=0;index<10;index++){
+    let room=await api(users[0],'rooms',{});const path='rooms/'+room.code;
+    await api(users[1],path+'/join',{});
+    await api(users[0],path+'/avatar',{avatar:'lime',ready:true});
+    await api(users[1],path+'/avatar',{avatar:'berry',ready:true});
+    for(const u of users)await api(u,path+'/miniready',{round:1,serial:0,ready:true});
+    room=await api(users[0],path+'/roll',{round:1,serial:0});
+    rounds.push({path,room,token:{round:1,serial:room.minigame.serial}});
+  }
+  assert.equal(new Set(rounds.map(r=>r.room.minigame.game)).size,10);
+  await new Promise(resolve=>setTimeout(resolve,Math.max(...rounds.map(r=>r.room.draw.readyAt))-Date.now()+25));
+  for(const entry of rounds){
+    const {path,token}=entry;
+    let room=await api(users[0],path+'/miniready',{...token,ready:true});assert.equal(room.phase,'practice');
+    room=await api(users[0],path+'/miniready',{...token,ready:false});
+    room=await api(users[1],path+'/miniready',{...token,ready:true});assert.equal(room.phase,'practice');
+    entry.room=await api(users[0],path+'/miniready',{...token,ready:true});
+    await api(users[0],path+'/miniresult',{...token,outcome:'complete',score:1,elapsedMs:0},409);
+  }
+  await new Promise(resolve=>setTimeout(resolve,Math.max(...rounds.map(r=>r.room.minigame.startedAt))-Date.now()+1100));
+  const {roundRules}=await import('../public/minigames/round-rules.js');
+  for(const {path,token,room:started} of rounds){
+    const game=started.minigame.game;let room;
+    if(roundRules[game].goal){
+      const input={...token,outcome:'complete',score:roundRules[game].goal,elapsedMs:500};
+      room=await api(users[0],path+'/miniresult',input);assert.equal(room.phase,'minigame');
+      const retry=await api(users[0],path+'/miniresult',{...input,elapsedMs:100});
+      assert.equal(retry.minigame.members[0].elapsedMs,500);
+      room=await api(users[1],path+'/miniresult',{...input,elapsedMs:1000});
+    }else{
+      for(let version=0;version<4;version++){
+        for(const [index,u] of users.entries())room=await api(u,path+'/miniaction',{...token,version,lane:index,power:1});
+      }
+    }
+    assert.equal(room.phase,'minigame-results',game);
+    assert.equal(room.minigame.results.length,2);
+    for(const p of room.players){const award=room.minigame.results.find(r=>r.name===p.name).gold;assert.equal(p.gold,30+award);}
+    const balances=room.players.map(p=>p.gold);
+    await api(users[0],path+'/roll',{round:1,serial:room.roll.serial},409);
+    room=await api(users[0],path+'/miniack',token);assert.equal(room.phase,'minigame-results');
+    room=await api(users[0],path+'/miniack',token);assert.deepEqual(room.players.map(p=>p.gold),balances);
+    room=await api(users[1],path+'/miniack',token);assert.equal(room.phase,'game');assert.equal(room.turn,1);
+    await api(users[1],path+'/miniack',token,409);
+  }
 });

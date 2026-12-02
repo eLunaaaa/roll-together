@@ -643,3 +643,10 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 .roulette-machine.is-selected{border-color:#ffe5a2}.roulette-machine.is-selected .roulette-status{color:#ffde88}
 .roulette-footnote{margin-top:20px;color:#746884;font-size:14px}
 @media(max-width:500px){.roulette-dialog{padding:16px}.roulette-machine{padding:16px}.roulette-lights{letter-spacing:6px}.roulette-trigger{font-size:12px}}
+
+/* 미니게임 동시 시작 카운트와 결과. 순위·보상은 서버 확정값만 표시한다. */
+.minigame-clock{position:absolute;top:12px;left:12px;z-index:5;padding:7px 14px;border-radius:18px;background:#fffdf5;color:#302c46;box-shadow:0 3px 0 #0002;font-variant-numeric:tabular-nums;font-size:20px}
+.minigame-clock:empty{display:none}.minigame-clock.is-countdown{font-size:58px;inset:30% auto auto 50%;transform:translateX(-50%);padding:12px 36px;background:#ffdd76}
+.mini-scoreboard{position:absolute;inset:0;z-index:8;background:#211d39db;backdrop-filter:blur(5px);color:white;display:flex;flex-direction:column;justify-content:center;padding:clamp(12px,3vw,32px);overflow:auto}
+.mini-scoreboard h2{color:#fff;font-size:clamp(22px,3vw,34px);margin:0}.mini-scoreboard>p{margin:6px 0 18px;color:#ddd8ef}
+.mini-scoreboard ol{padding:0;margin:0;display:grid;gap:9px;list-style:none}.mini-scoreboard li{display:flex;align-items:center;gap:12px;border-radius:14px;padding:12px;background:#fff;color:#302c46}.mini-scoreboard li.is-me{box-shadow:inset 0 0 0 3px #e8bd43;background:#fff8dc}.mini-scoreboard li>span{display:grid;gap:3px;flex:1;min-width:0}.mini-scoreboard li small{font-size:12px;color:#656075}.mini-scoreboard img{width:44px;height:44px;object-fit:contain}.mini-scoreboard .mini-gold{white-space:nowrap;color:#785209}.mini-scoreboard .mini-gold .gold-icon{display:inline-block}

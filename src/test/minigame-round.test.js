@@ -86,3 +86,22 @@ test('공동 순위·완료 속도·최고 진행도·포기 순서를 보상에
   ]);
   assert.deepEqual(rankMinigame([{result:'complete',score:3,elapsedMs:1},{result:'complete',score:3,elapsedMs:5}],true).map(p=>p.place),[1,1]);
 });
+
+// 방 정산을 가상 서버 시각으로 검증해 45초를 실제로 기다리지 않고 마감 경계를 검사한다.
+const {startMinigame,validReport,advanceMinigame}=await import('../minigame-round.js');
+test('서버 마감·보고 검증·정산 재호출이 금화를 중복 지급하지 않는다',()=>{
+  const room={phase:'minigame',minigame:{game:'flag-call',members:[{name:'A'},{name:'B'}]},players:[{name:'A',gold:30,walletRevision:0},{name:'B',gold:30,walletRevision:0}]};
+  startMinigame(room.minigame,0);
+  const report={outcome:'complete',score:5,elapsedMs:1000};
+  assert.equal(validReport(room.minigame,report,1000),false,'시작 전 결과 거절');
+  assert.equal(validReport(room.minigame,{...report,score:99},4000),false);
+  assert.equal(validReport(room.minigame,{...report,elapsedMs:40000},4000),false);
+  assert.equal(validReport(room.minigame,report,4000),true);
+  Object.assign(room.minigame.members[0],{result:'complete',score:5,elapsedMs:1000});
+  advanceMinigame(room,undefined,49999);assert.equal(room.phase,'minigame');
+  advanceMinigame(room,undefined,50000);assert.equal(room.phase,'minigame-results');
+  assert.deepEqual(room.players.map(p=>p.gold),[60,30]);
+  assert.equal(room.minigame.results[1].result,'timeout');
+  advanceMinigame(room,undefined,90000);
+  assert.deepEqual(room.players.map(p=>p.gold),[60,30]);
+});
