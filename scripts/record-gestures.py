@@ -1,4 +1,4 @@
-"""주사위 동작 학습용 관절 좌표 시계열을 폴더별로 자동 분할 수집한다.
+"""게임 동작 학습용 관절 좌표 시계열을 폴더별로 자동 분할 수집한다.
 
 터미널에서 폴더 이름·횟수·구간 길이를 입력한다. 기본은 3초 좌표 구간 20개다.
 전체 화면 미리보기에서 Space를 누르면 준비·시작·종료 안내와 함께 좌표를 순서대로 수집한다.
@@ -16,6 +16,8 @@ import re
 import sys
 import time
 import uuid
+
+from gesture_guides import BY_LABEL, draw_demo
 
 try:
     import cv2
@@ -255,14 +257,36 @@ def wait_to_start(camera, tracker, instruction="시작하려면 SPACE", camera_n
             return
 
 
-def countdown(camera, tracker, number, count):
+def show_example(camera, tracker, profile, number, count):
+    """매 구간 전에 3초 예시를 보여준다. 이 단계의 실제 좌표는 저장하지 않는다."""
+    started = time.monotonic()
+    while time.monotonic() - started < 3:
+        frame, _ = tracker.read(camera)
+        elapsed = time.monotonic() - started
+        preview = preview_image(frame, f"Example {number}/{count}", "먼저 동작을 봐 주세요", False)
+        image = Image.fromarray(cv2.cvtColor(preview, cv2.COLOR_BGR2RGB))
+        draw = ImageDraw.Draw(image)
+        width, height = image.size
+        font, _ = overlay_font(22)
+        draw_demo(draw, (width*.32, 100, width*.36, height-210), profile, elapsed/3, font)
+        draw.text((24,72), profile["title"]+" · 예시 "+str(number)+"/"+str(count), font=font, fill="white")
+        draw.rectangle((0,height-104,width,height-52), fill="#242131")
+        draw.text((18,height-92), profile["instruction"], font=font, fill="white")
+        preview = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+        cv2.imshow(WINDOW, preview)
+        key = cv2.waitKey(1) & 0xFF
+        if key in (27, ord("q"), ord("Q")) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+            raise CaptureCancelled()
+
+
+def countdown(camera, tracker, number, count, title=""):
     """해당 좌표 구간의 수집 전에 3초 동안 골격과 카운트다운을 표시한다."""
     deadline = time.monotonic() + PREPARE_SECONDS
     while time.monotonic() < deadline:
         frame, sample = tracker.read(camera)
         remaining = max(1, math.ceil(deadline - time.monotonic()))
         status = f"{number}/{count}   Tracking: {sample['tracked_joints']}/6"
-        show_preview(frame, status, center=f"준비\n{remaining}")
+        show_preview(frame, status, center=f"{title}\n준비 {remaining}")
 
 
 def save_json(destination, value):
@@ -349,12 +373,17 @@ def collect(camera, tracker, directory, session):
         print("미리보기에서 구도를 확인하고 Space를 누르면 시작합니다. Q·Esc로 중단할 수 있어요.")
         wait_to_start(camera, tracker, session.get("instruction", "시작하려면 SPACE"), session.get("camera_name", "Webcam"))
         session["status"] = "recording"
+        profile = session.get("guide")
         for number in range(1, session["requested_count"] + 1):
-            countdown(camera, tracker, number, session["requested_count"])
+            if profile:
+                show_example(camera, tracker, profile, number, session["requested_count"])
+            countdown(camera, tracker, number, session["requested_count"], profile["title"] if profile else "")
             entry = record_clip(
                 camera, tracker, directory / f"clip_{number:03d}.json",
                 session["clip_seconds"], number, session["requested_count"], session["label"],
             )
+            if profile:
+                entry["guide_version"] = profile["version"]
             session["clips"].append(entry)
             save_session(directory, session)
             print(f"저장 {number}/{session['requested_count']} · {entry['file']}")
@@ -379,6 +408,7 @@ def main():
     print("Roll Together · 관절 좌표 데이터 수집")
     print("폴더 예시: dice_throw(주사위), idle(대기), other(다른 움직임)")
     parser = argparse.ArgumentParser(description="전체 화면에서 관절 좌표 구간을 수집합니다.")
+    parser.add_argument("--data-dir", type=Path, default=DATA_ROOT, help="라벨 폴더를 만들 데이터 경로.")
     parser.add_argument("--camera", type=int, help="카메라 인덱스. Mac 기본값은 내장 FaceTime 카메라.")
     parser.add_argument("--instruction", default="시작하려면 SPACE", help="준비 화면 중앙의 동작 안내.")
     parser.add_argument("--label", help="폴더 이름. 생략하면 입력받습니다.")
@@ -394,6 +424,9 @@ def main():
     label = args.label if args.label is not None else ask_folder()
     count = args.count if args.count is not None else ask_number("촬영 횟수", 20, int)
     seconds = args.seconds if args.seconds is not None else ask_number("좌표 구간 한 개의 길이(초)", 3, float)
+    profile = BY_LABEL.get(label)
+    if profile and args.instruction == "시작하려면 SPACE":
+        args.instruction = profile["title"] + "\n" + profile["instruction"] + "\n시작하려면 SPACE"
     camera = None
     tracker = None
     try:
@@ -411,10 +444,10 @@ def main():
         warm_camera(camera)
         tracker = PoseTracker()
         session_id = datetime.now(KST).strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:8]
-        directory = DATA_ROOT / label / session_id
+        directory = args.data_dir / label / session_id
         directory.mkdir(parents=True, exist_ok=False)
         session = {
-            "label": label, "instruction": args.instruction, "requested_count": count, "clip_seconds": seconds,
+            "label": label, "guide": profile, "example_seconds": 3 if profile else 0, "instruction": args.instruction, "requested_count": count, "clip_seconds": seconds,
             "prepare_seconds": PREPARE_SECONDS, "camera_index": camera_index, "camera_name": camera_name,
             "schema_version": 1, "model": MODEL.name, "image_mirrored": False,
             "joint_ids": {str(index): name for index, name in JOINTS},

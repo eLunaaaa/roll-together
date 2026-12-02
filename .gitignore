@@ -13,3 +13,6 @@ node_modules/
 .venv-gesture/
 /data/gestures/
 __pycache__/
+
+# 게임별 동작 수집 자료
+/data/gestures-party/

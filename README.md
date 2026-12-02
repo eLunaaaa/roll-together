@@ -97,6 +97,32 @@ macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 �
 
 카메라 표시는 OpenCV, 관절 추론은 MediaPipe Pose Landmarker Lite, 한글 안내 표시는 Pillow를 사용한다. 한글 폰트는 macOS의 Apple SD Gothic Neo, Windows의 맑은 고딕, Linux의 Noto CJK·나눔고딕 순으로 해당 시스템의 폰트를 찾는다. 한글 폰트가 없으면 화면 안내는 영어로 표시된다. [MediaPipe Python 안내](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/python)
 
+### 게임 동작 수집 준비
+
+[PrepareGestures.command](PrepareGestures.command)를 더블클릭하면 움직이는 상체 예시와 수집 메뉴가 열립니다. 터미널에서는 다음 명령으로 실행합니다.
+
+```sh
+.venv-gesture/bin/python scripts/prepare-gestures.py
+```
+
+동작을 고르면 거울 방향 예시와 게임에서 쓰는 위치를 보여줍니다. 수집 시작을 눌러 웹캠을 연 뒤 Space를 누르면 **매회 예시 3초 → 준비 3초 → 좌표 수집 3초 → 저장 안내**를 반복합니다. 기본은 한 동작당 20회이며 메뉴에서 횟수와 길이를 바꿀 수 있습니다. 수집창의 Q/Esc로 중단하고 다음 동작을 고를 수 있습니다.
+
+| 라벨 | 시연할 동작 | 연결할 게임 |
+| --- | --- | --- |
+| `dice_throw` | 양손을 배 앞에서 위로 한 번 올린 뒤 내리기 | 주사위 |
+| `left_raise` | 왼손 올리고 유지, 오른손 내리기 | 청기 · 낚시 |
+| `right_raise` | 오른손 올리고 유지, 왼손 내리기 | 홍기 · 낚시 · 사진 |
+| `both_raise` | 양손을 함께 올리고 유지 | 양쪽 깃발 · 만세 사진 |
+| `arms_spread` | 양팔을 어깨 높이로 옆으로 펴고 유지 | 사진 |
+| `tilt_left` / `tilt_right` | 해당 방향 어깨를 낮추고 유지 | 퍼팅 |
+| `alternate_mine` | 왼손 올리기 → 양손 내리기 → 오른손 올리기 반복 | 채굴 |
+| `idle` | 두 손을 내리거나 배 앞에 모아 대기 | 중립 자세 |
+| `other` | 손을 어깨 아래서 흔들기 · 얼굴 만지기 · 자세 고치기 | 오인식 방지 |
+
+정적 포즈는 촬영 시작 후 약 1초 안에 자세를 잡고 끝까지 유지합니다. 주사위는 매 구간 한 번, 채굴은 구간 동안 좌우를 반복합니다. 낚시 입질과 사진 셔터 시각은 게임 규칙으로 처리하고 손 들기 클래스를 재사용할 예정입니다.
+
+새 메뉴의 자료는 `data/gestures-party/<라벨>/<세션>/`에 저장합니다. 과거 주사위 실험의 `other`에는 한 손을 높이 올린 동작도 들어 있어 새 클래스를 수집하는 경로를 분리했습니다. 세션에는 사용한 예시 버전과 동작 설명을 함께 기록합니다. 메뉴는 수집만 실행합니다. 학습과 게임의 인식기 교체는 이후 작업입니다. 퍼팅의 경사 방향처럼 기존 16개 특징에 직접 포함되지 않은 정보는 학습할 때 전처리도 확장해야 합니다.
+
 ### 세 동작 수집 후 자동 학습
 
 [CollectAndTrain.command](CollectAndTrain.command)를 Finder에서 실행하거나 아래 명령을 실행한다.
