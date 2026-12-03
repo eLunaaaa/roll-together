@@ -34,7 +34,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "data" / "gestures"
 WINDOW = "Roll Together - Gesture capture"
-PREPARE_SECONDS = 3
+PREPARE_SECONDS = 2
 MODEL = ROOT / "src" / "models" / "pose_landmarker_lite.task"
 JOINTS = (
     (11, "left_shoulder"), (12, "right_shoulder"),

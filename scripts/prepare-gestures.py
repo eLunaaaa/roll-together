@@ -58,7 +58,7 @@ def main():
     seconds = ttk.Spinbox(left,from_=1,to=30,width=12)
     seconds.set("3")
     seconds.pack(anchor="w",pady=(5,12))
-    ttk.Label(left,text="매회 예시 3초 → 준비 3초 → 촬영 → 저장\n촬영창에서 Space 시작 · Q/Esc 중단",wraplength=360).pack(anchor="w",pady=8)
+    ttk.Label(left,text="매회 예시 3초 → 준비 2초 → 촬영 → 저장\n촬영창에서 Space 시작 · Q/Esc 중단",wraplength=360).pack(anchor="w",pady=8)
     preview = ttk.Label(right)
     preview.pack(fill="both",expand=True)
     ttk.Label(right,text="거울 방향 예시 · 왼손은 화면 왼쪽",anchor="center").pack(fill="x",pady=8)
