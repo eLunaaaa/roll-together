@@ -6,7 +6,7 @@ if [[ ! -x .venv-gesture/bin/python ]]; then
   read "?Enter를 누르면 닫습니다. "
   exit 1
 fi
-.venv-gesture/bin/python scripts/prepare-gestures.py
+.venv-gesture/bin/python scripts/launch-capture.py
 result=$?
 if (( result != 0 )); then
   read "?Enter를 누르면 닫습니다. "

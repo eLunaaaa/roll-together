@@ -99,10 +99,10 @@ macOS에서 카메라가 열리지 않으면 시스템 설정의 개인정보 �
 
 ### 게임 동작 수집 준비
 
-[PrepareGestures.command](PrepareGestures.command)를 더블클릭하면 움직이는 상체 예시와 수집 메뉴가 열립니다. 터미널에서는 다음 명령으로 실행합니다.
+[PrepareGestures.command](PrepareGestures.command)를 더블클릭하면 **Roll Together Capture** 앱이 열립니다. macOS에서는 `.roll-together/`에 제품 이름과 아이콘을 가진 로컬 앱 런처를 만들고 기존 `.venv-gesture` 환경을 사용합니다. 앱을 다시 만들려면 같은 명령을 실행하면 됩니다. Python 버전은 내부 실행 환경이며 화면과 Dock은 제품 이름을 사용합니다.
 
 ```sh
-.venv-gesture/bin/python scripts/prepare-gestures.py
+.venv-gesture/bin/python scripts/launch-capture.py
 ```
 
 주사위는 기존 학습 결과를 사용합니다. 새 수집 메뉴는 미니게임 동작 9개와 대기·기타 움직임 2개를 제공합니다. 메뉴의 **게임 선택**에서 추가한 다섯 종목을 각각 고르면 필요한 공통 동작만 표시됩니다. 기본은 **전체 미니게임 동작**이며 10종에서 공유하는 동작을 한 번씩 수집합니다. 각 라벨에 저장된 구간 수를 표시하므로 여러 게임에서 같은 동작을 쓸 때 자료를 공유할 수 있습니다. 저장 개수는 품질 검사 전 파일 수입니다.
@@ -284,3 +284,13 @@ NPC는 [Crow_rig — RazielNozac, BlendSwap](https://blendswap.com/blend/31727),
 - 규칙: [Architecture.md](Architecture.md#미니게임-칸과-이력-기반-추첨-2026-12-02)
 - 구현: [selection.js](src/public/minigames/selection.js), [roulette.js](src/public/minigames/roulette.js)
 - 검증: [계산 확률·화면](results/minigame-selection/README.md), `npm test`
+
+### 수집 완료 표시와 선택 수집
+
+동작 목록은 **선택 / 동작 / 구간 / 현황**으로 나뉩니다. 같은 라벨의 기존 좌표 파일을 세션 전체에서 읽고 20개 이상이면 `✓ 완료`, 1~19개면 `일부 수집`으로 표시합니다. 임시·손상 파일은 합산하지 않습니다. 완료는 파일 수 기준이며 추적 품질이나 학습 성공을 뜻하지 않습니다.
+
+기본으로 미완료 동작만 선택합니다. `선택 해제` 후 필요한 동작의 선택 칸만 체크하면 원하는 동작만 추가 수집할 수 있습니다. 완료된 동작도 다시 선택할 수 있으며 기존 파일은 보존하고 **동작당 추가 구간** 수만큼 새 세션에 저장합니다. 게임 필터를 바꿔도 직접 고른 체크는 유지됩니다. `미완료만 선택`은 현재 게임의 미완료 목록으로 선택을 다시 만듭니다.
+
+선택한 순서대로 수집창을 열며 각 동작은 Space로 시작합니다. Q/Esc 또는 메뉴의 중단을 누르면 다음 동작을 자동 실행하지 않고 이미 저장한 구간을 보존합니다. 의존성 설치는 `uv pip install --python .venv-gesture/bin/python -r scripts/requirements-gestures.txt`로도 가능합니다.
+
+[수집 화면 개선·검증](results/gesture-collector-ui/README.md). 화면 설계에는 [unslop by Damir Sokolovsky (@heydamir)](https://heydamir.design/unslop), CC BY 4.0 지침을 적용했습니다.

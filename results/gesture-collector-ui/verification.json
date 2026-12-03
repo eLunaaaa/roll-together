@@ -1,0 +1,22 @@
+{
+  "process_name": "Roll Together Capture",
+  "bundle_name": "Roll Together Capture",
+  "dock_name": "Roll Together Capture",
+  "icon_size": "<CoreFoundation.CGSize width=256.0 height=256.0>",
+  "completed_left_raise": {
+    "count": 20,
+    "invalid": 0
+  },
+  "selected": [
+    "alternate_mine",
+    "arms_spread",
+    "both_raise",
+    "idle",
+    "other",
+    "right_chop",
+    "right_raise",
+    "snow_charge",
+    "tilt_left",
+    "tilt_right"
+  ]
+}

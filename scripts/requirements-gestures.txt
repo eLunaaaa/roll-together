@@ -3,3 +3,6 @@ mediapipe==1.2.3
 opencv-contrib-python==5.1.0.95
 Pillow==12.3.0
 numpy==2.2.6
+
+# macOS 제품 이름과 Dock 아이콘. 다른 OS에서는 설치하지 않는다.
+pyobjc-framework-Cocoa==11.1; sys_platform == "darwin"

@@ -107,17 +107,17 @@ def pose_at(profile, progress):
 def draw_demo(draw, box, profile, progress, font):
     """Pillow 그리기 객체와 사각 영역에 움직이는 상체·흰 손·좌우 이름을 그린다."""
     x, y, width, height = box
-    draw.rounded_rectangle((x,y,x+width,y+height), radius=18, fill="#f0edf9")
+    draw.rounded_rectangle((x,y,x+width,y+height), radius=16, fill="#ffffff")
     points = {key: (x+px*width,y+py*height) for key,(px,py) in pose_at(profile,progress).items()}
     for start,end in (("ls","rs"),("ls","hip"),("rs","hip"),("ls","le"),("le","lw"),("rs","re"),("re","rw")):
-        color = "#8c74d6" if start.startswith("l") else "#516caa"
-        draw.line((points[start],points[end]),fill=color,width=max(4,int(width*.025)))
+        color = "#7962bf" if start.startswith("l") else "#787480"
+        draw.line((points[start],points[end]),fill=color,width=max(4,int(width*.018)))
     hx, hy = points["head"]
     radius = width*.075
-    draw.ellipse((hx-radius,hy-radius,hx+radius,hy+radius),fill="#fffdf6",outline="#75658d",width=2)
-    for side, color in (("l","#8c74d6"),("r","#516caa")):
+    draw.ellipse((hx-radius,hy-radius,hx+radius,hy+radius),fill="#f1eff5",outline="#787480",width=2)
+    for side, color in (("l","#7962bf"),("r","#787480")):
         wx, wy = points[side+"w"]
         radius = width*.032
         draw.ellipse((wx-radius,wy-radius,wx+radius,wy+radius),fill="white",outline=color,width=3)
-    draw.text((x+16,y+height-35),"왼손",font=font,fill="#7457bb")
-    draw.text((x+width-70,y+height-35),"오른손",font=font,fill="#47659d")
+    draw.text((x+16,y+height-35),"왼손",font=font,fill="#5942aa")
+    draw.text((x+width-70,y+height-35),"오른손",font=font,fill="#666370")

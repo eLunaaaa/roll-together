@@ -20,12 +20,13 @@ import time
 import uuid
 
 from gesture_guides import BY_LABEL, draw_demo
+from capture_identity import configure_capture_app
 
 try:
     import cv2
     import mediapipe as mp
     import numpy as np
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
 except ImportError:
     raise SystemExit(
         "수집 도구 의존성 설치가 필요해요. 실행 안내는 README의 '동작 학습 데이터 수집'을 확인하세요."
@@ -33,7 +34,8 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = ROOT / "data" / "gestures"
-WINDOW = "Roll Together - Gesture capture"
+WINDOW = "Roll Together · 동작 데이터 수집"
+CAPTURE_PROFILE = None
 PREPARE_SECONDS = 2
 MODEL = ROOT / "src" / "models" / "pose_landmarker_lite.task"
 JOINTS = (
@@ -200,44 +202,66 @@ def overlay_font(size):
     return ImageFont.load_default(size=size), False
 
 
+def wrapped_text(draw, text, at, font, fill, width, spacing=8):
+    """한글을 포함한 문장을 픽셀 폭으로 줄바꿈한다. 반환값은 마지막 줄 아래 y 좌표다."""
+    x, y = at
+    line = ""
+    for character in text + "\n":
+        if character == "\n" or draw.textlength(line + character, font=font) > width:
+            draw.text((x, y), line, font=font, fill=fill)
+            y += font.size + spacing
+            line = "" if character == "\n" else character
+        else:
+            line += character
+    return y
+
+
 def preview_image(frame, text, center, recording):
-    """저장용 프레임의 복사본에 중앙 안내와 상태를 그려 미리보기 BGR 이미지를 반환한다."""
-    preview = cv2.flip(frame, 1)
-    height, width = preview.shape[:2]
-    scale = max(1, 960 / width)
-    preview = cv2.resize(preview, (round(width * scale), round(height * scale)))
-    height, width = preview.shape[:2]
-    image = Image.fromarray(cv2.cvtColor(preview, cv2.COLOR_BGR2RGB)).convert("RGBA")
-    layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
-    draw.rectangle((0, 0, width, 64), fill=(20, 20, 30, 200))
-    draw.rectangle((0, height - 52, width, height), fill=(20, 20, 30, 200))
-    font, korean = overlay_font(max(32, round(width * .065)))
-    if not korean:
-        center = center.replace("준비", "READY").replace("시작!", "START!")
-        center = center.replace("촬영 종료", "CLIP SAVED").replace("촬영 중", "RECORDING")
-        center = center.replace("전체 촬영 완료", "ALL DONE").replace("시작하려면 SPACE", "PRESS SPACE")
-    bounds = draw.multiline_textbbox((0, 0), center, font=font, align="center", spacing=12)
-    # 긴 사용자 지정 동작명과 판정 메시지도 전체 화면 안에 들어오게 줄인다.
-    size = max(32, round(width * .065))
-    while size > 18 and (bounds[2] - bounds[0] > width - 80 or bounds[3] - bounds[1] > height - 160):
-        size -= 2
-        font, _ = overlay_font(size)
-        bounds = draw.multiline_textbbox((0, 0), center, font=font, align="center", spacing=12)
-    text_width, text_height = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    x, y = (width - text_width) / 2, (height - text_height) / 2
-    draw.rounded_rectangle(
-        (x - 30, y - 24, x + text_width + 30, y + text_height + 24),
-        radius=20, fill=(12, 16, 24, 190),
-    )
-    color = (255, 130, 115, 255) if recording else (255, 255, 255, 255)
-    draw.multiline_text(
-        (x - bounds[0], y - bounds[1]), center, font=font, fill=color, align="center", spacing=12
-    )
-    preview = cv2.cvtColor(np.array(Image.alpha_composite(image, layer).convert("RGB")), cv2.COLOR_RGB2BGR)
-    cv2.putText(preview, text, (18, 42), cv2.FONT_HERSHEY_SIMPLEX, .8, (240, 240, 240), 2)
-    cv2.putText(preview, "Q / ESC: stop", (18, height - 22), cv2.FONT_HERSHEY_SIMPLEX, .6, (240, 240, 240), 2)
-    return preview
+    """웹캠 복사본을 제품 프레임에 넣고 단계/추적/키 안내를 분리해 BGR 미리보기를 반환한다.
+
+    출력은 1280×800이며 원본 프레임·저장 좌표를 바꾸지 않는다. 중앙에는 짧은
+    준비/남은 시간만 두고, 긴 동작 설명은 오른쪽 패널에서 줄바꿈한다.
+    """
+    image = Image.new("RGB", (1280, 800), "#f5f5f6")
+    draw = ImageDraw.Draw(image)
+    regular, _ = overlay_font(20)
+    small, _ = overlay_font(16)
+    title_font, _ = overlay_font(28)
+    large, _ = overlay_font(64)
+    draw.rectangle((0, 0, 1280, 72), fill="#ffffff")
+    draw.text((24, 22), "Roll Together", font=title_font, fill="#25232b")
+    draw.text((244, 30), "동작 데이터 수집", font=small, fill="#666370")
+    draw.text((1000, 28), "좌표만 저장 · 영상 저장 안 함", font=small, fill="#666370")
+    camera = Image.fromarray(cv2.cvtColor(cv2.flip(frame, 1), cv2.COLOR_BGR2RGB))
+    camera = ImageOps.contain(camera, (888, 500))
+    draw.rounded_rectangle((24, 104, 912, 604), radius=16, fill="#25232b")
+    image.paste(camera, (24 + (888-camera.width)//2, 104 + (500-camera.height)//2))
+    draw = ImageDraw.Draw(image)
+    profile = CAPTURE_PROFILE
+    phase = "좌표 수집 중" if recording else "동작 예시" if text.startswith("Example") else "저장 완료" if "SAVED" in text else "준비" if "준비" in center else "시작 대기"
+    draw.rounded_rectangle((936, 104, 1256, 604), radius=16, fill="#ffffff")
+    draw.text((960, 128), phase, font=small, fill="#5942aa")
+    wrapped_text(draw, profile["title"] if profile else "관절 좌표 수집", (960, 168), title_font, "#25232b", 268)
+    wrapped_text(draw, profile["instruction"] if profile else center, (960, 264), regular, "#666370", 268)
+    draw.line((960, 448, 1232, 448), fill="#e5e3e9", width=1)
+    draw.text((960, 472), "어깨 · 팔꿈치 · 손목", font=small, fill="#25232b")
+    draw.text((960, 508), "양팔이 화면 안에 보이게 앉아요", font=small, fill="#666370")
+    draw.text((960, 556), "거울 방향 미리보기", font=small, fill="#666370")
+    # 카운트 숫자만 몸 위에 표시한다. 긴 사용 지시는 카메라를 가리지 않는다.
+    number = center.split("\n")[-1].replace("준비 ", "")
+    if number.replace(".", "", 1).isdigit():
+        bounds = draw.textbbox((0,0),number,font=large)
+        w = bounds[2]-bounds[0]
+        draw.rounded_rectangle((468-w/2-24,288,468+w/2+24,392),radius=16,fill="#25232b")
+        draw.text((468-w/2,300),number,font=large,fill="#ffffff")
+    draw.rounded_rectangle((24, 628, 1256, 704), radius=12, fill="#ffffff")
+    draw.text((48, 648), phase, font=regular, fill="#5942aa" if recording else "#25232b")
+    # 기존 추적 수/클립 번호를 유지하되 화면 아래의 한 줄로 모은다.
+    draw.text((216, 652), text, font=small, fill="#666370")
+    draw.text((24, 744), "SPACE  시작", font=small, fill="#25232b")
+    draw.text((208, 744), "Q / ESC  중단", font=small, fill="#666370")
+    draw.text((936, 744), "예시 3초  →  준비 2초  →  수집", font=small, fill="#666370")
+    return cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
 
 
 def show_preview(frame, text, recording=False, center=""):
@@ -270,10 +294,9 @@ def show_example(camera, tracker, profile, number, count):
         draw = ImageDraw.Draw(image)
         width, height = image.size
         font, _ = overlay_font(22)
-        draw_demo(draw, (width*.32, 100, width*.36, height-210), profile, elapsed/3, font)
-        draw.text((24,72), profile["title"]+" · 예시 "+str(number)+"/"+str(count), font=font, fill="white")
-        draw.rectangle((0,height-104,width,height-52), fill="#242131")
-        draw.text((18,height-92), profile["instruction"], font=font, fill="white")
+        # 예시도 같은 카메라 영역을 사용해 단계 전환 때 레이아웃이 바뀌지 않는다.
+        draw.rounded_rectangle((24,104,912,604),radius=16,fill="#ffffff")
+        draw_demo(draw, (218,112,500,480), profile, elapsed/3, font)
         preview = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
         cv2.imshow(WINDOW, preview)
         key = cv2.waitKey(1) & 0xFF
@@ -282,7 +305,7 @@ def show_example(camera, tracker, profile, number, count):
 
 
 def countdown(camera, tracker, number, count, title=""):
-    """해당 좌표 구간의 수집 전에 3초 동안 골격과 카운트다운을 표시한다."""
+    """해당 좌표 구간의 수집 전에 2초 동안 골격과 카운트다운을 표시한다."""
     deadline = time.monotonic() + PREPARE_SECONDS
     while time.monotonic() < deadline:
         frame, sample = tracker.read(camera)
@@ -331,7 +354,7 @@ def record_clip(camera, tracker, destination, seconds, number, count, label):
         sample["t_ms"] = round(elapsed * 1000, 3)
         samples.append(sample)
         remaining = max(0, seconds - (time.monotonic() - started))
-        center = "시작!" if elapsed < .7 else f"촬영 중\n{remaining:.1f}"
+        center = f"{remaining:.1f}"
         status = f"{number}/{count}   Tracking: {sample['tracked_joints']}/6"
         if sample["tracked_joints"] < len(JOINTS):
             status += "   Keep both arms in view"
@@ -407,6 +430,8 @@ def collect(camera, tracker, directory, session):
 
 def main():
     """수집 조건을 입력받고 기본 웹캠을 열어 수집한다. 종료 시 장치와 창을 해제한다."""
+    global CAPTURE_PROFILE
+    configure_capture_app()
     print("Roll Together · 관절 좌표 데이터 수집")
     print("폴더 예시: dice_throw(주사위), idle(대기), other(다른 움직임)")
     parser = argparse.ArgumentParser(description="전체 화면에서 관절 좌표 구간을 수집합니다.")
@@ -427,6 +452,7 @@ def main():
     count = args.count if args.count is not None else ask_number("촬영 횟수", 20, int)
     seconds = args.seconds if args.seconds is not None else ask_number("좌표 구간 한 개의 길이(초)", 3, float)
     profile = BY_LABEL.get(label)
+    CAPTURE_PROFILE = profile
     if profile and args.instruction == "시작하려면 SPACE":
         args.instruction = profile["title"] + "\n" + profile["instruction"] + "\n시작하려면 SPACE"
     camera = None
@@ -434,6 +460,7 @@ def main():
     try:
         # 장치 권한과 모델 로딩을 기다리는 동안에도 창을 먼저 보여준다.
         cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
+        configure_capture_app(ready=True)
         cv2.imshow(WINDOW, preview_image(np.zeros((720, 960, 3), dtype=np.uint8),
                                         "Roll Together", "카메라 연결 중", False))
         cv2.waitKey(1)
