@@ -41,7 +41,8 @@ def main():
     ttk.Label(left,text="게임 선택").pack(anchor="w")
     group = ttk.Combobox(left,state="readonly",values=list(COLLECTION_GROUPS),width=32)
     group.pack(fill="x",pady=(5,12))
-    group.current(0)
+    # 10종 전체의 공통 라벨을 기본으로 열어 추가 5종에만 수집이 제한되지 않게 한다.
+    group.set("전체 미니게임 동작")
     profiles = [BY_LABEL[label] for label in COLLECTION_GROUPS[group.get()]]
     ttk.Label(left,text="수집할 동작").pack(anchor="w")
     select = ttk.Combobox(left,state="readonly",values=[profile["title"] for profile in profiles],width=32)
