@@ -113,9 +113,11 @@ function create(id) {
       state.players = snapshot.players;
       state.score = snapshot.players.find((p) => p.name === snapshot.self)?.score ?? 0;
       state.goal = snapshot.total;
+      state.submitted=snapshot.submitted;
       state.round=snapshot.round;
       state.reveal=snapshot.reveal;
-      state.lastMessage=snapshot.message;
+      const revealed=snapshot.reveal?.find(p=>p.name===snapshot.self);
+      state.lastMessage=snapshot.message+(revealed?' · '+(revealed.hit?(id==='hide-seek'?'들켰어요':'맞았어요'):'피했어요'):'');
       state.deadline=snapshot.deadline;
       state.actor=snapshot.actor;
       state.cue = snapshot.done

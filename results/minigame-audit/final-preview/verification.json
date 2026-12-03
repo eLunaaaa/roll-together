@@ -1,0 +1,16 @@
+{
+  "games": [
+    "flag-call",
+    "crystal-mine",
+    "quick-catch",
+    "pose-photo",
+    "tilt-putt",
+    "meteor-run",
+    "rhythm-chop",
+    "balance-stack",
+    "hide-seek",
+    "snow-fight"
+  ],
+  "errors": [],
+  "fallback": true
+}

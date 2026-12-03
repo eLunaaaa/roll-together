@@ -8,6 +8,7 @@ import { loadChampion, mountPlayerArrow, practiceRig } from './champion3d.js';
 import { champions } from './characters.js';
 import { mountProps } from './minigames/props.js';
 import { mountExpansionStage } from './minigames/expansion-stage.js';
+import { mountArenaScene } from './minigames/arena-scene.js';
 import { games } from './minigames/registry.js';
 
 const select = document.querySelector('#game');
@@ -15,7 +16,7 @@ const progress = document.querySelector('#progress');
 for (const game of games) select.add(new Option(game.title,game.id));
 const fixedGame = new URLSearchParams(location.search).get('game');
 let groupPhase;
-let contestSnapshot, groupClock, groupToken, lastReport=0;
+let contestSnapshot, groupClock, groupToken, groupPlace, lastReport=0;
 if (fixedGame && games.some(game => game.id === fixedGame)) {
   select.value = fixedGame;
   select.disabled = true;
@@ -34,6 +35,7 @@ if (fixedGame && games.some(game => game.id === fixedGame)) {
     if(event.data?.type!=='group-phase')return;
     const phase = event.data.phase;
     if (!['practice','minigame','minigame-results'].includes(phase)) return;
+    groupPlace=event.data.place;
     groupToken={round:event.data.round,serial:event.data.serial};
     groupClock={...event.data,received:performance.now()};
     if(groupPhase!==phase){
@@ -45,14 +47,16 @@ if (fixedGame && games.some(game => game.id === fixedGame)) {
   });
   window.parent.postMessage('group-loaded',location.origin);
 }
-let session, track, renderStage;
+let session, track, renderStage, fallbackStage;
 const challenge = document.querySelector('#challenge');
 const cue = challenge.querySelector('#challenge-cue');
 const symbol = challenge.querySelector('#challenge-symbol');
 const score = challenge.querySelector('#challenge-score');
 const lane = challenge.querySelector('.putting-lane');
 const meter = challenge.querySelector('.challenge-meter i');
-const gameStage=mountExpansionStage(document.querySelector('#practice-model'));
+const arenaReadout=document.createElement('div');
+arenaReadout.className='arena-readout';
+document.querySelector('#practice-model').append(arenaReadout);
 
 /** 필드 값이 달라질 때만 텍스트를 바꾼다. @param {Element} node 대상 @param {string} value 표시값 */
 function write(node,value) {
@@ -61,7 +65,14 @@ function write(node,value) {
 /** 현재 세션의 목표·점수·타이밍과 골프공 좌표(0~1)를 화면에 반영한다. */
 function showChallenge() {
   const state=session.state;
-  gameStage.update(select.value,state);
+  fallbackStage?.update(select.value,state);
+  const lanes=select.value==='hide-seek'?4:select.value==='snow-fight'?3:0;
+  arenaReadout.hidden=!lanes;
+  if(lanes && state){
+    // 선택은 내 화면에만 표시한다. 직전 결과는 서버가 공개한 문구만 사용한다.
+    const markup=`<div class="arena-lanes">${Array.from({length:lanes},(_,i)=>`<span class="${i===state.lane?'selected':''}">${i+1}</span>`).join('')}</div><small>${select.value==='snow-fight'?'충전 '+state.power+'/3 · ':''}${state.lastMessage??'장소를 골라 주세요'}</small>`;
+    if(arenaReadout.innerHTML!==markup)arenaReadout.innerHTML=markup;
+  }
   challenge.hidden=!state;
   if (!state) return;
   if (challenge.dataset.signal !== state.signal) challenge.dataset.signal=state.signal;
@@ -129,7 +140,7 @@ const roundTicker=setInterval(()=>{
   clockLabel.textContent=countdown?String(countdown):session.complete?'경기 종료':Number.isFinite(remaining)?Math.max(0,Math.ceil(remaining/1000))+'초':'';
   clockLabel.classList.toggle('is-countdown',countdown>0);
   if(session.complete)progress.textContent=session.report?.outcome==='timeout'?'시간 종료 · 최고 기록으로 순위를 정해요.':'도전 완료!';
-  reportResult();showChallenge();renderStage?.();
+  reportResult();showChallenge();
 },100);
 window.addEventListener('pagehide',()=>clearInterval(roundTicker),{once:true});
 const id = new URLSearchParams(location.search).get('id');
@@ -153,16 +164,19 @@ async function showModel() {
   const h = champions[avatar].height;
   const apply = practiceRig(subject);
   const props = mountProps(scene,h);
+  const arena=mountArenaScene(scene,h);
   const arrow = mountPlayerArrow(panel,champions[avatar].name);
   /** 현재 판정 상태로 소품을 갱신한 뒤 내 캐릭터와 함께 그린다. */
   const render = () => {
     camera.updateMatrixWorld();
     arrow.update(camera,subject);
     props.update(select.value,session.state,camera.aspect);
+    arena.update(select.value,session.state,performance.now());
     renderer.render(scene,camera);
   };
   renderStage = render;
-  track = (points,world,now) => {apply(points,world,now ?? performance.now());render();};
+  let lastPose,previousFrame=performance.now(),animationFrame;
+  track=(points,world,now)=>{lastPose={points,world,now:now??performance.now()};};
   const peerIds = fixedGame ? (new URLSearchParams(location.search).get('peers') || '').split(',')
     .filter(peer => peer !== avatar && Object.hasOwn(champions,peer)).slice(0,7) : [];
   const peers = new Map();
@@ -172,20 +186,14 @@ async function showModel() {
    */
   function layout() {
     camera.aspect = panel.clientWidth / panel.clientHeight;
-    camera.position.set(0,h*.52,Math.max(h*2.5,1.6/camera.aspect));
-    camera.lookAt(0,h*.52,0);
+    camera.position.set(0,h*1.35,Math.max(h*3.25,h*1.5/(.325*camera.aspect)));
+    camera.lookAt(0,h*.43,0);
     camera.updateProjectionMatrix();
-    // 뒤쪽 참가자는 작은 크기로 한 줄에 배치해 내 팔과 카메라 화면을 가리지 않는다.
-    const halfHeight = (camera.position.z+2)*Math.tan(T.MathUtils.degToRad(18));
-    const width = 2*halfHeight*camera.aspect;
+    // 동료는 플랫폼 뒤편에 앉은 관중처럼 배치한다. 화면 상단의 카메라 창/타이머를 피한다.
     for (const [index,peer] of peers) {
-      const scale = Math.min(.40,width/(peerIds.length+1)*.46);
+      const scale=Math.min(.28,1.8/(peerIds.length+1));
       peer.model.scale.setScalar(scale);
-      const side = index % 2 === 0 ? 1 : -1;
-      const column = Math.floor(index/2);
-      const count = Math.ceil(peerIds.length/2);
-      peer.model.position.set(side*width*(.17+.29*(column+.5)/count),
-        h*.52+halfHeight*.80-champions[peerIds[index]].height*scale,-2);
+      peer.model.position.set((index-(peerIds.length-1)/2)*Math.min(.38,1.8/peerIds.length)*h,0,-h*.65);
     }
     renderer.setSize(panel.clientWidth,panel.clientHeight,false);
     render();
@@ -201,10 +209,38 @@ async function showModel() {
       layout();
     } catch { /* 참가자 목록의 초상화는 계속 표시한다. */ }
   });
+  /** RAF에서 기존 리그의 대기/달리기/환호와 최신 팔 좌표를 결합한다. 판정·타이머는 별도로 유지한다. */
+  function animate(now){
+    if(closed)return;
+    const delta=Math.min(.05,Math.max(0,(now-previousFrame)/1000));previousFrame=now;
+    const state=session.state??{},id=select.value;
+    const ended=groupPhase==='minigame-results'||session.complete;
+    const success=groupPhase==='minigame-results'?groupPlace===1:session.report?.outcome==='complete'||state.players?.length>0;
+    const motion=ended?(success?'Salute':'Standing'):id==='meteor-run'&&lastPose&&now-lastPose.now<500?'Run':'Standing';
+    subject.play(motion,false,.16);subject.update(delta);
+    if(!ended && motion==='Standing'){
+      const pose=lastPose && now-lastPose.now<500 ? lastPose : null;
+      apply(pose?.points,pose?.world,now);
+    }
+    const lanes=id==='hide-seek'?4:id==='snow-fight'?3:0;
+    const target=lanes?(state.lane-(lanes-1)/2)*.57*h:id==='meteor-run'?(state.x-.5)*2*h:h*.46;
+    subject.model.position.x=T.MathUtils.damp(subject.model.position.x,target,12,delta);
+    subject.model.position.z=lanes||id==='meteor-run'?h*.25:0;
+    subject.model.scale.setScalar((lanes || id==='meteor-run') ? .68 : .9);
+    subject.model.rotation.z=id==='balance-stack'?-state.balance*.09:0;
+    for(const peer of peers.values()){peer.play(ended?'Salute':'Standing',false,.16);peer.update(delta);}
+    render();animationFrame=requestAnimationFrame(animate);
+  }
+  animationFrame=requestAnimationFrame(animate);
   document.querySelector('#tracking').textContent = champions[avatar].name + ' · 카메라에서 잡은 위팔과 아래팔 높이를 따라가요.';
-  window.addEventListener('pagehide',() => {closed=true; for (const peer of peers.values()) peer.dispose(); resize.disconnect();arrow.dispose();props.dispose();subject.dispose();renderer.dispose();session.dispose?.();},{once:true});
+  window.addEventListener('pagehide',() => {closed=true;cancelAnimationFrame(animationFrame);arena.dispose(); for (const peer of peers.values()) peer.dispose(); resize.disconnect();arrow.dispose();props.dispose();subject.dispose();renderer.dispose();session.dispose?.();},{once:true});
 }
-showModel().catch(() => {document.querySelector('#tracking').textContent='3D 모델을 열지 못했어요. 카메라로 동작 연습은 계속할 수 있어요.';});
+// WebGL이나 모델 로드에 실패하면 기존 2D 필드에서 운석과 타이밍을 계속 볼 수 있다.
+showModel().catch(() => {
+  fallbackStage=mountExpansionStage(document.querySelector('#practice-model'));
+  document.querySelector('#tracking').textContent='3D 모델을 열지 못했어요. 카메라로 동작 연습은 계속할 수 있어요.';
+  showChallenge();
+});
 
 window.addEventListener('keydown',event => {
   if (event.key === 'Escape' && window.parent !== window) window.parent.postMessage('close-practice',location.origin);

@@ -729,7 +729,7 @@ function updateGroup() {
 function sendGroupState(){
   if(!room?.minigame)return;
   groupFrame()?.contentWindow.postMessage({type:'group-phase',phase:room.phase,round:room.round,
-    serial:room.minigame.serial,startedAt:room.minigame.startedAt,deadline:room.minigame.deadline,serverNow:room.minigame.serverNow},location.origin);
+    serial:room.minigame.serial,place:room.minigame.results?.find(p=>p.name===profile.name)?.place,startedAt:room.minigame.startedAt,deadline:room.minigame.deadline,serverNow:room.minigame.serverNow},location.origin);
 }
 let submittingMini=false;
 // 현재 단체 iframe의 출처와 경기 토큰을 확인한다. 기록은 자동 제출하고 중복/이전 경기 메시지를 무시한다.

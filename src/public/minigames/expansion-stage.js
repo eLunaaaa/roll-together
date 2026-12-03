@@ -1,5 +1,5 @@
 /**
- * 신규 종목의 조작 필드. 기존 3D 캐릭터 무대에 겹쳐 운석·박자·균형·선택을 그린다.
+ * 3D 무대를 열 수 없을 때 쓰는 대체 필드. 같은 판정 좌표로 운석·박자·균형·선택을 그린다.
  * 세션 상태만 읽으며 좌표 판정이나 서버 요청을 수행하지 않는다.
  */
 const ids = ['meteor-run', 'rhythm-chop', 'balance-stack', 'hide-seek', 'snow-fight'];
@@ -58,7 +58,7 @@ export function mountExpansionStage(parent) {
         ctx.rotate(state.balance * 0.55);
         ctx.fillStyle = '#edcca0';
         ctx.fillRect(-130, 0, 260, 12);
-        for (let i = 0; i < Math.max(1, state.score); i++) {
+        for (let i = 0; i < state.score; i++) {
           ctx.fillStyle = ['#e6b5d7', '#91d6c5', '#f1d488'][i % 3];
           ctx.fillRect(-34, -(i + 1) * 17, 68, 16);
         }

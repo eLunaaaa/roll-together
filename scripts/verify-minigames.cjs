@@ -13,8 +13,7 @@ async function drive(frame,id,duration){
  return frame.evaluate(async({id,duration})=>{
   const {boardGames}=await import('/minigames/registry.js');
   const model=boardGames.find(g=>g.id===id).create();
-  let stopped=false;
-  const start=performance.now();
+    const start=performance.now();
   await new Promise(resolve=>{
    const interval=setInterval(()=>{
     const now=performance.now(),s=model.state;
@@ -30,7 +29,9 @@ async function drive(frame,id,duration){
     const points=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:1}));
     points[11]={x:.6,y:.4,z:0,visibility:1};points[12]={x:.4,y:.4+tilt*.2,z:0,visibility:1};
     points[15]={x:.5+spread*.1,y:.4-left*.2,z:0,visibility:1};points[16]={x:.5-spread*.1,y:points[12].y-right*.2,z:0,visibility:1};
-    const data={points,now};model.update(data);document.dispatchEvent(new CustomEvent('pose-frame',{detail:data}));
+    for(const [shoulder,elbow,wrist]of [[11,13,15],[12,14,16]])points[elbow]={x:(points[shoulder].x+points[wrist].x)/2,y:(points[shoulder].y+points[wrist].y)/2,z:0,visibility:1};
+    const world=points.map(p=>({x:(p.x-.5)*2,y:(p.y-.5)*2,z:0}));
+    const data={points,world,now};model.update(data);document.dispatchEvent(new CustomEvent('pose-frame',{detail:data}));
     if(performance.now()-start>duration){clearInterval(interval);resolve();}
    },50);
   });

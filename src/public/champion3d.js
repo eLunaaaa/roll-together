@@ -62,17 +62,21 @@ export async function loadChampion(id) {
    * 지정한 게임 상태의 동작을 재생한다.
    * @param {string} next motions에 등록한 게임 상태.
    * @param {boolean} [restart=false] 같은 모션의 재생 위치를 초기화할지 여부.
+   * @param {number} [blend=0] 이전 동작과 섞는 초. 보드의 정확한 주사위 시각은 기본 0을 유지한다.
    */
-  function play(next,restart=false) {
+  function play(next,restart=false,blend=0) {
     if (state===next && !restart) return;
     const selected = clips.get(motions[next]);
     if (!selected) return;
-    mixer.stopAllAction();
+    const previous=action;
+    const fade=blend>0 && previous && previous!==selected;
+    if(!fade)mixer.stopAllAction();
     state = next;
-    action = selected.reset();
+    action = selected.reset().setEffectiveWeight(1).setEffectiveTimeScale(1);
     action.setLoop(oneShots.has(next)?T.LoopOnce:T.LoopRepeat,oneShots.has(next)?1:Infinity);
     action.clampWhenFinished = true;
     action.play();
+    if(fade)previous.crossFadeTo(action,Math.min(.3,blend),false);
     mixer.update(0);
     updateFace();
   }
