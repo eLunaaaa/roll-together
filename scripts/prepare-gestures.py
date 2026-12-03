@@ -65,6 +65,8 @@ def main():
     status = tk.StringVar(value="수집 시작을 누르면 노트북 웹캠을 열어요.")
     ttk.Label(root,textvariable=status,wraplength=820).pack(anchor="w",pady=(14,6))
     child = None
+    capture_log = None
+    log_path = ROOT / ".roll-together" / "gesture-capture.log"
     closing = False
     epoch = time.monotonic()
     path = "/System/Library/Fonts/AppleSDGothicNeo.ttc"
@@ -97,12 +99,15 @@ def main():
 
     def poll():
         """수집 프로세스가 끝나면 메뉴를 복원한다. 자동 학습은 호출 경로에 포함하지 않는다."""
-        nonlocal child
+        nonlocal child, capture_log
         code = child.poll()
         if code is None:
             root.after(200,poll)
             return
         child = None
+        if capture_log:
+            capture_log.close()
+            capture_log = None
         if closing:
             root.destroy()
             return
@@ -110,12 +115,21 @@ def main():
         select.configure(state="readonly")
         refresh()
         start.configure(state="normal")
+        if code not in (0, 130):
+            details = log_path.read_text(encoding="utf-8", errors="replace")[-2500:]
+            messagebox.showerror("수집창 실행 오류", details or f"종료 코드: {code}", parent=root)
+        root.deiconify()
+        root.lift()
         status.set("수집 완료 · 다음 동작을 골라 주세요." if code == 0 else
-                   "수집이 중단됐어요. 저장된 구간은 보존돼요. 오류는 실행한 터미널에서 확인하세요.")
+                   "수집이 중단됐어요. 저장된 구간은 보존돼요. 오류 안내와 .roll-together/gesture-capture.log를 확인하세요.")
 
     def collect():
         """입력 범위를 검사하고 선택 라벨로만 수집기를 실행한다. 기본 카메라는 내장 FaceTime이다."""
-        nonlocal child
+        nonlocal child, capture_log
+        if child is not None:
+            return
+        status.set("수집창을 여는 중이에요…")
+        root.update_idletasks()
         try:
             repetitions, duration = int(count.get()), float(seconds.get())
             if not 1 <= repetitions <= 200 or not 1 <= duration <= 30:
@@ -124,11 +138,21 @@ def main():
             messagebox.showinfo("수집 조건","횟수는 1~200의 정수, 길이는 1~30초로 입력해 주세요.",parent=root)
             return
         profile = profiles[select.current()]
-        child = subprocess.Popen([
-            sys.executable,str(ROOT/"scripts/record-gestures.py"),"--label",profile["label"],
-            "--data-dir",str(DATA_ROOT),
-            "--count",str(repetitions),"--seconds",str(duration),
-        ],cwd=ROOT)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            capture_log = log_path.open("w", encoding="utf-8")
+            child = subprocess.Popen([
+                sys.executable,"-u",str(ROOT/"scripts/record-gestures.py"),"--label",profile["label"],
+                "--data-dir",str(DATA_ROOT),
+                "--count",str(repetitions),"--seconds",str(duration),
+            ],cwd=ROOT,stdout=capture_log,stderr=subprocess.STDOUT)
+        except OSError as error:
+            if capture_log:
+                capture_log.close()
+                capture_log = None
+            status.set("수집창 실행 실패")
+            messagebox.showerror("수집창 실행 오류",str(error),parent=root)
+            return
         group.configure(state="disabled")
         select.configure(state="disabled")
         start.configure(state="disabled")

@@ -7,6 +7,8 @@
 """
 
 import argparse
+import os
+import subprocess
 from functools import lru_cache
 import json
 import math
@@ -435,6 +437,15 @@ def main():
         cv2.imshow(WINDOW, preview_image(np.zeros((720, 960, 3), dtype=np.uint8),
                                         "Roll Together", "카메라 연결 중", False))
         cv2.waitKey(1)
+        # 에이전트/백그라운드 터미널에서 실행해도 수집창이 다른 앱 뒤에 숨지 않게 한다.
+        # 자동화 권한이 없으면 창 실행은 계속하고 오류는 실행 로그에 남긴다.
+        if sys.platform == "darwin":
+            try:
+                subprocess.run(["osascript", "-e",
+                    f'tell application "System Events" to set frontmost of first process whose unix id is {os.getpid()} to true'],
+                    timeout=3, check=False)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                print(f"창 앞으로 가져오기 실패(수집은 계속): {error}", flush=True)
         cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
         camera_index, camera_backend, camera_name = select_camera(args.camera)
         print(f"선택한 카메라: {camera_name} (장치 {camera_index})", flush=True)
