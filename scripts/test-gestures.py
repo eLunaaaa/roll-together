@@ -14,12 +14,13 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from gesture_test_runtime import load_model, create_test
+from gesture_guides import BY_LABEL
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("gesture_capture",ROOT / "scripts/record-gestures.py")
 capture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(capture)
-LABELS = {"dice_throw":"주사위 던지기","idle":"대기","other":"다른 움직임"}
+LABELS = {label: profile["title"] for label,profile in BY_LABEL.items()}
 
 
 def read_profiles(path):

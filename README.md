@@ -296,3 +296,7 @@ NPC는 [Crow_rig — RazielNozac, BlendSwap](https://blendswap.com/blend/31727),
 [수집 화면 개선·검증](results/gesture-collector-ui/README.md). 화면 설계에는 [unslop by Damir Sokolovsky (@heydamir)](https://heydamir.design/unslop), CC BY 4.0 지침을 적용했습니다.
 
 수집창에서 **H**를 누르면 현재 수집을 일시정지하고 전체 화면 동작 예시를 반복해서 볼 수 있습니다. **Space 또는 H**로 복귀하면 준비 2초 후 같은 구간을 다시 수집합니다. 중간까지 모은 미완성 표본은 저장하지 않아 도움말 전후 동작이 섞이지 않습니다. 이미 저장한 구간은 유지하며, 도움말에서도 **Q/Esc**로 전체 수집을 종료할 수 있습니다. 이 설정은 각 동작의 새 수집 세션마다 적용됩니다.
+
+### 2026-12-08 미니게임 부분 학습 결과
+
+[8종 모델·평가·품질 보고서](results/gesture-training/20261208_021205_5cb75195/README.md). MPS GPU 학습의 최종 구간 평가는 22/26(84.6%)입니다. 내려치기·좌우 기울이기 3종은 손목 검출 부족으로 제외했고, 기타 움직임의 평가 재현율은 0%여서 실시간 오인식 방지는 추가 검증이 필요합니다. 기존 주사위 모델은 유지하며 새 동작은 TestGestures.command에서 선택할 수 있습니다. 게임 입력은 현재 좌표 규칙을 사용합니다.

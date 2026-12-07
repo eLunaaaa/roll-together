@@ -27,6 +27,60 @@
       "model_glob": "results/gesture-training/*/model.json",
       "window_seconds": 3,
       "threshold": 0.8
+    },
+    {
+      "id": "alternate_mine",
+      "title": "교대 채굴",
+      "instruction": "왼손 올리기 → 양손 내리기 → 오른손 올리기를 반복해요.",
+      "target_class": "alternate_mine",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "arms_spread",
+      "title": "양팔 벌리기",
+      "instruction": "양팔을 어깨 높이로 옆으로 펴고 끝까지 유지해요.",
+      "target_class": "arms_spread",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "both_raise",
+      "title": "양손 들기",
+      "instruction": "양손을 함께 어깨 위로 올리고 끝까지 유지해요.",
+      "target_class": "both_raise",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "left_raise",
+      "title": "왼손 들기",
+      "instruction": "오른손은 내리고 왼손만 올려요. 올린 자세를 끝까지 유지해요.",
+      "target_class": "left_raise",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "right_raise",
+      "title": "오른손 들기",
+      "instruction": "왼손은 내리고 오른손만 올려요. 올린 자세를 끝까지 유지해요.",
+      "target_class": "right_raise",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "snow_charge",
+      "title": "눈덩이 충전",
+      "instruction": "양손을 옆으로 벌렸다가 배 앞에 모으는 동작을 반복해요.",
+      "target_class": "snow_charge",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
     }
   ]
 }

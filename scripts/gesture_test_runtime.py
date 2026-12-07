@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 import numpy as np
 
-from gesture_features import FEATURE_NAMES, extract_features, predict_exported
+from gesture_features import feature_names, extract_features, predict_exported
 
 
 def load_model(path):
@@ -33,14 +33,14 @@ class LogisticGestureTest:
         """이 어댑터가 사용할 선형 모델의 전처리와 가중치 형식을 검증한다."""
         if model.get("model_type") != "multinomial_logistic_regression":
             raise ValueError("지원하지 않는 모델 형식입니다.")
-        if model.get("feature_names") != FEATURE_NAMES or model.get("preprocessing", {}).get("version") != 1:
+        if model.get("feature_names") != feature_names(model.get("preprocessing", {}).get("version", 1)):
             raise ValueError("특징 계산 버전이 일치하지 않습니다.")
         labels = model["class_names"]
         if len(labels) < 2 or len(set(labels)) != len(labels) or not all(isinstance(label,str) for label in labels):
             raise ValueError("모델의 클래스 이름을 확인하세요.")
         for key, shape in [
-            ("weights",(len(labels),len(FEATURE_NAMES))), ("bias",(len(labels),)),
-            ("mean",(len(FEATURE_NAMES),)), ("scale",(len(FEATURE_NAMES),)),
+            ("weights",(len(labels),len(model["feature_names"]))), ("bias",(len(labels),)),
+            ("mean",(len(model["feature_names"]),)), ("scale",(len(model["feature_names"]),)),
         ]:
             array = np.asarray(model[key],dtype=float)
             if array.shape != shape or not np.isfinite(array).all():
@@ -126,7 +126,7 @@ class LogisticGestureTest:
 
 
 # 다른 입력 특징·모델을 지원할 때 이 레지스트리에 새 테스트 어댑터를 등록한다.
-TEST_ADAPTERS = {"gesture_features.extract_features.v1": LogisticGestureTest}
+TEST_ADAPTERS = {f"gesture_features.extract_features.v{version}": LogisticGestureTest for version in (1,2)}
 
 
 def create_test(model, profile):

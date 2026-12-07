@@ -1,7 +1,7 @@
 """수집 JSON의 상체 관절 시계열을 분류 특징과 모델 예측으로 변환한다.
 
 학습 스크립트가 호출한다. 영상 좌표를 어깨 중심·어깨 너비로 정규화하고,
-실제 시각에 맞춰 보간한 양손 궤적에서 움직임 특징 16개를 계산한다.
+실제 시각에 맞춰 보간한 양손 궤적에서 v1 움직임 특징 16개, v2 어깨 경사·충전·방향 특징을 포함한 22개를 계산한다.
 """
 
 import numpy as np
@@ -19,6 +19,17 @@ FEATURE_NAMES = [
     "left_mean_height", "right_mean_height", "left_x_range", "right_x_range",
     "valid_sample_fraction",
 ]
+
+
+EXTRA_FEATURE_NAMES = ["shoulder_tilt_mean", "shoulder_tilt_std", "hand_distance_range",
+                       "hand_distance_speed", "left_height_change", "right_height_change"]
+
+
+def feature_names(version=1):
+    """전처리 버전의 특징 순서를 반환한다. v1 주사위 모델과 호환성을 유지한다."""
+    if version not in (1, 2):
+        raise ValueError("지원하지 않는 특징 버전입니다.")
+    return FEATURE_NAMES + (EXTRA_FEATURE_NAMES if version == 2 else [])
 
 
 def extract_features(clip, settings=None):
@@ -51,7 +62,8 @@ def extract_features(clip, settings=None):
         visibility = np.array([joints[index]["visibility"] for index in JOINT_IDS], dtype=float)
         if not np.isfinite(xy).all() or not np.isfinite(visibility).all():
             continue
-        if (visibility < settings["visibility"]).any():
+        required = [0,1,4,5] if settings.get("version",1)==2 else list(range(6))
+        if (visibility[required] < settings["visibility"]).any():
             continue
         if np.linalg.norm(xy[0] - xy[1]) < 1e-4:
             continue
@@ -93,6 +105,14 @@ def extract_features(clip, settings=None):
         np.linalg.norm(sampled[:, 0] - sampled[:, 1], axis=1).mean(),
         *height.mean(axis=0), *np.ptp(x, axis=0), valid_fraction,
     ]
+    if settings.get("version", 1) == 2:
+        # 영상 +y는 아래쪽. 오른쪽/왼쪽 어깨 높이 차이의 부호를 보존한다.
+        tilt = (points[:, 1, 1] - points[:, 0, 1]) / shoulder_width
+        distances = np.linalg.norm(sampled[:, 0] - sampled[:, 1], axis=1)
+        features.extend([tilt.mean(), tilt.std(), np.ptp(distances),
+                         np.abs(np.diff(distances)).sum()/duration,
+                         *(height[-1]-height[0])])
+    feature_names(settings.get("version", 1))
     features = np.asarray(features, dtype=np.float32)
     if not np.isfinite(features).all():
         raise ValueError("유한한 특징값을 계산하지 못했어요.")
@@ -104,7 +124,7 @@ def predict_exported(model, features):
 
     features는 (구간 수, 특징 수) 배열이다. 정규화는 학습 세트 통계를 재사용한다.
     """
-    if model["schema_version"] != 1 or model["feature_names"] != FEATURE_NAMES:
+    if model["schema_version"] != 1 or model["feature_names"] != feature_names(model["preprocessing"].get("version", 1)):
         raise ValueError("모델 스키마와 특징 순서를 확인하세요.")
     standardized = (np.asarray(features) - np.asarray(model["mean"])) / np.asarray(model["scale"])
     logits = standardized @ np.asarray(model["weights"]).T + np.asarray(model["bias"])

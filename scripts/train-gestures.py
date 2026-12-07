@@ -23,19 +23,21 @@ try:
 except ImportError:
     raise SystemExit("학습 의존성을 설치해 주세요. README의 동작 분류 모델 학습을 확인하세요.")
 
-from gesture_features import FEATURE_NAMES, PREPROCESSING, extract_features, predict_exported
+from gesture_features import FEATURE_NAMES, PREPROCESSING, feature_names, extract_features, predict_exported
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def parse_arguments():
     """입력 폴더·학습 장치·최대 epoch 등 실행 옵션을 읽고 입력 범위를 검증한다."""
-    parser = argparse.ArgumentParser(description="관절 좌표로 주사위 동작 분류기를 학습합니다.")
+    parser = argparse.ArgumentParser(description="관절 좌표로 게임 동작 분류기를 학습합니다.")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "gestures")
     parser.add_argument("--output-dir", type=Path, help="새 결과 폴더. 생략하면 날짜별 폴더를 만듭니다.")
     parser.add_argument("--device", choices=["auto", "mps", "cpu"], default="auto")
     parser.add_argument("--epochs", type=int, default=500)
     parser.add_argument("--learning-rate", type=float, default=.03)
+    parser.add_argument("--feature-version", type=int, choices=[1,2], default=1)
+    parser.add_argument("--exclude-label", action="append", default=[], help="학습 불가 라벨을 명시적으로 제외한다. 원본 파일은 보존한다.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     if args.epochs < 1 or not np.isfinite(args.learning_rate) or args.learning_rate <= 0:
@@ -51,7 +53,7 @@ def choose_device(requested):
     return torch.device("mps" if requested != "cpu" and available else "cpu")
 
 
-def load_dataset(directory):
+def load_dataset(directory, settings=None, excluded=()):
     """라벨 폴더의 clip JSON을 읽고 특징·출처 목록과 제외 이유를 반환한다.
 
     손상 파일은 원인과 함께 제외한다. 각 라벨은 분리를 위해 유효 구간 5개 이상이 필요하다.
@@ -65,7 +67,9 @@ def load_dataset(directory):
             label = path.relative_to(directory).parts[0]
             if clip.get("schema_version") != 1 or clip.get("label") != label:
                 raise ValueError("스키마 버전 또는 폴더와 라벨이 일치하지 않아요.")
-            features = extract_features(clip)
+            if label in excluded:
+                raise ValueError("이번 실행에서 명시적으로 제외한 동작")
+            features = extract_features(clip, settings)
             records.append({
                 "file": relative, "label": label, "features": features,
                 "order": (str(clip["started_at"]), relative),
@@ -203,7 +207,9 @@ def main():
     args = parse_arguments()
     device = choose_device(args.device)
     print(f"학습 장치: {device} · PyTorch {torch.__version__}")
-    records, labels, rejected = load_dataset(args.data_dir)
+    settings = {**PREPROCESSING, "version": args.feature_version}
+    names = feature_names(args.feature_version)
+    records, labels, rejected = load_dataset(args.data_dir, settings, args.exclude_label)
     train_x, train_y = make_split(records, labels, "train")
     validation_x, validation_y = make_split(records, labels, "validation")
     test_x, test_y = make_split(records, labels, "test")
@@ -217,10 +223,10 @@ def main():
     )
     exported = {
         "schema_version": 1, "model_type": "multinomial_logistic_regression",
-        "feature_extractor": "gesture_features.extract_features.v1",
+        "feature_extractor": f"gesture_features.extract_features.v{args.feature_version}",
         "input_coordinates": "image_xy",
         "input_joints": [11, 12, 13, 14, 15, 16],
-        "class_names": labels, "feature_names": FEATURE_NAMES, "preprocessing": PREPROCESSING,
+        "class_names": labels, "feature_names": names, "preprocessing": settings,
         "mean": mean.tolist(), "scale": scale.tolist(),
         "weights": model.weight.detach().cpu().tolist(), "bias": model.bias.detach().cpu().tolist(),
         "training_device": str(device), "best_epoch": best_epoch,
@@ -232,6 +238,7 @@ def main():
         raise RuntimeError("내보낸 모델과 PyTorch 추론 결과가 일치하지 않아요.")
     metrics = {
         "scope": "single-developer fixed-camera demo",
+        "excluded_labels": args.exclude_label, "feature_version": args.feature_version,
         "device": str(device), "torch_version": torch.__version__, "seed": args.seed,
         "best_epoch": best_epoch, "epochs_run": len(history),
         "learning_rate": args.learning_rate, "weight_decay": .001,
