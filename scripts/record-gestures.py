@@ -37,6 +37,7 @@ DATA_ROOT = ROOT / "data" / "gestures"
 WINDOW = "Roll Together · 동작 데이터 수집"
 CAPTURE_PROFILE = None
 PREPARE_SECONDS = 2
+AUTO_EXAMPLE_CLIPS = 5
 MODEL = ROOT / "src" / "models" / "pose_landmarker_lite.task"
 JOINTS = (
     (11, "left_shoulder"), (12, "right_shoulder"),
@@ -46,6 +47,10 @@ JOINTS = (
 CONNECTIONS = ((11, 12), (11, 13), (13, 15), (12, 14), (14, 16))
 VISIBILITY = 0.55
 KST = timezone(timedelta(hours=9))
+
+
+class HelpRequested(Exception):
+    """현재 구간을 저장하지 않고 동작 예시 화면으로 이동한다."""
 
 
 class CaptureCancelled(Exception):
@@ -105,7 +110,11 @@ def warm_camera(camera):
         ok, frame = camera.read()
         if ok and frame is not None and frame.size:
             return
-        show_preview(blank, "Waiting for camera", center="카메라 연결 중")
+        try:
+            show_preview(blank, "Waiting for camera", center="카메라 연결 중")
+        except HelpRequested:
+            show_full_example(CAPTURE_PROFILE)
+            deadline = time.monotonic() + 10
         time.sleep(.05)
     raise RuntimeError("카메라가 영상을 보내지 않아요. 다른 앱의 카메라 사용과 권한을 확인하세요.")
 
@@ -259,17 +268,19 @@ def preview_image(frame, text, center, recording):
     # 기존 추적 수/클립 번호를 유지하되 화면 아래의 한 줄로 모은다.
     draw.text((216, 652), text, font=small, fill="#666370")
     draw.text((24, 744), "SPACE  시작", font=small, fill="#25232b")
-    draw.text((208, 744), "Q / ESC  중단", font=small, fill="#666370")
-    draw.text((936, 744), "예시 3초  →  준비 2초  →  수집", font=small, fill="#666370")
+    draw.text((208, 744), "H  동작 보기 / 일시정지    Q / ESC  종료", font=small, fill="#666370")
+    draw.text((936, 744), "예시: 처음 5개만 · 준비 2초", font=small, fill="#666370")
     return cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
 
 
 def show_preview(frame, text, recording=False, center=""):
-    """전체 화면에 안내를 표시하고 키를 반환한다. Q·Esc·창 닫기는 수집을 중단한다."""
+    """전체 화면에 안내를 표시한다. H는 도움말 예외, Q/Esc/창 닫기는 종료 예외를 전달한다."""
     cv2.imshow(WINDOW, preview_image(frame, text, center, recording))
     key = cv2.waitKey(1) & 0xFF
     if key in (27, ord("q"), ord("Q")) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
         raise CaptureCancelled()
+    if key in (ord("h"), ord("H")):
+        raise HelpRequested()
     return key
 
 
@@ -279,12 +290,15 @@ def wait_to_start(camera, tracker, instruction="시작하려면 SPACE", camera_n
         frame, sample = tracker.read(camera)
         name = camera_name.replace("카메라", "camera")
         status = f"{name} | Tracking: {sample['tracked_joints']}/6    SPACE: start"
-        if show_preview(frame, status, center=instruction) == 32:
-            return
+        try:
+            if show_preview(frame, status, center=instruction) == 32:
+                return
+        except HelpRequested:
+            show_full_example(CAPTURE_PROFILE)
 
 
 def show_example(camera, tracker, profile, number, count):
-    """매 구간 전에 3초 예시를 보여준다. 이 단계의 실제 좌표는 저장하지 않는다."""
+    """초기 5개 구간 전에 3초 예시를 보여준다. 이 단계의 실제 좌표는 저장하지 않는다."""
     started = time.monotonic()
     while time.monotonic() - started < 3:
         frame, _ = tracker.read(camera)
@@ -302,6 +316,37 @@ def show_example(camera, tracker, profile, number, count):
         key = cv2.waitKey(1) & 0xFF
         if key in (27, ord("q"), ord("Q")) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
             raise CaptureCancelled()
+        if key in (ord("h"),ord("H")):
+            raise HelpRequested()
+
+
+def show_full_example(profile):
+    """H키 도움말에서 전체 화면 동작을 반복한다. 좌표를 읽거나 저장하지 않는다.
+
+    Space/H는 복귀, Q/Esc/창 닫기는 수집 종료다. 복귀 후 호출부가 현재 구간을
+    준비부터 재시도하므로 도움말 전후 표본이 한 파일에 섞이지 않는다.
+    """
+    started = time.monotonic()
+    while True:
+        image = Image.new("RGB", (1280, 800), "#f5f5f6")
+        draw = ImageDraw.Draw(image)
+        title, _ = overlay_font(28)
+        font, _ = overlay_font(20)
+        draw.text((32,24), "수집 일시정지 · 동작 다시 보기",font=title,fill="#25232b")
+        if profile:
+            draw_demo(draw, (340,80,600,580), profile, ((time.monotonic()-started)%3.6)/3, font)
+            draw.text((32,680),profile["title"],font=title,fill="#5942aa")
+            wrapped_text(draw,profile["instruction"],(32,724),font,"#666370",840)
+        else:
+            draw.text((32,240),"자세를 확인한 뒤 수집을 이어가세요",font=title,fill="#25232b")
+        draw.text((920,724),"SPACE / H  수집 이어가기",font=font,fill="#25232b")
+        draw.text((920,760),"Q / ESC  수집 종료",font=font,fill="#666370")
+        cv2.imshow(WINDOW,cv2.cvtColor(np.array(image),cv2.COLOR_RGB2BGR))
+        key=cv2.waitKey(30)&0xFF
+        if key in (27,ord("q"),ord("Q")) or cv2.getWindowProperty(WINDOW,cv2.WND_PROP_VISIBLE)<1:
+            raise CaptureCancelled()
+        if key in (32,ord("h"),ord("H")):
+            return
 
 
 def countdown(camera, tracker, number, count, title=""):
@@ -373,15 +418,16 @@ def record_clip(camera, tracker, destination, seconds, number, count, label):
 
 
 def show_end(camera, tracker, number, count):
-    """구간 종료를 중앙에 표시한다. 마지막 구간이면 전체 완료를 2초 동안 표시한다."""
+    """저장 피드백을 0.35초 표시한다. 마지막 구간은 2초 표시하며 H 도움말도 받을 수 있다."""
     last = number == count
-    deadline = time.monotonic() + (2 if last else 1)
+    deadline = time.monotonic() + (2 if last else .35)
     while time.monotonic() < deadline:
         frame, _ = tracker.read(camera)
-        show_preview(
-            frame, f"{number}/{count}   SAVED",
-            center="전체 촬영 완료" if last else "촬영 종료",
-        )
+        try:
+            show_preview(frame, f"{number}/{count}   SAVED",center="전체 촬영 완료" if last else "촬영 종료")
+        except HelpRequested:
+            show_full_example(CAPTURE_PROFILE)
+            return
 
 
 def save_session(directory, session):
@@ -400,13 +446,21 @@ def collect(camera, tracker, directory, session):
         session["status"] = "recording"
         profile = session.get("guide")
         for number in range(1, session["requested_count"] + 1):
-            if profile:
-                show_example(camera, tracker, profile, number, session["requested_count"])
-            countdown(camera, tracker, number, session["requested_count"], profile["title"] if profile else "")
-            entry = record_clip(
-                camera, tracker, directory / f"clip_{number:03d}.json",
-                session["clip_seconds"], number, session["requested_count"], session["label"],
-            )
+            automatic_example = bool(profile) and number <= AUTO_EXAMPLE_CLIPS
+            while True:
+                try:
+                    if automatic_example:
+                        show_example(camera, tracker, profile, number, session["requested_count"])
+                    countdown(camera, tracker, number, session["requested_count"], profile["title"] if profile else "")
+                    entry = record_clip(
+                        camera, tracker, directory / f"clip_{number:03d}.json",
+                        session["clip_seconds"], number, session["requested_count"], session["label"],
+                    )
+                    break
+                except HelpRequested:
+                    # 중단한 미저장 표본은 버리고 같은 구간 번호를 준비부터 다시 수집한다.
+                    show_full_example(profile)
+                    automatic_example = False
             if profile:
                 entry["guide_version"] = profile["version"]
             session["clips"].append(entry)
@@ -485,7 +539,7 @@ def main():
         directory = args.data_dir / label / session_id
         directory.mkdir(parents=True, exist_ok=False)
         session = {
-            "label": label, "guide": profile, "example_seconds": 3 if profile else 0, "instruction": args.instruction, "requested_count": count, "clip_seconds": seconds,
+            "label": label, "guide": profile, "example_seconds": 3 if profile else 0, "auto_example_clips": AUTO_EXAMPLE_CLIPS if profile else 0, "help_key": "H", "instruction": args.instruction, "requested_count": count, "clip_seconds": seconds,
             "prepare_seconds": PREPARE_SECONDS, "camera_index": camera_index, "camera_name": camera_name,
             "schema_version": 1, "model": MODEL.name, "image_mirrored": False,
             "joint_ids": {str(index): name for index, name in JOINTS},

@@ -111,7 +111,7 @@ class CaptureStudio:
         ttk.Label(settings,text="구간 길이(초)").pack(side="left")
         self.seconds=ttk.Spinbox(settings,from_=1,to=30,width=5)
         self.seconds.set("3");self.seconds.pack(side="left",padx=(8,20))
-        ttk.Label(settings,text="예시 3초  →  준비 2초  →  좌표 수집",foreground=SECONDARY,font=("Apple SD Gothic Neo",12)).pack(side="right")
+        ttk.Label(settings,text="예시: 처음 5개만 · 준비 2초 · H 동작 보기",foreground=SECONDARY,font=("Apple SD Gothic Neo",12)).pack(side="right")
         footer=tk.Frame(root,bg=SURFACE,padx=24,pady=16)
         footer.grid(row=3,column=0,sticky="ew")
         self.status=tk.Label(footer,text="선택한 동작만 새 세션에 추가해요",bg=SURFACE,fg=SECONDARY,font=("Apple SD Gothic Neo",12))
@@ -234,7 +234,7 @@ class CaptureStudio:
             if self.log:self.log.close()
             self.queue=[];self.child=None
             messagebox.showerror("수집 실행 오류",str(error),parent=self.root);self.render_rows();return
-        self.status.configure(text=f"{BY_LABEL[label]['title']} · Space 시작 / Q·Esc 중단 · 다음 {len(self.queue)}개")
+        self.status.configure(text=f"{BY_LABEL[label]['title']} · Space 시작 / H 일시정지·예시 / Q·Esc 종료 · 다음 {len(self.queue)}개")
         self.render_rows();self.root.after(200,self.poll)
 
     def poll(self):
