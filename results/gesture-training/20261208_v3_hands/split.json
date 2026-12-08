@@ -1,0 +1,155 @@
+{
+  "input_directory": "/Users/minseok/Desktop/project/softwarelab_project/data/gestures-party",
+  "clips": [
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_008.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_009.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_010.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_011.json",
+      "label": "idle",
+      "split": "validation"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_012.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_013.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_002.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_003.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_004.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_014.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_015.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_016.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_017.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_018.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_019.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_020.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_002.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_003.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_004.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_005.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_006.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_007.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_008.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_012.json",
+      "label": "snow_charge",
+      "split": "train"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_013.json",
+      "label": "snow_charge",
+      "split": "validation"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_014.json",
+      "label": "snow_charge",
+      "split": "validation"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_017.json",
+      "label": "snow_charge",
+      "split": "test"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_018.json",
+      "label": "snow_charge",
+      "split": "test"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_019.json",
+      "label": "snow_charge",
+      "split": "test"
+    },
+    {
+      "file": "snow_charge/20261208_020324_f5a77fef/clip_020.json",
+      "label": "snow_charge",
+      "split": "test"
+    }
+  ]
+}

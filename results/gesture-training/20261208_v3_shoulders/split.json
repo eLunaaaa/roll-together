@@ -1,0 +1,405 @@
+{
+  "input_directory": "/Users/minseok/Desktop/project/softwarelab_project/data/gestures-party",
+  "clips": [
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_001.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_002.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_003.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_004.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_005.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_006.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_007.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_008.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_009.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_010.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_011.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_012.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_013.json",
+      "label": "idle",
+      "split": "validation"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_014.json",
+      "label": "idle",
+      "split": "validation"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_015.json",
+      "label": "idle",
+      "split": "validation"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_016.json",
+      "label": "idle",
+      "split": "validation"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_017.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_018.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_019.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_020.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_001.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_002.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_003.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_004.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_005.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_006.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_007.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_008.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_009.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_010.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_011.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_012.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_013.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_014.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_015.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_016.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_017.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_018.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_019.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_020.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_001.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_002.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_003.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_004.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_005.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_006.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_007.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_008.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_009.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_010.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_011.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_012.json",
+      "label": "tilt_left",
+      "split": "train"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_013.json",
+      "label": "tilt_left",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_014.json",
+      "label": "tilt_left",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_015.json",
+      "label": "tilt_left",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_016.json",
+      "label": "tilt_left",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_017.json",
+      "label": "tilt_left",
+      "split": "test"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_018.json",
+      "label": "tilt_left",
+      "split": "test"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_019.json",
+      "label": "tilt_left",
+      "split": "test"
+    },
+    {
+      "file": "tilt_left/20261208_015425_07306632/clip_020.json",
+      "label": "tilt_left",
+      "split": "test"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_001.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_002.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_003.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_004.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_005.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_006.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_007.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_008.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_009.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_010.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_011.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_012.json",
+      "label": "tilt_right",
+      "split": "train"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_013.json",
+      "label": "tilt_right",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_014.json",
+      "label": "tilt_right",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_015.json",
+      "label": "tilt_right",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_016.json",
+      "label": "tilt_right",
+      "split": "validation"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_017.json",
+      "label": "tilt_right",
+      "split": "test"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_018.json",
+      "label": "tilt_right",
+      "split": "test"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_019.json",
+      "label": "tilt_right",
+      "split": "test"
+    },
+    {
+      "file": "tilt_right/20261208_015642_309ec3fb/clip_020.json",
+      "label": "tilt_right",
+      "split": "test"
+    }
+  ]
+}

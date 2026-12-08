@@ -1,0 +1,43 @@
+학습 장치: mps · PyTorch 2.14.1
+제외: alternate_mine/20261208_015854_0def63c9/clip_001.json · 필수 관절 표본 부족 (0/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_002.json · 필수 관절 표본 부족 (12/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_003.json · 필수 관절 표본 부족 (4/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_004.json · 필수 관절 표본 부족 (11/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_005.json · 필수 관절 표본 부족 (10/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_006.json · 필수 관절 표본 부족 (6/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_007.json · 필수 관절 표본 부족 (9/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_008.json · 필수 관절 표본 부족 (0/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_009.json · 필수 관절 표본 부족 (11/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_010.json · 필수 관절 표본 부족 (16/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_012.json · 필수 관절 표본 부족 (11/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_013.json · 필수 관절 표본 부족 (10/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_014.json · 필수 관절 표본 부족 (8/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_015.json · 필수 관절 표본 부족 (2/45)
+제외: alternate_mine/20261208_015854_0def63c9/clip_020.json · 필수 관절 표본 부족 (20/45)
+제외: arms_spread/20261208_015212_f61b7a70/clip_001.json · 필수 관절 표본 부족 (1/45)
+제외: idle/20261208_020538_d1be6bd3/clip_001.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_002.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_004.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_005.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_006.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_007.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_019.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_002.json · 필수 관절 표본 부족 (14/45)
+제외: other/20261208_020752_df7e9906/clip_005.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_006.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_007.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_008.json · 필수 관절 표본 부족 (21/45)
+제외: other/20261208_020752_df7e9906/clip_009.json · 필수 관절 표본 부족 (5/45)
+제외: other/20261208_020752_df7e9906/clip_010.json · 필수 관절 표본 부족 (1/45)
+제외: other/20261208_020752_df7e9906/clip_011.json · 필수 관절 표본 부족 (16/45)
+제외: other/20261208_020752_df7e9906/clip_012.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_013.json · 필수 관절 표본 부족 (0/45)
+클래스: ['alternate_mine', 'arms_spread', 'both_raise', 'idle', 'other'] · 학습 39 / 검증 12 / 평가 16 · 제외 33
+epoch 1 · train 1.2144 · validation 1.4848 · accuracy 58.3%
+epoch 25 · train 0.1344 · validation 0.6728 · accuracy 75.0%
+epoch 50 · train 0.0615 · validation 0.5499 · accuracy 75.0%
+epoch 75 · train 0.0422 · validation 0.6174 · accuracy 75.0%
+epoch 100 · train 0.0329 · validation 0.6780 · accuracy 75.0%
+epoch 125 · train 0.0271 · validation 0.7245 · accuracy 75.0%
+최종 평가: 12/16 (75.0%)
+결과 저장: results/gesture-training/20261208_v3_upper_body

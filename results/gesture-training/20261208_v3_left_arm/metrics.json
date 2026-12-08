@@ -1,0 +1,131 @@
+{
+  "scope": "single-developer fixed-camera demo",
+  "excluded_labels": [],
+  "feature_version": 3,
+  "device": "mps",
+  "torch_version": "2.14.1",
+  "seed": 42,
+  "best_epoch": 500,
+  "epochs_run": 500,
+  "learning_rate": 0.03,
+  "weight_decay": 0.001,
+  "class_names": [
+    "idle",
+    "left_raise",
+    "other"
+  ],
+  "train_count": 26,
+  "validation_count": 8,
+  "validation": {
+    "count": 8,
+    "correct": 8,
+    "accuracy": 1.0,
+    "confusion_matrix": [
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        4,
+        0
+      ],
+      [
+        0,
+        0,
+        2
+      ]
+    ],
+    "recall": {
+      "idle": 1.0,
+      "left_raise": 1.0,
+      "other": 1.0
+    }
+  },
+  "test": {
+    "count": 12,
+    "correct": 9,
+    "accuracy": 0.75,
+    "confusion_matrix": [
+      [
+        4,
+        0,
+        0
+      ],
+      [
+        0,
+        4,
+        0
+      ],
+      [
+        3,
+        0,
+        1
+      ]
+    ],
+    "recall": {
+      "idle": 1.0,
+      "left_raise": 1.0,
+      "other": 0.25
+    }
+  },
+  "rejected": [
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_001.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_002.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_004.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_005.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_006.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_007.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_019.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_002.json",
+      "reason": "필수 관절 표본 부족 (14/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_005.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_006.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_007.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_009.json",
+      "reason": "필수 관절 표본 부족 (5/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_010.json",
+      "reason": "필수 관절 표본 부족 (18/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_013.json",
+      "reason": "필수 관절 표본 부족 (15/45)"
+    }
+  ]
+}

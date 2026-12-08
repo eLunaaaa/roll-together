@@ -1,0 +1,235 @@
+{
+  "input_directory": "/Users/minseok/Desktop/project/softwarelab_project/data/gestures-party",
+  "clips": [
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_003.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_008.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_009.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_010.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_011.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_012.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_013.json",
+      "label": "idle",
+      "split": "train"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_014.json",
+      "label": "idle",
+      "split": "validation"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_015.json",
+      "label": "idle",
+      "split": "validation"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_016.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_017.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_018.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_020.json",
+      "label": "idle",
+      "split": "test"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_001.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_002.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_003.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_004.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_005.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_006.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_007.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_008.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_009.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_010.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_011.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_012.json",
+      "label": "left_raise",
+      "split": "train"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_013.json",
+      "label": "left_raise",
+      "split": "validation"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_014.json",
+      "label": "left_raise",
+      "split": "validation"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_015.json",
+      "label": "left_raise",
+      "split": "validation"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_016.json",
+      "label": "left_raise",
+      "split": "validation"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_017.json",
+      "label": "left_raise",
+      "split": "test"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_018.json",
+      "label": "left_raise",
+      "split": "test"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_019.json",
+      "label": "left_raise",
+      "split": "test"
+    },
+    {
+      "file": "left_raise/20261203_200815_ec000d64/clip_020.json",
+      "label": "left_raise",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_001.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_003.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_004.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_008.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_011.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_012.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_014.json",
+      "label": "other",
+      "split": "train"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_015.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_016.json",
+      "label": "other",
+      "split": "validation"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_017.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_018.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_019.json",
+      "label": "other",
+      "split": "test"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_020.json",
+      "label": "other",
+      "split": "test"
+    }
+  ]
+}

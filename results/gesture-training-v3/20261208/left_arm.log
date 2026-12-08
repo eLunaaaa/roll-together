@@ -1,0 +1,39 @@
+학습 장치: mps · PyTorch 2.14.1
+제외: idle/20261208_020538_d1be6bd3/clip_001.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_002.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_004.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_005.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_006.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_007.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_019.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_002.json · 필수 관절 표본 부족 (14/45)
+제외: other/20261208_020752_df7e9906/clip_005.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_006.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_007.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_009.json · 필수 관절 표본 부족 (5/45)
+제외: other/20261208_020752_df7e9906/clip_010.json · 필수 관절 표본 부족 (18/45)
+제외: other/20261208_020752_df7e9906/clip_013.json · 필수 관절 표본 부족 (15/45)
+클래스: ['idle', 'left_raise', 'other'] · 학습 26 / 검증 8 / 평가 12 · 제외 14
+epoch 1 · train 0.9661 · validation 1.0686 · accuracy 50.0%
+epoch 25 · train 0.0789 · validation 0.2271 · accuracy 75.0%
+epoch 50 · train 0.0404 · validation 0.1648 · accuracy 87.5%
+epoch 75 · train 0.0290 · validation 0.1366 · accuracy 87.5%
+epoch 100 · train 0.0230 · validation 0.1209 · accuracy 87.5%
+epoch 125 · train 0.0192 · validation 0.1114 · accuracy 87.5%
+epoch 150 · train 0.0165 · validation 0.1046 · accuracy 87.5%
+epoch 175 · train 0.0146 · validation 0.0992 · accuracy 87.5%
+epoch 200 · train 0.0131 · validation 0.0948 · accuracy 100.0%
+epoch 225 · train 0.0120 · validation 0.0914 · accuracy 100.0%
+epoch 250 · train 0.0112 · validation 0.0887 · accuracy 100.0%
+epoch 275 · train 0.0105 · validation 0.0865 · accuracy 100.0%
+epoch 300 · train 0.0099 · validation 0.0848 · accuracy 100.0%
+epoch 325 · train 0.0095 · validation 0.0835 · accuracy 100.0%
+epoch 350 · train 0.0091 · validation 0.0825 · accuracy 100.0%
+epoch 375 · train 0.0088 · validation 0.0818 · accuracy 100.0%
+epoch 400 · train 0.0085 · validation 0.0811 · accuracy 100.0%
+epoch 425 · train 0.0083 · validation 0.0807 · accuracy 100.0%
+epoch 450 · train 0.0081 · validation 0.0803 · accuracy 100.0%
+epoch 475 · train 0.0080 · validation 0.0799 · accuracy 100.0%
+epoch 500 · train 0.0078 · validation 0.0796 · accuracy 100.0%
+최종 평가: 9/12 (75.0%)
+결과 저장: results/gesture-training/20261208_v3_left_arm

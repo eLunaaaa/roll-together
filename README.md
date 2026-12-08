@@ -304,3 +304,7 @@ NPC는 [Crow_rig — RazielNozac, BlendSwap](https://blendswap.com/blend/31727),
 ### 동작마다 필요한 관절로 다시 학습하기 위한 준비
 
 [JointTrainingPlan.md](JointTrainingPlan.md)에 고정 관절 프로필, 기존 자료 품질 검사 결과와 이후 실행 명령을 정리했습니다. `.venv-gesture/bin/python scripts/prepare-training.py`는 모델 학습 없이 품질 보고서만 만듭니다. 좌우 기울임은 어깨만, 팔 올림·내려치기는 해당 팔꿈치까지, 눈덩이 충전은 두 손목을 사용하도록 준비했습니다. **v3 학습은 아직 실행하지 않았습니다.**
+
+### 최신 관절별 재학습 결과 (2026-12-08)
+
+사용자 요청에 따라 v3 프로필5개를 MPS에서 학습했고 평가 정답 수는 어깨13/16, 왼팔9/12, 오른팔14/16, 상체12/16, 양손7/8입니다. 모델마다 클래스·유효 자료가 다르고 대기/기타 파일이 겹치므로 합산 전체 정확도로 제시하지 않습니다. [모델·로그·기준 비교](results/gesture-training-v3/20261208/README.md). TestGestures.command에서 각 동작과 관절 프로필 모델을 선택할 수 있습니다.

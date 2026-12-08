@@ -1,0 +1,25 @@
+학습 장치: mps · PyTorch 2.14.1
+클래스: ['idle', 'other', 'tilt_left', 'tilt_right'] · 학습 48 / 검증 16 / 평가 16 · 제외 0
+epoch 1 · train 1.7570 · validation 1.6624 · accuracy 25.0%
+epoch 25 · train 0.6107 · validation 0.7080 · accuracy 75.0%
+epoch 50 · train 0.4219 · validation 0.5262 · accuracy 81.2%
+epoch 75 · train 0.3738 · validation 0.4693 · accuracy 81.2%
+epoch 100 · train 0.3516 · validation 0.4423 · accuracy 81.2%
+epoch 125 · train 0.3382 · validation 0.4223 · accuracy 81.2%
+epoch 150 · train 0.3289 · validation 0.4063 · accuracy 81.2%
+epoch 175 · train 0.3217 · validation 0.3926 · accuracy 81.2%
+epoch 200 · train 0.3158 · validation 0.3806 · accuracy 81.2%
+epoch 225 · train 0.3107 · validation 0.3699 · accuracy 81.2%
+epoch 250 · train 0.3063 · validation 0.3602 · accuracy 81.2%
+epoch 275 · train 0.3023 · validation 0.3515 · accuracy 81.2%
+epoch 300 · train 0.2987 · validation 0.3435 · accuracy 87.5%
+epoch 325 · train 0.2954 · validation 0.3362 · accuracy 87.5%
+epoch 350 · train 0.2923 · validation 0.3295 · accuracy 87.5%
+epoch 375 · train 0.2895 · validation 0.3232 · accuracy 93.8%
+epoch 400 · train 0.2869 · validation 0.3175 · accuracy 93.8%
+epoch 425 · train 0.2845 · validation 0.3121 · accuracy 93.8%
+epoch 450 · train 0.2822 · validation 0.3071 · accuracy 93.8%
+epoch 475 · train 0.2800 · validation 0.3025 · accuracy 93.8%
+epoch 500 · train 0.2780 · validation 0.2981 · accuracy 93.8%
+최종 평가: 13/16 (81.2%)
+결과 저장: results/gesture-training/20261208_v3_shoulders

@@ -1,0 +1,6 @@
+profile,train,validation,test,correct,accuracy,macro_f1,majority_label,majority_correct,majority_accuracy,best_epoch,epochs_run
+shoulders,48,16,16,13,0.8125,0.7818181818181819,idle,4,0.25,500,500
+left_arm,26,8,12,9,0.75,0.7090909090909091,left_raise,4,0.3333333333333333,500,500
+right_arm,38,12,16,14,0.875,0.8666666666666667,right_raise,4,0.25,500,500
+upper_body,39,12,16,12,0.75,0.6752747252747253,both_raise,4,0.25,47,127
+hands,17,5,8,7,0.875,0.8222222222222223,snow_charge,4,0.5,56,136

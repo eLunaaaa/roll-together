@@ -1,0 +1,152 @@
+{
+  "scope": "single-developer fixed-camera demo",
+  "excluded_labels": [],
+  "feature_version": 3,
+  "device": "mps",
+  "torch_version": "2.14.1",
+  "seed": 42,
+  "best_epoch": 500,
+  "epochs_run": 500,
+  "learning_rate": 0.03,
+  "weight_decay": 0.001,
+  "class_names": [
+    "idle",
+    "other",
+    "right_chop",
+    "right_raise"
+  ],
+  "train_count": 38,
+  "validation_count": 12,
+  "validation": {
+    "count": 12,
+    "correct": 12,
+    "accuracy": 1.0,
+    "confusion_matrix": [
+      [
+        2,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        3,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        3,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        4
+      ]
+    ],
+    "recall": {
+      "idle": 1.0,
+      "other": 1.0,
+      "right_chop": 1.0,
+      "right_raise": 1.0
+    }
+  },
+  "test": {
+    "count": 16,
+    "correct": 14,
+    "accuracy": 0.875,
+    "confusion_matrix": [
+      [
+        4,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        4,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        4
+      ]
+    ],
+    "recall": {
+      "idle": 1.0,
+      "other": 0.5,
+      "right_chop": 1.0,
+      "right_raise": 1.0
+    }
+  },
+  "rejected": [
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_001.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_002.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_004.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_005.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_006.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_007.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "idle/20261208_020538_d1be6bd3/clip_019.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_011.json",
+      "reason": "필수 관절 표본 부족 (16/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_012.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "other/20261208_020752_df7e9906/clip_013.json",
+      "reason": "필수 관절 표본 부족 (0/45)"
+    },
+    {
+      "file": "right_chop/20261208_020109_752e7ee5/clip_001.json",
+      "reason": "필수 관절 표본 부족 (21/45)"
+    },
+    {
+      "file": "right_chop/20261208_020109_752e7ee5/clip_002.json",
+      "reason": "필수 관절 표본 부족 (20/45)"
+    },
+    {
+      "file": "right_chop/20261208_020109_752e7ee5/clip_009.json",
+      "reason": "필수 관절 표본 부족 (19/45)"
+    },
+    {
+      "file": "right_chop/20261208_020109_752e7ee5/clip_020.json",
+      "reason": "필수 관절 표본 부족 (20/45)"
+    }
+  ]
+}

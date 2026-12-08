@@ -1,0 +1,40 @@
+학습 장치: mps · PyTorch 2.14.1
+제외: idle/20261208_020538_d1be6bd3/clip_001.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_002.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_003.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_004.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_005.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_006.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_007.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_014.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_015.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_016.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_017.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_018.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_019.json · 필수 관절 표본 부족 (0/45)
+제외: idle/20261208_020538_d1be6bd3/clip_020.json · 필수 관절 표본 부족 (18/45)
+제외: other/20261208_020752_df7e9906/clip_001.json · 필수 관절 표본 부족 (10/45)
+제외: other/20261208_020752_df7e9906/clip_005.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_006.json · 필수 관절 표본 부족 (2/45)
+제외: other/20261208_020752_df7e9906/clip_007.json · 필수 관절 표본 부족 (1/45)
+제외: other/20261208_020752_df7e9906/clip_008.json · 필수 관절 표본 부족 (2/45)
+제외: other/20261208_020752_df7e9906/clip_009.json · 필수 관절 표본 부족 (8/45)
+제외: other/20261208_020752_df7e9906/clip_010.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_011.json · 필수 관절 표본 부족 (16/45)
+제외: other/20261208_020752_df7e9906/clip_012.json · 필수 관절 표본 부족 (0/45)
+제외: other/20261208_020752_df7e9906/clip_013.json · 필수 관절 표본 부족 (0/45)
+제외: snow_charge/20261208_020324_f5a77fef/clip_001.json · 필수 관절 표본 부족 (18/45)
+제외: snow_charge/20261208_020324_f5a77fef/clip_009.json · 필수 관절 표본 부족 (0/45)
+제외: snow_charge/20261208_020324_f5a77fef/clip_010.json · 필수 관절 표본 부족 (15/45)
+제외: snow_charge/20261208_020324_f5a77fef/clip_011.json · 필수 관절 표본 부족 (0/45)
+제외: snow_charge/20261208_020324_f5a77fef/clip_015.json · 필수 관절 표본 부족 (0/45)
+제외: snow_charge/20261208_020324_f5a77fef/clip_016.json · 필수 관절 표본 부족 (14/45)
+클래스: ['idle', 'other', 'snow_charge'] · 학습 17 / 검증 5 / 평가 8 · 제외 30
+epoch 1 · train 0.8214 · validation 0.8251 · accuracy 80.0%
+epoch 25 · train 0.0247 · validation 0.2801 · accuracy 100.0%
+epoch 50 · train 0.0095 · validation 0.2628 · accuracy 80.0%
+epoch 75 · train 0.0071 · validation 0.2726 · accuracy 80.0%
+epoch 100 · train 0.0060 · validation 0.2991 · accuracy 80.0%
+epoch 125 · train 0.0052 · validation 0.3254 · accuracy 80.0%
+최종 평가: 7/8 (87.5%)
+결과 저장: results/gesture-training/20261208_v3_hands

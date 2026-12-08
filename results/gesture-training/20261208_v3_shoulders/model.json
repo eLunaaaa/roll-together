@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "model_type": "multinomial_logistic_regression",
+  "feature_extractor": "gesture_features.extract_features.v3",
+  "input_coordinates": "image_xy",
+  "input_joints": [
+    11,
+    12
+  ],
+  "class_names": [
+    "idle",
+    "other",
+    "tilt_left",
+    "tilt_right"
+  ],
+  "feature_names": [
+    "shoulder_tilt_mean",
+    "shoulder_tilt_std",
+    "shoulder_tilt_change",
+    "valid_sample_fraction"
+  ],
+  "preprocessing": {
+    "version": 3,
+    "visibility": 0.55,
+    "minimum_valid_fraction": 0.5,
+    "minimum_valid_samples": 5,
+    "resample_count": 31,
+    "smoothing_window": 3,
+    "reversal_step": 0.03,
+    "joint_profile": "shoulders"
+  },
+  "mean": [
+    0.10515011101961136,
+    0.12798653542995453,
+    -0.02179422788321972,
+    1.0
+  ],
+  "scale": [
+    0.28600624203681946,
+    0.10399766266345978,
+    0.4003604054450989,
+    1.0
+  ],
+  "weights": [
+    [
+      -0.9649243950843811,
+      -3.1829352378845215,
+      1.9266033172607422,
+      1.863427164308651e-12
+    ],
+    [
+      1.0802310705184937,
+      -0.511480450630188,
+      -0.8245079517364502,
+      1.9059330936405106e-13
+    ],
+    [
+      -1.3071988821029663,
+      2.4598515033721924,
+      -1.4314299821853638,
+      3.559589688978404e-13
+    ],
+    [
+      2.1814675331115723,
+      2.0019054412841797,
+      2.2263662815093994,
+      -1.850656943230139e-13
+    ]
+  ],
+  "bias": [
+    -0.7087152600288391,
+    2.087306022644043,
+    -0.25789526104927063,
+    -0.4853077232837677
+  ],
+  "training_device": "mps",
+  "best_epoch": 500
+}
