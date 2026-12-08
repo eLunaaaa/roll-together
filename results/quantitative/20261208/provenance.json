@@ -1,0 +1,14 @@
+{
+  "source_commit_before_experiment_scripts_commit": "4097add841d5124222a55b20f92368a9d61be3d6",
+  "python": "3.10.6 | packaged by conda-forge | (main, Aug 22 2022, 20:41:22) [Clang 13.0.1 ]",
+  "scripts_sha256": {
+    "scripts/measure-random.mjs": "137a2b2a0122ff41d57890ca621d1d480fb0ddd9e39ca48f3d7f6ebb6af192a0",
+    "scripts/replay-dice-rule.mjs": "b8ece6afceed431d56948d8c6c88a68c776980de3320248a8e5a2d0da03c6cb6",
+    "scripts/measure-dice-recognition.py": "db08483ed54d80df87331f91f0eb565e7fed24af8cf9961e0ed351aa6954e6ec",
+    "scripts/summarize-quantitative.py": "81b64f6ed7ff78c7737256096a15b937dc507a537abffe5845b7cf04b5575e2d",
+    "scripts/verify-quantitative.mjs": "736f19fc2dab88b8ac18c25cad7ebd1073b3eef1fa73ea492c8e7feb62e37d15"
+  },
+  "actual_camera_measurement": false,
+  "original_data_modified": false,
+  "node": "v26.13.1"
+}

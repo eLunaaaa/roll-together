@@ -1,0 +1,40 @@
+{
+  "node": "v26.13.1",
+  "source_commit": "d9817c99ee578d84f08a32cc9496999917730318",
+  "selection_source_sha256": "f5df9b5f5dea2e3aa89c30d77abbe3813e5a50667369644b4cd818d986b2932e",
+  "dice": {
+    "generator": "node:crypto.randomInt(1,7)",
+    "sizes": [
+      1000,
+      10000,
+      100000
+    ],
+    "prefix_samples": true
+  },
+  "selection": {
+    "generator": "xorshift32 with rejection sampling",
+    "base_seed": 42,
+    "series": 1000,
+    "draws_per_series": 100,
+    "candidates": [
+      "flag-call",
+      "crystal-mine",
+      "quick-catch",
+      "pose-photo",
+      "tilt-putt",
+      "meteor-run",
+      "rhythm-chop",
+      "balance-stack",
+      "hide-seek",
+      "snow-fight"
+    ],
+    "paired_seed": true,
+    "methods": [
+      "uniform",
+      "weighted"
+    ],
+    "weights": "production selectionWeights/selectTicket",
+    "seed_formula": "uint32(42 + imul(series_index+1,2654435761))"
+  },
+  "uncertainty": "normal approximation CI for mean over independent series; paired differences use same series seed"
+}

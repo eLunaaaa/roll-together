@@ -1,0 +1,263 @@
+{
+  "dice": [
+    {
+      "n": 1000,
+      "counts": [
+        176,
+        164,
+        171,
+        182,
+        150,
+        157
+      ],
+      "mean": 3.437,
+      "variance": 2.8720310000000033,
+      "mean_error": 0.06300000000000017,
+      "variance_error": 0.04463566666666319,
+      "max_frequency_error_pp": 1.6666666666666663
+    },
+    {
+      "n": 10000,
+      "counts": [
+        1653,
+        1686,
+        1729,
+        1665,
+        1597,
+        1670
+      ],
+      "mean": 3.4877,
+      "variance": 2.900248709999982,
+      "mean_error": 0.0123000000000002,
+      "variance_error": 0.016417956666684663,
+      "max_frequency_error_pp": 0.6966666666666649
+    },
+    {
+      "n": 100000,
+      "counts": [
+        16662,
+        16926,
+        16582,
+        16541,
+        16719,
+        16570
+      ],
+      "mean": 3.49439,
+      "variance": 2.916788527898926,
+      "mean_error": 0.005609999999999893,
+      "variance_error": 0.00012186123225932377,
+      "max_frequency_error_pp": 0.25933333333333364
+    }
+  ],
+  "selection": {
+    "uniform": {
+      "repeat_rate": {
+        "n": 1000,
+        "mean": 0.10098989898990039,
+        "sd": 0.02961610751540638,
+        "ci95_low": 0.09915427362842895,
+        "ci95_high": 0.10282552435137184
+      },
+      "unique10": {
+        "n": 1000,
+        "mean": 6.508,
+        "sd": 0.9934399442960415,
+        "ci95_low": 6.446425954325701,
+        "ci95_high": 6.569574045674299
+      },
+      "unique20": {
+        "n": 1000,
+        "mean": 8.79,
+        "sd": 0.8755950357709121,
+        "ci95_low": 8.735730057428935,
+        "ci95_high": 8.844269942571064
+      },
+      "restricted_all_at": {
+        "n": 1000,
+        "mean": 29.616,
+        "sd": 11.522904205161192,
+        "ci95_low": 28.901802998054468,
+        "ci95_high": 30.330197001945532
+      },
+      "incomplete_series": 0,
+      "counts": {
+        "flag-call": 10025,
+        "crystal-mine": 10107,
+        "quick-catch": 9974,
+        "pose-photo": 9992,
+        "tilt-putt": 9956,
+        "meteor-run": 10000,
+        "rhythm-chop": 10104,
+        "balance-stack": 9980,
+        "hide-seek": 9890,
+        "snow-fight": 9972
+      }
+    },
+    "weighted": {
+      "repeat_rate": {
+        "n": 1000,
+        "mean": 0.020090909090909347,
+        "sd": 0.013501637736805327,
+        "ci95_low": 0.019254068914049943,
+        "ci95_high": 0.02092774926776875
+      },
+      "unique10": {
+        "n": 1000,
+        "mean": 7.81,
+        "sd": 0.8846935529790477,
+        "ci95_low": 7.755166125489859,
+        "ci95_high": 7.86483387451014
+      },
+      "unique20": {
+        "n": 1000,
+        "mean": 9.842,
+        "sd": 0.3730618918828008,
+        "ci95_low": 9.818877384383402,
+        "ci95_high": 9.865122615616599
+      },
+      "restricted_all_at": {
+        "n": 1000,
+        "mean": 16.639,
+        "sd": 3.9618651384638723,
+        "ci95_low": 16.3934410546487,
+        "ci95_high": 16.884558945351298
+      },
+      "incomplete_series": 0,
+      "counts": {
+        "flag-call": 10068,
+        "crystal-mine": 9984,
+        "quick-catch": 9942,
+        "pose-photo": 10031,
+        "tilt-putt": 9953,
+        "meteor-run": 10003,
+        "rhythm-chop": 10118,
+        "balance-stack": 9960,
+        "hide-seek": 9912,
+        "snow-fight": 10029
+      }
+    }
+  },
+  "paired_weighted_minus_uniform": {
+    "repeat_rate": {
+      "n": 1000,
+      "mean": -0.08089898989899108,
+      "sd": 0.032808025557979056,
+      "ci95_low": -0.08293245239039719,
+      "ci95_high": -0.07886552740758497
+    },
+    "unique10": {
+      "n": 1000,
+      "mean": 1.302,
+      "sd": 1.321568213352058,
+      "ci95_low": 1.2200883535055518,
+      "ci95_high": 1.3839116464944483
+    },
+    "unique20": {
+      "n": 1000,
+      "mean": 1.052,
+      "sd": 0.9381770494827577,
+      "ci95_low": 0.9938511840327047,
+      "ci95_high": 1.1101488159672954
+    },
+    "restricted_all_at": {
+      "n": 1000,
+      "mean": -12.977,
+      "sd": 12.062834782213624,
+      "ci95_low": -13.724662245821886,
+      "ci95_high": -12.229337754178115
+    }
+  },
+  "fixed_history": [
+    "flag-call"
+  ],
+  "fixed": [
+    {
+      "id": "flag-call",
+      "title": "깃발 신호소",
+      "weight": 100,
+      "probability": 0.01098901098901099,
+      "observed_count": 1114,
+      "observed_probability": 0.01114
+    },
+    {
+      "id": "crystal-mine",
+      "title": "교대 채굴장",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 10963,
+      "observed_probability": 0.10963
+    },
+    {
+      "id": "quick-catch",
+      "title": "찌를 봐!",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 10985,
+      "observed_probability": 0.10985
+    },
+    {
+      "id": "pose-photo",
+      "title": "포즈 사진관",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 11092,
+      "observed_probability": 0.11092
+    },
+    {
+      "id": "tilt-putt",
+      "title": "어깨 퍼팅",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 10882,
+      "observed_probability": 0.10882
+    },
+    {
+      "id": "meteor-run",
+      "title": "우주 운석 피하기",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 10974,
+      "observed_probability": 0.10974
+    },
+    {
+      "id": "rhythm-chop",
+      "title": "리듬 도마",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 11044,
+      "observed_probability": 0.11044
+    },
+    {
+      "id": "balance-stack",
+      "title": "흔들흔들 탑 쌓기",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 11002,
+      "observed_probability": 0.11002
+    },
+    {
+      "id": "hide-seek",
+      "title": "어디 숨었게?",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 10982,
+      "observed_probability": 0.10982
+    },
+    {
+      "id": "snow-fight",
+      "title": "눈덩이 한 방!",
+      "weight": 1000,
+      "probability": 0.10989010989010989,
+      "observed_count": 10962,
+      "observed_probability": 0.10962
+    }
+  ],
+  "theory": {
+    "die_mean": 3.5,
+    "die_population_variance": 2.9166666666666665,
+    "uniform_repeat_rate": 0.1,
+    "uniform_unique10": 6.513215599,
+    "uniform_unique20": 8.784233454094307,
+    "uniform_coupon_mean": 29.289682539682538
+  }
+}

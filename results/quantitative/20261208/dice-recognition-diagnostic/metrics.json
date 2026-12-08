@@ -1,0 +1,109 @@
+{
+  "scope": "retrospective held-out clip replay; not continuous webcam test",
+  "model": "/Users/minseok/Desktop/project/softwarelab_project/results/gesture-training/20261201_185928_a219755f",
+  "source_split": "/Users/minseok/Desktop/project/softwarelab_project/results/gesture-training/20261201_185928_a219755f/split.json",
+  "threshold_selection": "maximize validation balanced accuracy; highest threshold wins ties",
+  "threshold": 0.95,
+  "validation_choices": [
+    {
+      "threshold": 0.5,
+      "n": 10,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 6,
+      "accuracy": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 1.0
+    },
+    {
+      "threshold": 0.6,
+      "n": 10,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 6,
+      "accuracy": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 1.0
+    },
+    {
+      "threshold": 0.7,
+      "n": 10,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 6,
+      "accuracy": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 1.0
+    },
+    {
+      "threshold": 0.8,
+      "n": 10,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 6,
+      "accuracy": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 1.0
+    },
+    {
+      "threshold": 0.9,
+      "n": 10,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 6,
+      "accuracy": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 1.0
+    },
+    {
+      "threshold": 0.95,
+      "n": 10,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 6,
+      "accuracy": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 1.0
+    }
+  ],
+  "test": {
+    "rule": {
+      "n": 13,
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "tn": 9,
+      "accuracy": 0.6923076923076923,
+      "recall": 0.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.5
+    },
+    "learned": {
+      "n": 13,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 9,
+      "accuracy": 1.0,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 1.0
+    }
+  },
+  "unprocessed_test_clips": 0,
+  "rule_definition": "any complete frame within clip; reset per clip",
+  "learned_definition": "whole 3-second clip P(dice)>=validation threshold",
+  "latency_measured": false
+}
