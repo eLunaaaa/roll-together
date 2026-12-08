@@ -15,6 +15,7 @@ from tkinter import ttk, messagebox
 
 from gesture_test_runtime import load_model, create_test
 from gesture_guides import BY_LABEL
+from gesture_joint_profiles import PROFILES
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("gesture_capture",ROOT / "scripts/record-gestures.py")
@@ -127,7 +128,7 @@ def main():
         current.clear()
         found,rejected = list_models(profiles[tests.current()])
         current.extend(found)
-        models["values"] = [path.parent.name for path,_ in current]
+        models["values"] = [path.parent.name+" · "+PROFILES.get(model.get("preprocessing",{}).get("joint_profile"),{}).get("title","공통 관절") for path,model in current]
         if current:
             models.current(0)
             info.set(profiles[tests.current()]["instruction"] + "\n최근 3초를 계속 판정합니다. 시작 직후에는 3초 준비가 필요해요.")

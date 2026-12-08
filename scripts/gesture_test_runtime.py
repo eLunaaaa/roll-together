@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 import numpy as np
 
+from gesture_joint_profiles import PROFILES, JOINT_NAMES
 from gesture_features import feature_names, extract_features, predict_exported
 
 
@@ -33,8 +34,12 @@ class LogisticGestureTest:
         """이 어댑터가 사용할 선형 모델의 전처리와 가중치 형식을 검증한다."""
         if model.get("model_type") != "multinomial_logistic_regression":
             raise ValueError("지원하지 않는 모델 형식입니다.")
-        if model.get("feature_names") != feature_names(model.get("preprocessing", {}).get("version", 1)):
+        if model.get("feature_names") != feature_names(model.get("preprocessing", {}).get("version", 1), model.get("preprocessing", {}).get("joint_profile")):
             raise ValueError("특징 계산 버전이 일치하지 않습니다.")
+        if model.get('preprocessing',{}).get('version')==3:
+            profile=PROFILES[model['preprocessing']['joint_profile']]
+            if model.get('input_joints')!=profile['joints'] or not set(model['class_names']).issubset(profile['labels']):
+                raise ValueError('모델의 관절 프로필과 클래스가 일치하지 않습니다.')
         labels = model["class_names"]
         if len(labels) < 2 or len(set(labels)) != len(labels) or not all(isinstance(label,str) for label in labels):
             raise ValueError("모델의 클래스 이름을 확인하세요.")
@@ -104,7 +109,7 @@ class LogisticGestureTest:
             features = extract_features(clip,self.model["preprocessing"])
         except (ValueError,KeyError,TypeError):
             self.active = False
-            self.result = {"message":"양쪽 어깨·팔꿈치·손목이 보이게 해주세요.","scores":{},"predicted":None,"matched":False,"count":self.count}
+            self.result = {"message":self.tracking_hint(),"scores":{},"predicted":None,"matched":False,"count":self.count}
             return self.result
         probabilities = predict_exported(self.model,features[None,:])[0]
         predicted = self.model["class_names"][int(probabilities.argmax())]
@@ -120,13 +125,21 @@ class LogisticGestureTest:
         }
         return self.result
 
+    def tracking_hint(self):
+        """모델에 고정한 필수 관절만 오류 안내로 표시한다. 정답 라벨은 참조하지 않는다."""
+        settings=self.model['preprocessing']
+        if settings.get('version')==3:
+            ids=PROFILES[settings['joint_profile']]['joints']
+            return ' · '.join(JOINT_NAMES[i] for i in ids)+'이 보이게 해주세요.'
+        return '양쪽 어깨와 손목이 보이게 해주세요.' if settings.get('version')==2 else '양쪽 어깨·팔꿈치·손목이 보이게 해주세요.'
+
     def dispose(self):
         """테스트 종료 시 관절 버퍼를 비운다."""
         self.samples.clear()
 
 
 # 다른 입력 특징·모델을 지원할 때 이 레지스트리에 새 테스트 어댑터를 등록한다.
-TEST_ADAPTERS = {f"gesture_features.extract_features.v{version}": LogisticGestureTest for version in (1,2)}
+TEST_ADAPTERS = {f"gesture_features.extract_features.v{version}": LogisticGestureTest for version in (1,2,3)}
 
 
 def create_test(model, profile):

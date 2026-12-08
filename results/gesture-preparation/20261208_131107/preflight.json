@@ -1,0 +1,605 @@
+{
+  "training_executed": false,
+  "input_directory": "/Users/minseok/Desktop/project/softwarelab_project/data/gestures-party",
+  "profiles": {
+    "shoulders": {
+      "joints": [
+        11,
+        12
+      ],
+      "feature_names": [
+        "shoulder_tilt_mean",
+        "shoulder_tilt_std",
+        "shoulder_tilt_change",
+        "valid_sample_fraction"
+      ],
+      "labels": {
+        "tilt_left": {
+          "total": 20,
+          "usable": 20,
+          "rejected": []
+        },
+        "tilt_right": {
+          "total": 20,
+          "usable": 20,
+          "rejected": []
+        },
+        "idle": {
+          "total": 20,
+          "usable": 20,
+          "rejected": []
+        },
+        "other": {
+          "total": 20,
+          "usable": 20,
+          "rejected": []
+        }
+      },
+      "ready": true,
+      "future_command": ".venv-gesture/bin/python scripts/train-gestures.py --data-dir /Users/minseok/Desktop/project/softwarelab_project/data/gestures-party --feature-version 3 --joint-profile shoulders --device mps"
+    },
+    "left_arm": {
+      "joints": [
+        11,
+        12,
+        13
+      ],
+      "feature_names": [
+        "shoulder_tilt_mean",
+        "shoulder_tilt_std",
+        "shoulder_tilt_change",
+        "valid_sample_fraction",
+        "joint_13_x_mean",
+        "joint_13_height_mean",
+        "joint_13_x_range",
+        "joint_13_height_range",
+        "joint_13_height_std",
+        "joint_13_height_change",
+        "joint_13_height_speed"
+      ],
+      "labels": {
+        "left_raise": {
+          "total": 20,
+          "usable": 20,
+          "rejected": []
+        },
+        "idle": {
+          "total": 20,
+          "usable": 13,
+          "rejected": [
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_001.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_002.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_004.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_005.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_006.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_007.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_019.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            }
+          ]
+        },
+        "other": {
+          "total": 20,
+          "usable": 13,
+          "rejected": [
+            {
+              "file": "other/20261208_020752_df7e9906/clip_002.json",
+              "reason": "필수 관절 표본 부족 (14/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_005.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_006.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_007.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_009.json",
+              "reason": "필수 관절 표본 부족 (5/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_010.json",
+              "reason": "필수 관절 표본 부족 (18/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_013.json",
+              "reason": "필수 관절 표본 부족 (15/45)"
+            }
+          ]
+        }
+      },
+      "ready": true,
+      "future_command": ".venv-gesture/bin/python scripts/train-gestures.py --data-dir /Users/minseok/Desktop/project/softwarelab_project/data/gestures-party --feature-version 3 --joint-profile left_arm --device mps"
+    },
+    "right_arm": {
+      "joints": [
+        11,
+        12,
+        14
+      ],
+      "feature_names": [
+        "shoulder_tilt_mean",
+        "shoulder_tilt_std",
+        "shoulder_tilt_change",
+        "valid_sample_fraction",
+        "joint_14_x_mean",
+        "joint_14_height_mean",
+        "joint_14_x_range",
+        "joint_14_height_range",
+        "joint_14_height_std",
+        "joint_14_height_change",
+        "joint_14_height_speed"
+      ],
+      "labels": {
+        "right_raise": {
+          "total": 20,
+          "usable": 20,
+          "rejected": []
+        },
+        "right_chop": {
+          "total": 20,
+          "usable": 16,
+          "rejected": [
+            {
+              "file": "right_chop/20261208_020109_752e7ee5/clip_001.json",
+              "reason": "필수 관절 표본 부족 (21/45)"
+            },
+            {
+              "file": "right_chop/20261208_020109_752e7ee5/clip_002.json",
+              "reason": "필수 관절 표본 부족 (20/45)"
+            },
+            {
+              "file": "right_chop/20261208_020109_752e7ee5/clip_009.json",
+              "reason": "필수 관절 표본 부족 (19/45)"
+            },
+            {
+              "file": "right_chop/20261208_020109_752e7ee5/clip_020.json",
+              "reason": "필수 관절 표본 부족 (20/45)"
+            }
+          ]
+        },
+        "idle": {
+          "total": 20,
+          "usable": 13,
+          "rejected": [
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_001.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_002.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_004.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_005.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_006.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_007.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_019.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            }
+          ]
+        },
+        "other": {
+          "total": 20,
+          "usable": 17,
+          "rejected": [
+            {
+              "file": "other/20261208_020752_df7e9906/clip_011.json",
+              "reason": "필수 관절 표본 부족 (16/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_012.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_013.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            }
+          ]
+        }
+      },
+      "ready": true,
+      "future_command": ".venv-gesture/bin/python scripts/train-gestures.py --data-dir /Users/minseok/Desktop/project/softwarelab_project/data/gestures-party --feature-version 3 --joint-profile right_arm --device mps"
+    },
+    "upper_body": {
+      "joints": [
+        11,
+        12,
+        13,
+        14
+      ],
+      "feature_names": [
+        "shoulder_tilt_mean",
+        "shoulder_tilt_std",
+        "shoulder_tilt_change",
+        "valid_sample_fraction",
+        "joint_13_x_mean",
+        "joint_13_height_mean",
+        "joint_13_x_range",
+        "joint_13_height_range",
+        "joint_13_height_std",
+        "joint_13_height_change",
+        "joint_13_height_speed",
+        "joint_14_x_mean",
+        "joint_14_height_mean",
+        "joint_14_x_range",
+        "joint_14_height_range",
+        "joint_14_height_std",
+        "joint_14_height_change",
+        "joint_14_height_speed"
+      ],
+      "labels": {
+        "both_raise": {
+          "total": 20,
+          "usable": 20,
+          "rejected": []
+        },
+        "arms_spread": {
+          "total": 20,
+          "usable": 19,
+          "rejected": [
+            {
+              "file": "arms_spread/20261208_015212_f61b7a70/clip_001.json",
+              "reason": "필수 관절 표본 부족 (1/45)"
+            }
+          ]
+        },
+        "alternate_mine": {
+          "total": 20,
+          "usable": 5,
+          "rejected": [
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_001.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_002.json",
+              "reason": "필수 관절 표본 부족 (12/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_003.json",
+              "reason": "필수 관절 표본 부족 (4/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_004.json",
+              "reason": "필수 관절 표본 부족 (11/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_005.json",
+              "reason": "필수 관절 표본 부족 (10/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_006.json",
+              "reason": "필수 관절 표본 부족 (6/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_007.json",
+              "reason": "필수 관절 표본 부족 (9/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_008.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_009.json",
+              "reason": "필수 관절 표본 부족 (11/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_010.json",
+              "reason": "필수 관절 표본 부족 (16/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_012.json",
+              "reason": "필수 관절 표본 부족 (11/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_013.json",
+              "reason": "필수 관절 표본 부족 (10/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_014.json",
+              "reason": "필수 관절 표본 부족 (8/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_015.json",
+              "reason": "필수 관절 표본 부족 (2/45)"
+            },
+            {
+              "file": "alternate_mine/20261208_015854_0def63c9/clip_020.json",
+              "reason": "필수 관절 표본 부족 (20/45)"
+            }
+          ]
+        },
+        "idle": {
+          "total": 20,
+          "usable": 13,
+          "rejected": [
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_001.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_002.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_004.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_005.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_006.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_007.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_019.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            }
+          ]
+        },
+        "other": {
+          "total": 20,
+          "usable": 10,
+          "rejected": [
+            {
+              "file": "other/20261208_020752_df7e9906/clip_002.json",
+              "reason": "필수 관절 표본 부족 (14/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_005.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_006.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_007.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_008.json",
+              "reason": "필수 관절 표본 부족 (21/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_009.json",
+              "reason": "필수 관절 표본 부족 (5/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_010.json",
+              "reason": "필수 관절 표본 부족 (1/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_011.json",
+              "reason": "필수 관절 표본 부족 (16/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_012.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_013.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            }
+          ]
+        }
+      },
+      "ready": true,
+      "future_command": ".venv-gesture/bin/python scripts/train-gestures.py --data-dir /Users/minseok/Desktop/project/softwarelab_project/data/gestures-party --feature-version 3 --joint-profile upper_body --device mps"
+    },
+    "hands": {
+      "joints": [
+        11,
+        12,
+        15,
+        16
+      ],
+      "feature_names": [
+        "shoulder_tilt_mean",
+        "shoulder_tilt_std",
+        "shoulder_tilt_change",
+        "valid_sample_fraction",
+        "joint_15_x_mean",
+        "joint_15_height_mean",
+        "joint_15_x_range",
+        "joint_15_height_range",
+        "joint_15_height_std",
+        "joint_15_height_change",
+        "joint_15_height_speed",
+        "joint_16_x_mean",
+        "joint_16_height_mean",
+        "joint_16_x_range",
+        "joint_16_height_range",
+        "joint_16_height_std",
+        "joint_16_height_change",
+        "joint_16_height_speed"
+      ],
+      "labels": {
+        "snow_charge": {
+          "total": 20,
+          "usable": 14,
+          "rejected": [
+            {
+              "file": "snow_charge/20261208_020324_f5a77fef/clip_001.json",
+              "reason": "필수 관절 표본 부족 (18/45)"
+            },
+            {
+              "file": "snow_charge/20261208_020324_f5a77fef/clip_009.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "snow_charge/20261208_020324_f5a77fef/clip_010.json",
+              "reason": "필수 관절 표본 부족 (15/45)"
+            },
+            {
+              "file": "snow_charge/20261208_020324_f5a77fef/clip_011.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "snow_charge/20261208_020324_f5a77fef/clip_015.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "snow_charge/20261208_020324_f5a77fef/clip_016.json",
+              "reason": "필수 관절 표본 부족 (14/45)"
+            }
+          ]
+        },
+        "idle": {
+          "total": 20,
+          "usable": 6,
+          "rejected": [
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_001.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_002.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_003.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_004.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_005.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_006.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_007.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_014.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_015.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_016.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_017.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_018.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_019.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "idle/20261208_020538_d1be6bd3/clip_020.json",
+              "reason": "필수 관절 표본 부족 (18/45)"
+            }
+          ]
+        },
+        "other": {
+          "total": 20,
+          "usable": 10,
+          "rejected": [
+            {
+              "file": "other/20261208_020752_df7e9906/clip_001.json",
+              "reason": "필수 관절 표본 부족 (10/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_005.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_006.json",
+              "reason": "필수 관절 표본 부족 (2/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_007.json",
+              "reason": "필수 관절 표본 부족 (1/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_008.json",
+              "reason": "필수 관절 표본 부족 (2/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_009.json",
+              "reason": "필수 관절 표본 부족 (8/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_010.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_011.json",
+              "reason": "필수 관절 표본 부족 (16/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_012.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            },
+            {
+              "file": "other/20261208_020752_df7e9906/clip_013.json",
+              "reason": "필수 관절 표본 부족 (0/45)"
+            }
+          ]
+        }
+      },
+      "ready": true,
+      "future_command": ".venv-gesture/bin/python scripts/train-gestures.py --data-dir /Users/minseok/Desktop/project/softwarelab_project/data/gestures-party --feature-version 3 --joint-profile hands --device mps"
+    }
+  }
+}

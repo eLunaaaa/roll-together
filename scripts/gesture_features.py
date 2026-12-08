@@ -1,10 +1,11 @@
 """수집 JSON의 상체 관절 시계열을 분류 특징과 모델 예측으로 변환한다.
 
 학습 스크립트가 호출한다. 영상 좌표를 어깨 중심·어깨 너비로 정규화하고,
-실제 시각에 맞춰 보간한 양손 궤적에서 v1 움직임 특징 16개, v2 어깨 경사·충전·방향 특징을 포함한 22개를 계산한다.
+실제 시각에 맞춰 보간한 양손 궤적에서 v1 움직임 특징 16개, v2 어깨 경사·충전·방향 특징을 포함한 22개를 계산한다. v3은 고정 관절 프로필의 특징만 계산한다.
 """
 
 import numpy as np
+from gesture_joint_profiles import profile_names, extract_profile
 
 PREPROCESSING = {
     "version": 1, "visibility": .55, "minimum_valid_fraction": .5,
@@ -25,8 +26,10 @@ EXTRA_FEATURE_NAMES = ["shoulder_tilt_mean", "shoulder_tilt_std", "hand_distance
                        "hand_distance_speed", "left_height_change", "right_height_change"]
 
 
-def feature_names(version=1):
+def feature_names(version=1, profile=None):
     """전처리 버전의 특징 순서를 반환한다. v1 주사위 모델과 호환성을 유지한다."""
+    if version == 3:
+        return profile_names(profile)
     if version not in (1, 2):
         raise ValueError("지원하지 않는 특징 버전입니다.")
     return FEATURE_NAMES + (EXTRA_FEATURE_NAMES if version == 2 else [])
@@ -42,6 +45,8 @@ def extract_features(clip, settings=None):
         ValueError: 시각·기간이 잘못됐거나 추적된 관절 표본이 부족하다.
     """
     settings = PREPROCESSING if settings is None else settings
+    if settings.get("version") == 3:
+        return extract_profile(clip, settings)
     duration = float(clip["duration_seconds"])
     samples = clip["samples"]
     if not np.isfinite(duration) or duration <= 0 or not samples:
@@ -124,7 +129,7 @@ def predict_exported(model, features):
 
     features는 (구간 수, 특징 수) 배열이다. 정규화는 학습 세트 통계를 재사용한다.
     """
-    if model["schema_version"] != 1 or model["feature_names"] != feature_names(model["preprocessing"].get("version", 1)):
+    if model["schema_version"] != 1 or model["feature_names"] != feature_names(model["preprocessing"].get("version", 1), model["preprocessing"].get("joint_profile")):
         raise ValueError("모델 스키마와 특징 순서를 확인하세요.")
     standardized = (np.asarray(features) - np.asarray(model["mean"])) / np.asarray(model["scale"])
     logits = standardized @ np.asarray(model["weights"]).T + np.asarray(model["bias"])

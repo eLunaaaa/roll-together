@@ -81,6 +81,33 @@
       "model_glob": "results/gesture-training/*/model.json",
       "window_seconds": 3,
       "threshold": 0.8
+    },
+    {
+      "id": "tilt_left",
+      "title": "왼쪽으로 기울이기",
+      "instruction": "왼쪽 어깨를 낮추고 몸을 살짝 기울인 채 유지해요.",
+      "target_class": "tilt_left",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "tilt_right",
+      "title": "오른쪽으로 기울이기",
+      "instruction": "오른쪽 어깨를 낮추고 몸을 살짝 기울인 채 유지해요.",
+      "target_class": "tilt_right",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
+    },
+    {
+      "id": "right_chop",
+      "title": "오른손 내려치기",
+      "instruction": "오른손을 어깨 위로 준비했다가 아래로 한 번 내려쳐요.",
+      "target_class": "right_chop",
+      "model_glob": "results/gesture-training/*/model.json",
+      "window_seconds": 3,
+      "threshold": 0.8
     }
   ]
 }

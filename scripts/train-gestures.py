@@ -2,6 +2,7 @@
 
 구간별 특징 추출 → 라벨별 시간순 60/20/20 분리 → 학습 데이터로 표준화 →
 검증 손실로 모델 선택 → 최종 평가 → 가중치 JSON·평가·그래프 저장을 수행한다.
+v3는 --joint-profile로 관절·대상 클래스를 고정한다. 다른 프로필의 입력을 혼합하지 않는다.
 실행은 README의 '동작 분류 모델 학습'을 따른다.
 """
 
@@ -25,6 +26,8 @@ except ImportError:
 
 from gesture_features import FEATURE_NAMES, PREPROCESSING, feature_names, extract_features, predict_exported
 
+from gesture_joint_profiles import PROFILES
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -36,12 +39,15 @@ def parse_arguments():
     parser.add_argument("--device", choices=["auto", "mps", "cpu"], default="auto")
     parser.add_argument("--epochs", type=int, default=500)
     parser.add_argument("--learning-rate", type=float, default=.03)
-    parser.add_argument("--feature-version", type=int, choices=[1,2], default=1)
+    parser.add_argument("--feature-version", type=int, choices=[1,2,3], default=1)
+    parser.add_argument("--joint-profile", choices=list(PROFILES), help="v3 학습/추론에서 고정할 관절과 대상 클래스")
     parser.add_argument("--exclude-label", action="append", default=[], help="학습 불가 라벨을 명시적으로 제외한다. 원본 파일은 보존한다.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     if args.epochs < 1 or not np.isfinite(args.learning_rate) or args.learning_rate <= 0:
         parser.error("epoch와 학습률은 양수여야 합니다.")
+    if (args.feature_version == 3) != bool(args.joint_profile):
+        parser.error("v3과 --joint-profile을 함께 지정하세요.")
     return args
 
 
@@ -57,7 +63,8 @@ def load_dataset(directory, settings=None, excluded=()):
     """라벨 폴더의 clip JSON을 읽고 특징·출처 목록과 제외 이유를 반환한다.
 
     손상 파일은 원인과 함께 제외한다. 각 라벨은 분리를 위해 유효 구간 5개 이상이 필요하다.
-    동일 구간의 프레임은 항상 한 세트에 속한다.
+    동일 구간의 프레임은 항상 한 세트에 속한다. settings의 v3 joint_profile이면
+    해당 프로필 클래스만 읽으며 모든 대상 클래스에 최소 5개가 있는지 검사한다.
     """
     records, rejected = [], []
     for path in sorted(directory.glob("*/*/clip_*.json")):
@@ -67,6 +74,8 @@ def load_dataset(directory, settings=None, excluded=()):
             label = path.relative_to(directory).parts[0]
             if clip.get("schema_version") != 1 or clip.get("label") != label:
                 raise ValueError("스키마 버전 또는 폴더와 라벨이 일치하지 않아요.")
+            if settings and settings.get("version")==3 and label not in PROFILES[settings["joint_profile"]]["labels"]:
+                continue
             if label in excluded:
                 raise ValueError("이번 실행에서 명시적으로 제외한 동작")
             features = extract_features(clip, settings)
@@ -81,7 +90,8 @@ def load_dataset(directory, settings=None, excluded=()):
     labels = sorted({record["label"] for record in records})
     if len(labels) < 2:
         raise ValueError(f"유효한 라벨이 2개 이상 필요해요. 입력 폴더: {directory} · 제외 구간 {len(rejected)}개")
-    for label in labels:
+    expected=PROFILES[settings["joint_profile"]]["labels"] if settings and settings.get("version")==3 else labels
+    for label in expected:
         count = sum(record["label"] == label for record in records)
         if count < 5:
             raise ValueError(f"{label}: 유효 구간 {count}개로 분리할 수 없어요. 제외 파일과 관절 추적 상태를 확인하세요.")
@@ -207,8 +217,8 @@ def main():
     args = parse_arguments()
     device = choose_device(args.device)
     print(f"학습 장치: {device} · PyTorch {torch.__version__}")
-    settings = {**PREPROCESSING, "version": args.feature_version}
-    names = feature_names(args.feature_version)
+    settings = {**PREPROCESSING, "version": args.feature_version, **({"joint_profile":args.joint_profile} if args.joint_profile else {})}
+    names = feature_names(args.feature_version, args.joint_profile)
     records, labels, rejected = load_dataset(args.data_dir, settings, args.exclude_label)
     train_x, train_y = make_split(records, labels, "train")
     validation_x, validation_y = make_split(records, labels, "validation")
@@ -225,7 +235,7 @@ def main():
         "schema_version": 1, "model_type": "multinomial_logistic_regression",
         "feature_extractor": f"gesture_features.extract_features.v{args.feature_version}",
         "input_coordinates": "image_xy",
-        "input_joints": [11, 12, 13, 14, 15, 16],
+        "input_joints": PROFILES[args.joint_profile]["joints"] if args.joint_profile else [11, 12, 13, 14, 15, 16],
         "class_names": labels, "feature_names": names, "preprocessing": settings,
         "mean": mean.tolist(), "scale": scale.tolist(),
         "weights": model.weight.detach().cpu().tolist(), "bias": model.bias.detach().cpu().tolist(),
