@@ -20,7 +20,7 @@ npm run check
 npm test
 ```
 
-[설계](Architecture.md) · [과제 요구사항](Requirements.md) · [강의 연계](LectureConnections.md) · [개발 기록](Development.md)
+[설계](Architecture.md) · [과제 요구사항](Requirements.md) · [강의 연계](LectureConnections.md) · [평가·정량 실험 계획](EvaluationPlan.md) · [개발 기록](Development.md)
 
 ## 클라우드 배포
 
