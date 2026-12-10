@@ -190,8 +190,8 @@ export function buildArena(scene,id,minigames=true,course=courseFor({players:Arr
     temporary.add(tile);
   }
   addLabels(scene,points.map((point,index) => ({
-    text:index===0?'출발':index===points.length-1?'결승':course.shops.includes(index)?'상점':minigames&&course.minigames.includes(index)?'게임':String(index+1),
-    color:minigames&&course.minigames.includes(index)?'#dccbff':undefined,
+    text:index===0?'출발':index===points.length-1?'결승':course.shops.includes(index)?'상점':course.gambling.includes(index)?'행운':minigames&&course.minigames.includes(index)?'게임':String(index+1),
+    color:course.gambling.includes(index)?'#ffe08a':minigames&&course.minigames.includes(index)?'#dccbff':undefined,
     x:point.x,y:.307,z:point.z+.34,width:.57,height:.57,
   })),true);
 

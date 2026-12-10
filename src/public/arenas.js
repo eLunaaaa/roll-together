@@ -22,12 +22,13 @@ export function makeRoute(length){
 /**
  * 방의 실제 참가 인원으로 코스 정보를 만든다. 경기 중 참가자는 제거하지 않아 길이가 고정된다.
  * @param {object} room players 배열을 가진 방.
- * @returns {{route:number[][],finish:number,shops:number[],minigames:number[]}} 서버·2D·3D 공용 배치.
+ * @returns {{route:number[][],finish:number,shops:number[],minigames:number[],gambling:number[]}} 서버·2D·3D 공용 배치.
  */
 export function courseFor(room){
   const finish=courseLengths[room.players.length]??45;
   const route=makeRoute(finish);
   return {route,finish,shops:route.flatMap((_,i)=>i>=4&&i<finish&&i%12===4?[i]:[]),
+    gambling:route.flatMap((_,i)=>i>0&&i<finish&&i%12===0?[i]:[]),
     minigames:route.flatMap((_,i)=>i<finish&&([3,6,9].includes(i)||(i>9&&i%6===3))?[i]:[])};
 }
 export const arenas = {

@@ -196,7 +196,7 @@ export function createBoardScene(map, viewer, minigames=true, course) {
     const walkingEnd = pending ? walkStart+(pending.to-pending.from)*stepDuration : 0;
     const following = pending && elapsed < (reduceMotion.matches ? rollTiming.reveal : walkingEnd+focusHold);
     const viewerFinished = state.players.find(player => player.name === viewer)?.position === points.length-1;
-    const actor = following ? pending.name : state.phase==='shop' ? state.shop.name : viewerFinished ? state.players[state.turn].name : viewer;
+    const actor = following ? pending.name : state.phase==='shop' ? state.shop.name : state.phase==='gamble'?state.gamble.name: viewerFinished ? state.players[state.turn].name : viewer;
     const landed = die.orientations.get(state.roll?.value ?? 1);
     for (const [index,player] of state.players.entries()) {
       const pawn = pawns.get(player.name);

@@ -1,10 +1,11 @@
 /**
  * Roll Together 브라우저 진입점. 계정, 대기실, 보드, 단체 미니게임과 순위 화면을 관리한다.
  * 서버 API로 받은 방 상태를 화면에 반영하고, 카메라와 주사위 연출은 각 브라우저에서 처리한다.
- * 금화 지갑·상점 선택·왕관 교환은 서버 응답으로 갱신한다. 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
+ * 금화 지갑·상점 선택·행운 칸 베팅·왕관 교환은 서버 응답으로 갱신한다. 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
  */
 
 import {mountRoulette} from '/minigames/roulette.js';
+import {maxBet,gambleDuration} from '/gambling.js';
 import {crownPrice,finishGold,items} from '/economy.js';
 import { roundOptions, rollTiming, movementStart, rollDuration } from '/series.js';
 import { arenas, courseFor } from '/arenas.js';
@@ -507,11 +508,11 @@ function board() {
   const tossing = presentation && !presentation.revealed;
   displayedRoll = roll?.serial ?? 0;
   const current = room.players[room.turn];
-  const title = room.phase==='shop'&&!presentation ? '까마귀 상점' : room.phase==='roulette'&&!presentation ? '미니게임!' : presentation ? escape(roll.name) + '님의 주사위'
+  const title = room.phase==='gamble'&&!presentation?'행운의 한 판':room.phase==='shop'&&!presentation ? '까마귀 상점' : room.phase==='roulette'&&!presentation ? '미니게임!' : presentation ? escape(roll.name) + '님의 주사위'
     : current.name === profile.name ? '내 차례' : escape(current.name) + '님 차례';
   const tiles = route.map(([x,y],i) => {
     const finish = i === route.length-1;
-    return `<div class="tile ${finish ? 'finish' : courseFor(room).minigames.includes(i)&&room.groupPractice ? 'minigame-tile' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : courseFor(room).shops.includes(i) ? '상점' : courseFor(room).minigames.includes(i)&&room.groupPractice ? '게임' : i+1}</span></div>`;
+    return `<div class="tile ${finish ? 'finish' : courseFor(room).minigames.includes(i)&&room.groupPractice ? 'minigame-tile' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : courseFor(room).shops.includes(i) ? '상점' : courseFor(room).gambling.includes(i)?'행운': courseFor(room).minigames.includes(i)&&room.groupPractice ? '게임' : i+1}</span></div>`;
   });
   const pawns = room.players.map((player,i) => {
     const [x,y] = route[player.position];
@@ -526,13 +527,26 @@ function board() {
     <div class="room-heading game-heading"><div><p class="crumb">${arenas[room.map].name} · ${room.round}/${room.roundCount}판 · 결승 ${courseFor(room).finish}칸 · ${room.groupPractice?'약 20분':'보드만 플레이'}</p><h1>${title}</h1></div></div>
     <div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${arenas[room.map].name} 보드">
       <div class="track" style="--columns:10;--rows:${Math.max(...route.map(p=>p[1]))+1}">${tiles.join('')}${pawns.join('')}</div></section>
-    <aside class="panel dice-panel" aria-label="주사위와 참가자">
+    <aside class="panel dice-panel" aria-label="주사위와 참가자">${room.phase==='gamble'&&!presentation?gamblePanel():''}
       ${room.phase==='shop'&&!presentation?economyPanel():''}<div class="roll-controls">
         <div data-roll-face class="${tossing ? 'rolling' : ''}" style="--toss:${rollTiming.toss}ms">${die(tossing ? 5 : roll?.value ?? 1)}</div>
         <p data-roll-status role="status">${tossing ? '굴리는 중…' : rollText(roll)}</p>
         <button class="primary" data-action="roll" ${current.name === profile.name && !presentation && room.phase === 'game' ? '' : 'disabled'}>${presentation ? '이동 중' : current.name === profile.name ? '주사위 들기' : '상대 차례'}</button>
       </div>
       ${room.phase==='shop'&&!presentation?'':economyPanel()}<ul class="people board-players">${standings.join('')}</ul>${cameraPanel()}</aside></div></main>`;
+}
+/**
+ * 서버 행운 칸을 표시한다. 참가자는 베팅액/종류를 고르고 다른 사람은 같은 추첨 연출을 본다.
+ * @returns {string} 원금 포함 배당과 한도, 금화 부족 상태를 명시한 HTML.
+ */
+function gamblePanel(){
+  const g=room.gamble,actor=room.players.find(p=>p.name===g.name),mine=g.name===profile.name;
+  const result=g.result,limit=Math.min(maxBet,actor.gold);
+  const labels={gold:'금색',purple:'보라색',low:'1·2·3',high:'4·5·6'};
+  const delay=result?-Math.min(gambleDuration,Math.max(0,Date.now()-g.startAt)):0;
+  const animation=result?g.mode==='roulette'?`<div class="bet-wheel-wrap"><span class="bet-pointer">▼</span><div class="bet-wheel" style="--angle:${1440-result.outcome*45}deg;--delay:${delay}ms">${Array.from({length:8},(_,i)=>`<span style="--sector:${i*45}deg">${i%2?'보라':'금색'}</span>`).join('')}</div></div>`:`<div class="bet-die" style="--delay:${delay}ms">${die(result.outcome)}</div>`:'';
+  return `<section class="gamble-panel" aria-label="행운의 한 판"><h2>행운의 한 판</h2><p>${escape(g.name)} · 금화 ${actor.gold}</p><p>최대 ${maxBet}금화 · 당첨 확률 50%</p><p class="muted">당첨 2배 반환(원금 포함), 실패 0개.<br>10개를 걸면 당첨 시 +10개, 실패 시 −10개예요.</p>
+    ${result?`${animation}<div class="bet-result" style="--delay:${delay}ms"><strong>${result.win?'당첨!':'아쉬워요'} 금화 ${result.net>0?'+':''}${result.net}</strong><p>${labels[g.choice]} 선택 · ${g.stake}개 베팅 → ${result.payout}개 반환</p>${mine?'<button class="primary" data-action="gamblecontinue">확인하고 계속</button>':'<p>참가자의 확인을 기다리는 중</p>'}</div>`:mine?`<div id="gamble-form" data-visit="${room.code}:${room.round}:${g.serial}"><label>도전 방식<select name="choice"><option value="roulette:gold">룰렛 · 금색 4칸</option><option value="roulette:purple">룰렛 · 보라색 4칸</option><option value="dice:low">주사위 · 1·2·3</option><option value="dice:high">주사위 · 4·5·6</option></select></label><label>걸 금화<input name="stake" type="number" min="1" max="${limit}" step="1" value="${Math.min(10,limit)}" ${limit<1?'disabled':''}></label><button class="primary" data-action="gamblebet" ${limit<1?'disabled':''}>금화 걸고 시작</button></div>${limit<1?'<p>걸 수 있는 금화가 없어요.</p>':''}<button data-action="gamblecontinue">이번에는 넘기기</button>`:'<p>베팅을 고르는 중이에요.</p>'}</section>`;
 }
 /**
  * 보드의 금화·아이템과 상점 방문 UI를 만든다. 구매·사용·통과는 서버 검증 이후에만 반영한다.
@@ -801,6 +815,10 @@ function render() {
  * 새 주사위 기록이면 이동부터 재생하고, 연출 종료 후 단체 연습이나 시상대로 넘어간다.
  */
 function renderScreen() {
+  // 이전 미니게임의 serverNow가 매 조회마다 바뀌어도 작성 중인 베팅 입력을 교체하지 않는다.
+  // 서버 결과가 생기거나 방문 일련번호가 바뀌면 아래의 정상 렌더로 전환한다.
+  const betForm=app.querySelector('#gamble-form');
+  if(!presentation&&room?.phase==='gamble'&&!room.gamble.result&&betForm?.dataset.visit===`${room.code}:${room.round}:${room.gamble.serial}`)return;
   const settings = app.querySelector('#options');
   if (settings && room?.phase === 'lobby' && settings.dataset.room === room.code &&
       step === 'options' && profile?.name === room.host) {
@@ -994,6 +1012,14 @@ app.addEventListener('click', event => {
         room=await act(action,{round:room.round,revision:self.walletRevision,count:Number(value)});
         break;
       }
+      case 'gamblebet': {
+        const form=app.querySelector('#gamble-form');
+        const [mode,choice]=form.querySelector('[name=choice]').value.split(':');
+        room=await act(action,{round:room.round,serial:room.gamble.serial,mode,choice,stake:Number(form.querySelector('[name=stake]').value)});
+        break;
+      }
+      case 'gamblecontinue':
+        room=await act(action,{round:room.round,serial:room.gamble.serial});break;
       case 'shopenter':
       case 'shopbuy':
       case 'shopcontinue':

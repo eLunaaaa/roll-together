@@ -664,3 +664,14 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 .track{grid-template:repeat(var(--rows,3),1fr)/repeat(var(--columns,6),1fr);aspect-ratio:var(--columns,6) / var(--rows,3);min-height:360px}
 .track .pawn{left:calc(var(--x)*100%/var(--columns,6));top:calc(var(--y)*100%/var(--rows,3));width:calc(100%/var(--columns,6));height:calc(100%/var(--rows,3))}
 .shop-items{max-height:360px;overflow:auto;overscroll-behavior:contain}
+/* 행운 칸: 8개 동일 면적 슬롯과 서버 표본을 연결한다. 동작 줄이기에서는 즉시 결과를 읽는다. */
+.gamble-panel{width:100%;padding:18px;border:1px solid #dcb34b;border-radius:18px;background:#fff9e9;text-align:left}
+.gamble-panel label{display:grid;gap:6px;margin:12px 0}.gamble-panel select,.gamble-panel input{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;background:white;color:#282238}
+.gamble-panel button{margin-top:10px}.bet-wheel-wrap{position:relative;width:200px;margin:24px auto}.bet-pointer{position:absolute;top:-20px;left:90px;z-index:1;color:#282238}
+.bet-wheel{height:200px;width:200px;border-radius:50%;border:4px solid #282238;background:repeating-conic-gradient(from -22.5deg,#f6c95c 0deg 45deg,#9881c8 45deg 90deg);animation:bet-spin 3s cubic-bezier(.12,.7,.1,1) var(--delay) both}
+.bet-wheel span{position:absolute;inset:0;text-align:center;padding-top:13px;transform:rotate(var(--sector));font-size:13px;font-weight:800;color:#21152f}
+.bet-result{animation:bet-reveal 3s steps(1,end) var(--delay) both}.bet-die{display:grid;place-items:center;margin:24px;animation:bet-toss 3s ease-out var(--delay) both}
+@keyframes bet-spin{from{transform:rotate(0deg)}to{transform:rotate(var(--angle))}}
+@keyframes bet-reveal{from{visibility:hidden}to{visibility:visible}}
+@keyframes bet-toss{0%{transform:rotate(0) scale(.8);filter:blur(5px)}80%{filter:blur(3px)}100%{transform:rotate(1080deg) scale(1);filter:blur(0)}}
+@media(prefers-reduced-motion:reduce){.bet-wheel{animation:none;transform:rotate(var(--angle))}.bet-result,.bet-die{animation:none}}

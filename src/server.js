@@ -4,6 +4,7 @@
  * 방 API는 로그인 계정과 방 소속을 확인한 뒤 현재 단계, 판 번호, 차례에 따라 상태를 갱신한다.
  */
 import {startMinigame,validReport,advanceMinigame} from './minigame-round.js';
+import {handleGamble} from './public/gambling.js';
 import {wallet,rankCrowns,crownPrice,finishGold,items,resolveRoll} from './public/economy.js';
 import { transcribe } from './stt.js';
 import {beginSelection,advanceSelection} from './public/minigames/selection.js';
@@ -85,7 +86,7 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
-for (const module of ['economy', 'shop3d', 'champion3d', 'arenas', 'court3d', 'kenney-throw', 'screen-transition', 'control-guide']) {
+for (const module of ['gambling', 'economy', 'shop3d', 'champion3d', 'arenas', 'court3d', 'kenney-throw', 'screen-transition', 'control-guide']) {
   assets.set('/' + module + '.js', [module + '.js', 'text/javascript; charset=utf-8']);
 }
 for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) {
@@ -144,7 +145,10 @@ function finishMove(room,player){
     do {
       room.turn = (room.turn + 1) % room.players.length;
     } while (room.players[room.turn].position === course.finish);
-    if (room.groupPractice && course.minigames.includes(player.position)) {
+    if(course.gambling.includes(player.position)){
+      room.phase='gamble';
+      room.gamble={name:player.name,serial:room.roll.serial};
+    }else if (room.groupPractice && course.minigames.includes(player.position)) {
       beginSelection(room,player.name,boardGames,randomInt,Date.now()+rollDuration(room.roll));
     }
   }
@@ -348,7 +352,9 @@ const server = createServer(async (req, res) => {
       return json(res, {});
     }
     // 상점 거래는 방문자·판·이동 일련번호를 확인한다. 구매부터 통과까지 다음 턴을 열지 않는다.
-    if(['shopenter','shopbuy','shopcontinue'].includes(action)){
+    if(['gamblebet','gamblecontinue'].includes(action)){
+      handleGamble(room,name,action,input,randomInt,Date.now());
+    }else if(['shopenter','shopbuy','shopcontinue'].includes(action)){
       const shop=room.shop;
       if(room.phase!=='shop'||!shop||shop.name!==name||input.round!==room.round||input.serial!==shop.serial)fail('현재 상점 차례가 아니에요.',409);
       if(action==='shopenter'){

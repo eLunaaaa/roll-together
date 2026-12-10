@@ -1,0 +1,42 @@
+{
+  "method": "uniform sample space enumeration",
+  "maxBet": 30,
+  "rows": [
+    {
+      "mode": "roulette",
+      "choice": "gold",
+      "stake": 30,
+      "samples": 8,
+      "winProbability": 0.5,
+      "meanNet": 0,
+      "meanPayout": 30
+    },
+    {
+      "mode": "roulette",
+      "choice": "purple",
+      "stake": 30,
+      "samples": 8,
+      "winProbability": 0.5,
+      "meanNet": 0,
+      "meanPayout": 30
+    },
+    {
+      "mode": "dice",
+      "choice": "low",
+      "stake": 30,
+      "samples": 6,
+      "winProbability": 0.5,
+      "meanNet": 0,
+      "meanPayout": 30
+    },
+    {
+      "mode": "dice",
+      "choice": "high",
+      "stake": 30,
+      "samples": 6,
+      "winProbability": 0.5,
+      "meanNet": 0,
+      "meanPayout": 30
+    }
+  ]
+}

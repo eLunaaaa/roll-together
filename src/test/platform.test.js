@@ -135,7 +135,11 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const usedItems=new Set();
   for (const round of [1,2]) {
     const finishOrder = [];
-    while (room.phase === 'game') {
+    while (room.phase === 'game'||room.phase==='gamble') {
+      if(room.phase==='gamble'){
+        room=await request(players.find(p=>p.name===room.gamble.name),roomPath+'/gamblecontinue',{round,serial:room.gamble.serial});
+        continue;
+      }
       const player = players[room.turn];
       assert.ok(room.players[room.turn].position < courseFor(room).finish, 'finished players no longer take turns');
       const serial = room.roll?.serial ?? 0;
@@ -451,7 +455,8 @@ test('긴 코스의 구매·사용·중복 요청·잔액을 검증하고 2인�
   for(const u of users)room=await api(u,path+'/miniready',{round:1,serial:0,ready:true});
   const bought=new Set(),used=new Set();
   let turns=0;
-  while(room.phase==='game'){
+  while(room.phase==='game'||room.phase==='gamble'){
+    if(room.phase==='gamble'){room=await api(users.find(p=>p.name===room.gamble.name),path+'/gamblecontinue',{round:1,serial:room.gamble.serial});continue;}
     assert.ok(++turns<200);
     const user=users[room.turn],self=room.players[room.turn];
     const serial=room.roll?.serial??0,token={round:1,serial};
@@ -491,4 +496,41 @@ test('긴 코스의 구매·사용·중복 요청·잔액을 검증하고 2인�
   assert.equal(room.phase,'finished');
   // 초기 자금만으로는 6종 전부 살 수 없다. 부족한 상품은 아래 단위 테스트와 8인 회귀가 보완한다.
   assert.ok(bought.size>=3);assert.deepEqual(used,bought);
+});
+
+test('행운 칸에서 두 참가자의 룰렛·주사위 베팅을 정산하고 보드로 복귀한다',{timeout:10000},async context=>{
+  const data=await mkdtemp(join(tmpdir(),'roll-gamble-')),server=await startServer(data,true);
+  context.after(async()=>{await server.stop();await rm(data,{recursive:true,force:true});});
+  const users=[{name:'luckA',cookie:''},{name:'luckB',cookie:''}];
+  /** 실제 HTTP·계정 쿠키로 베팅 권한과 응답을 검증한다. body가 없으면 조회한다. */
+  async function api(user,path,body,status=200){
+    const response=await fetch(`http://127.0.0.1:${server.port}/api/${path}`,{method:body?'POST':'GET',headers:{cookie:user.cookie,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    assert.equal(response.status,status,path);if(response.headers.get('set-cookie'))user.cookie=response.headers.get('set-cookie').split(';')[0];return response.json();
+  }
+  for(const u of users)await api(u,'auth',{name:u.name,password:'test-password',mode:'signup'});
+  let room=await api(users[0],'rooms',{});const path='rooms/'+room.code;
+  await api(users[0],path+'/options',{map:'island',limit:2,roundCount:1,groupPractice:false});
+  await api(users[1],path+'/join',{});
+  for(const u of users)room=await api(u,path+'/avatar',{avatar:'random',ready:true});
+  for(const u of users)room=await api(u,path+'/miniready',{round:1,serial:0,ready:true});
+  for(let visit=0;visit<2;visit++){
+    while(room.phase!=='gamble'){
+      const actor=users[room.turn];room=await api(actor,path+'/roll',{round:1,serial:room.roll?.serial??0});
+      if(room.phase==='shop')room=await api(actor,path+'/shopcontinue',{round:1,serial:room.shop.serial});
+    }
+    const actor=users[visit],other=users[1-visit];assert.equal(room.gamble.name,actor.name);
+    assert.equal(room.players[visit].position,12);
+    const token={round:1,serial:room.gamble.serial},bet={...token,mode:visit?'dice':'roulette',choice:visit?'high':'gold',stake:10};
+    await api(other,path+'/gamblebet',bet,409);
+    await api(actor,path+'/gamblebet',{...bet,stake:31},409);
+    await api(other,path+'/roll',{round:1,serial:room.roll.serial},409);
+    room=await api(actor,path+'/gamblebet',bet);
+    assert.equal(room.players[visit].gold,visit?20:40);
+    assert.equal(room.gamble.result.win,!visit);
+    await api(actor,path+'/gamblebet',bet,409);
+    assert.deepEqual((await api(other,path)).gamble,room.gamble);
+    room=await api(actor,path+'/gamblecontinue',token);
+    assert.equal(room.phase,'game');assert.equal(room.turn,1-visit);
+    await api(actor,path+'/gamblecontinue',token,409);
+  }
 });
