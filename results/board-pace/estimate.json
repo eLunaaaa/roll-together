@@ -1,0 +1,84 @@
+{
+  "seed": 20261210,
+  "trialsPerCount": 10000,
+  "assumptions": {
+    "turnSeconds": 8,
+    "minigameSeconds": 65,
+    "shopSeconds": 8,
+    "introAndSettlementSeconds": 75,
+    "items": false,
+    "practiceIncluded": true
+  },
+  "rows": [
+    {
+      "players": 2,
+      "finish": 90,
+      "turns": 49.0477,
+      "minigames": 8.7214,
+      "shops": 14.8551,
+      "meanMinutes": 19.218556666666686,
+      "p10": 15.333333333333334,
+      "p90": 23.316666666666666
+    },
+    {
+      "players": 3,
+      "finish": 60,
+      "turns": 50.461,
+      "minigames": 9.198,
+      "shops": 14.7028,
+      "meanMinutes": 19.903006666666723,
+      "p10": 15.883333333333333,
+      "p90": 24.116666666666667
+    },
+    {
+      "players": 4,
+      "finish": 45,
+      "turns": 51.3277,
+      "minigames": 9.1095,
+      "shops": 15.6141,
+      "meanMinutes": 20.044198333333334,
+      "p10": 16.283333333333335,
+      "p90": 24
+    },
+    {
+      "players": 5,
+      "finish": 34,
+      "turns": 49.2717,
+      "minigames": 9.8659,
+      "shops": 14.7987,
+      "meanMinutes": 20.480778333333333,
+      "p10": 16.55,
+      "p90": 24.55
+    },
+    {
+      "players": 6,
+      "finish": 28,
+      "turns": 49.2461,
+      "minigames": 10.1375,
+      "shops": 11.9946,
+      "meanMinutes": 20.397718333333334,
+      "p10": 16.433333333333334,
+      "p90": 24.55
+    },
+    {
+      "players": 7,
+      "finish": 24,
+      "turns": 49.7691,
+      "minigames": 9.9802,
+      "shops": 13.964,
+      "meanMinutes": 20.559629999999892,
+      "p10": 16.683333333333334,
+      "p90": 24.55
+    },
+    {
+      "players": 8,
+      "finish": 21,
+      "turns": 50.2691,
+      "minigames": 9.193,
+      "shops": 15.8549,
+      "meanMinutes": 20.025616666666615,
+      "p10": 16.4,
+      "p90": 23.85
+    }
+  ]
+}
