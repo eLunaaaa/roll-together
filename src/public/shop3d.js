@@ -10,13 +10,13 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
  * @param {T.Scene} scene 보드 장면.
  * @param {T.Vector3} point 상점 칸 중심.
  * @param {string} map 경기장 ID. 눈꽃 마을은 반대 방향의 바깥에 배치한다.
+ * @param {number} [angle] 길 반대편을 향하는 가판대 회전(라디안).
  * @returns {{ready:Promise<boolean>,update:Function,dispose:Function}} 로딩 결과와 프레임/해제 함수.
  */
-export function createShop(scene,point,map){
+export function createShop(scene,point,map,angle=map==='meadow'?Math.PI:0){
   const root=new T.Group();root.name='crow-shop';
-  const outward=map==='meadow'?1:-1;
-  root.position.set(point.x,.06,point.z+outward*1.48);
-  root.rotation.y=outward===1?Math.PI:0;
+  root.position.set(point.x-Math.sin(angle)*1.9,.06,point.z-Math.cos(angle)*1.9);
+  root.rotation.y=angle;
   scene.add(root);
   let disposed=false,crow;
   const wood=new T.MeshStandardMaterial({color:0xe8bb83,roughness:.85});

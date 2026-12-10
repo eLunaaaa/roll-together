@@ -7,7 +7,7 @@ import { createDiceRecognizer } from './dice-gesture.js';
 import { createDiceInputSession } from './dice-input-session.js';
 import { createDiceView } from './dice-view.js';
 import { champions } from './characters.js';
-import { arenas } from './arenas.js';
+import { arenas,courseFor } from './arenas.js';
 
 const query=new URLSearchParams(location.search);
 const practicing=query.get('practice')==='1';
@@ -18,11 +18,13 @@ if (practicing) {
 }
 const avatar=Object.hasOwn(champions,query.get('avatar'))?query.get('avatar'):'lime';
 const map=Object.hasOwn(arenas,query.get('map'))?query.get('map'):'island';
-const position=Math.max(0,Math.min(11,Number(query.get('position'))||0));
+const players=Math.max(2,Math.min(8,Math.trunc(Number(query.get('players'))||4)));
+const course=courseFor({players:Array(players)});
+const position=Math.max(0,Math.min(course.finish,Math.trunc(Number(query.get('position'))||0)));
 const progress=document.querySelector('#dice-progress');
 let scene;
 try {
-  scene=createDiceView(document.querySelector('#dice-view'),{map,avatar,position,minigames:query.get('minigames')!=='false'});
+  scene=createDiceView(document.querySelector('#dice-view'),{map,avatar,position,course,minigames:query.get('minigames')!=='false'});
 } catch {
   progress.textContent='3D 화면을 열지 못했어요. 카메라나 버튼으로 던질 수 있어요.';
 }

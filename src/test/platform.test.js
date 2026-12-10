@@ -2,6 +2,7 @@
  * 독립 포트에서 서버를 실행해 HTTP로 계정, 8인 방, 무작위 미니게임, 상점, 수동 왕관 교환과 다음 판의 지갑 유지를 확인한다.
  * 기본은 임시 SQLite를 쓰고, TEST_DATABASE_URL이 있으면 같은 흐름을 PostgreSQL에서 실행한다.
  */
+import {courseFor} from '../public/arenas.js';
 import assert from 'node:assert/strict';
 import {finishGold,items,crownPrice} from '../public/economy.js';
 import { spawn } from 'node:child_process';
@@ -88,7 +89,9 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const links = (await request(host, 'profile')).links;
   assert.equal(links.length, 1);
   assert.equal(links[0].accepted, 1);
-  const {code} = await request(host, 'rooms', {});
+  const created = await request(host, 'rooms', {});
+  assert.equal(created.roundCount,1,'기본 1판은 약 20분 목표');
+  const {code}=created;
   const roomPath = 'rooms/' + code;
   await request(host, roomPath+'/options', {map:'meadow', limit:9}, 400);
   assert.equal((await request(host, roomPath)).groupPractice,true);
@@ -129,15 +132,17 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   const crowns = new Map(members.map(member => [member.name,0]));
   assert.ok(room.players.every(p=>p.gold===30 && p.crowns===0));
   await request(host,roomPath+'/exchange',{round:1,revision:0,count:1},409);
+  const usedItems=new Set();
   for (const round of [1,2]) {
     const finishOrder = [];
     while (room.phase === 'game') {
       const player = players[room.turn];
-      assert.ok(room.players[room.turn].position < 11, 'finished players no longer take turns');
+      assert.ok(room.players[room.turn].position < courseFor(room).finish, 'finished players no longer take turns');
       const serial = room.roll?.serial ?? 0;
       const before=room.players[room.turn];
-      const item=round===2?before.inventory[0]:null;
+      const item=before.inventory[0];
       if(item){
+        usedItems.add(item);
         const token={round,serial,item};
         const other=members.find(p=>p.name!==player.name);
         await request(other,roomPath+'/useitem',token,409);
@@ -146,23 +151,28 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
         await request(player,roomPath+'/useitem',token,409);
       }
       room = await request(player, roomPath+'/roll', {serial, round});
+      totals.set(player.name,totals.get(player.name)+(room.roll.gold??0));
+      if(item==='high')assert.ok(room.roll.value>=4&&room.roll.value<=6);
+      if(item==='low')assert.ok(room.roll.value>=1&&room.roll.value<=3);
+      if(item==='purse')assert.ok(room.roll.gold>=20&&room.roll.gold<=35);
       if(item==='steady')assert.equal(room.roll.total,3);
       if(item==='boost')assert.equal(room.roll.total,room.roll.value+2);
       if(item==='double')assert.ok(room.roll.bonus>=1 && room.roll.bonus<=6);
       if(room.phase==='shop'){
-        assert.equal(room.players.find(p=>p.name===player.name).position,4);
+        assert.equal(room.players.find(p=>p.name===player.name).position,room.shop.position);
         const target=room.shop.to;
+        const stop=room.shop.position;
         const token={round,serial:room.shop.serial};
         const other=members.find(p=>p.name!==player.name);
         await request(other,roomPath+'/shopcontinue',token,409);
         await request(player,roomPath+'/shopbuy',{...token,item:'steady'},409);
         await request(player,roomPath+'/roll',{round,serial:token.serial},409);
-        if(members.indexOf(player)%2===0){
+        {
           room=await request(player,roomPath+'/shopenter',token);
           await request(player,roomPath+'/shopbuy',{...token,item:'unknown'},409);
-          const purchase=items[[2,1,0,1][members.indexOf(player)/2]];
+          const purchase=items[members.indexOf(player)%items.length];
           const old=room.players.find(p=>p.name===player.name);
-          if(old.gold>=purchase.price){
+          if(old.gold>=purchase.price&&old.inventory.length<3){
             // 동일 구매를 다시 보내도 한 번만 차감하는지 확인한다.
             room=await request(player,roomPath+'/shopbuy',{...token,item:purchase.id});
             totals.set(player.name,totals.get(player.name)-purchase.price);
@@ -172,15 +182,15 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
         room=await request(player,roomPath+'/shopcontinue',token);
         assert.equal(room.players.find(p=>p.name===player.name).position,target);
         assert.equal(room.roll.continuation,true);
-        assert.equal(room.roll.from,4);
+        assert.equal(room.roll.from,stop);
         await request(player,roomPath+'/shopcontinue',token,409);
       }
-      if (room.roll.to === 11) finishOrder.push(player.name);
+      if (room.roll.to === courseFor(room).finish) finishOrder.push(player.name);
       assert.ok(room.roll.value >= 1 && room.roll.value <= 6);
       await request(player, roomPath+'/roll', {serial, round}, 409);
       assert.deepEqual(await request(guest, roomPath), room);
     }
-    const remaining = room.players.filter(player => player.position < 11);
+    const remaining = room.players.filter(player => player.position < courseFor(room).finish);
     assert.equal(remaining.length, 1);
     assert.equal(finishOrder.length, 7);
     assert.deepEqual(room.ranking, [...finishOrder, remaining[0].name]);
@@ -239,6 +249,7 @@ test('friends, eight-player room, ready gate and a complete two-round series', {
   assert.equal((await request(host, 'profile')).name, host.name);
   await request(host, 'logout', {});
   await request(host, 'profile', undefined, 401);
+  assert.deepEqual([...usedItems].sort(),items.map(i=>i.id).sort());
 });
 
 test('local debug panels log in separately without enabling normal-route automatic login', { timeout:15000 }, async context => {
@@ -417,4 +428,67 @@ test('10종 모두 두 계정이 연습·준비·본게임·순위 보상·확�
     room=await api(users[1],path+'/miniack',token);assert.equal(room.phase,'game');assert.equal(room.turn,1);
     await api(users[1],path+'/miniack',token,409);
   }
+});
+
+test('긴 코스의 구매·사용·중복 요청·잔액을 검증하고 2인이 완주한다', {timeout:20000},async context=>{
+  const data=await mkdtemp(join(tmpdir(),'roll-items-'));
+  const server=await startServer(data,true);
+  context.after(async()=>{await server.stop();await rm(data,{recursive:true,force:true});});
+  const users=[{name:'shopperA',cookie:''},{name:'shopperB',cookie:''}];
+  /** 계정 쿠키로 실제 서버 API를 호출하며 반환 상태와 HTTP 실패 코드를 검증한다. */
+  async function api(user,path,body,status=200){
+    const response=await fetch(`http://127.0.0.1:${server.port}/api/${path}`,{method:body?'POST':'GET',headers:{cookie:user.cookie,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    assert.equal(response.status,status,path);
+    if(response.headers.get('set-cookie'))user.cookie=response.headers.get('set-cookie').split(';')[0];
+    return response.json();
+  }
+  for(const user of users)await api(user,'auth',{name:user.name,password:'test-password',mode:'signup'});
+  let room=await api(users[0],'rooms',{});
+  const path='rooms/'+room.code;
+  await api(users[0],path+'/options',{map:'island',limit:2,roundCount:1,groupPractice:false});
+  await api(users[1],path+'/join',{});
+  for(const u of users)room=await api(u,path+'/avatar',{avatar:'random',ready:true});
+  for(const u of users)room=await api(u,path+'/miniready',{round:1,serial:0,ready:true});
+  const bought=new Set(),used=new Set();
+  let turns=0;
+  while(room.phase==='game'){
+    assert.ok(++turns<200);
+    const user=users[room.turn],self=room.players[room.turn];
+    const serial=room.roll?.serial??0,token={round:1,serial};
+    const item=self.inventory[0];
+    if(item){
+      room=await api(user,path+'/useitem',{...token,item});
+      await api(user,path+'/useitem',{...token,item},409);
+    }
+    const gold=room.players.find(p=>p.name===user.name).gold;
+    room=await api(user,path+'/roll',token);
+    if(item){
+      used.add(item);assert.equal(room.roll.item,item);
+      assert.equal(room.players.find(p=>p.name===user.name).nextItem,undefined);
+      if(item==='purse')assert.ok(room.roll.gold>=20&&room.roll.gold<=35);
+      if(item==='high')assert.ok(room.roll.value>=4&&room.roll.value<=6);
+      if(item==='low')assert.ok(room.roll.value>=1&&room.roll.value<=3);
+      if(item==='steady')assert.equal(room.roll.total,3);
+      if(item==='boost')assert.equal(room.roll.total,room.roll.value+2);
+      if(item==='double')assert.ok(room.roll.bonus>=1&&room.roll.bonus<=6);
+      if(room.phase!=='finished')assert.equal(room.players.find(p=>p.name===user.name).gold,gold+room.roll.gold);
+      await api(user,path+'/roll',token,409);
+    }
+    if(room.phase==='shop'){
+      const visit={round:1,serial:room.shop.serial};
+      room=await api(user,path+'/shopenter',visit);
+      const current=room.players.find(p=>p.name===user.name);
+      // 먼저 주머니로 자금을 확보한다. 다음 방문마다 아직 확인하지 않은 상품을 산다.
+      const purchase=room.shop.to<courseFor(room).finish-6?[items.find(i=>i.id==='purse'),...items].find(i=>!bought.has(i.id)&&current.gold>=i.price):null;
+      if(purchase){
+        room=await api(user,path+'/shopbuy',{...visit,item:purchase.id});bought.add(purchase.id);
+        assert.equal(room.players.find(p=>p.name===user.name).gold,current.gold-purchase.price);
+        await api(user,path+'/shopbuy',{...visit,item:purchase.id},409);
+      }
+      room=await api(user,path+'/shopcontinue',visit);
+    }
+  }
+  assert.equal(room.phase,'finished');
+  // 초기 자금만으로는 6종 전부 살 수 없다. 부족한 상품은 아래 단위 테스트와 8인 회귀가 보완한다.
+  assert.ok(bought.size>=3);assert.deepEqual(used,bought);
 });

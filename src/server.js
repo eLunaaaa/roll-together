@@ -4,13 +4,13 @@
  * 방 API는 로그인 계정과 방 소속을 확인한 뒤 현재 단계, 판 번호, 차례에 따라 상태를 갱신한다.
  */
 import {startMinigame,validReport,advanceMinigame} from './minigame-round.js';
-import {wallet,rankCrowns,crownPrice,finishGold,shopPosition,items} from './public/economy.js';
+import {wallet,rankCrowns,crownPrice,finishGold,items,resolveRoll} from './public/economy.js';
 import { transcribe } from './stt.js';
-import {beginSelection,advanceSelection,minigamePositions} from './public/minigames/selection.js';
+import {beginSelection,advanceSelection} from './public/minigames/selection.js';
 import { roundOptions, rollDuration } from './public/series.js';
 import {contestGames,createContest,chooseContest,viewContest} from './public/minigames/party-contest.js';
 import { boardGames } from './public/minigames/registry.js';
-import { arenas } from './public/arenas.js';
+import { arenas, courseFor } from './public/arenas.js';
 import { champions, characters, maxPlayers } from './public/characters.js';
 import { createServer } from 'node:http';
 import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
@@ -124,9 +124,10 @@ for (const art of ['court','island','meadow']) {
  * @param {object} player 이동을 완료한 참가자.
  */
 function finishMove(room,player){
+  const course=courseFor(room);
   room.turns=(room.turns??0)+1;
-  if (player.position === 11) room.ranking.push(player.name);
-  const remaining = room.players.filter(member => member.position < 11);
+  if (player.position === course.finish) room.ranking.push(player.name);
+  const remaining = room.players.filter(member => member.position < course.finish);
   if (remaining.length === 1) {
     room.ranking.push(remaining[0].name);
     room.phase = 'finished';
@@ -142,8 +143,8 @@ function finishMove(room,player){
     // 결승에 도달한 말을 건너뛰고 다음 차례를 계산한 뒤 단체 연습에 들어간다.
     do {
       room.turn = (room.turn + 1) % room.players.length;
-    } while (room.players[room.turn].position === 11);
-    if (room.groupPractice && minigamePositions.includes(player.position)) {
+    } while (room.players[room.turn].position === course.finish);
+    if (room.groupPractice && course.minigames.includes(player.position)) {
       beginSelection(room,player.name,boardGames,randomInt,Date.now()+rollDuration(room.roll));
     }
   }
@@ -315,7 +316,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/rooms') {
       let code;
       do { code = randomBytes(3).toString('hex').toUpperCase(); } while (rooms.has(code));
-      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, groupPractice:true, gameHistory:[], phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:3, standings:[]};
+      const room = {code, host:name, map:'island', limit:maxPlayers, party:false, groupPractice:true, gameHistory:[], phase:'lobby', players:[{name, avatar:null, ready:false, position:0}], invited:[], turn:0, roll:null, ranking:[], round:1, roundCount:1, standings:[]};
       rooms.set(code, room);
       return json(res, publicRoom(room,name));
     }
@@ -364,7 +365,7 @@ const server = createServer(async (req, res) => {
       }
     }else if(action==='useitem'){
       if(room.phase!=='game'||room.players[room.turn]!==player||input.round!==room.round||
-         input.serial!==(room.roll?.serial??0)||player.nextItem||!player.inventory.includes(input.item))fail('지금 사용할 수 없어요.',409);
+         input.serial!==(room.roll?.serial??0)||player.nextItem||!player.inventory.includes(input.item)||!items.some(item=>item.id===input.item))fail('지금 사용할 수 없어요.',409);
       player.inventory.splice(player.inventory.indexOf(input.item),1);player.nextItem=input.item;player.walletRevision++;
     }else if(action==='exchange'||action==='settle'){
       // 지갑 버전으로 연속 클릭·재전송을 거절한다. 준비 완료 뒤에는 교환을 잠근다.
@@ -433,15 +434,19 @@ const server = createServer(async (req, res) => {
     } else if (action === 'roll') {
       // 차례와 직전 일련번호가 모두 맞아야 새 주사위를 계산한다. 중복 요청은 이전 일련번호를 보내므로 거절된다.
       if (room.phase !== 'game' || room.players[room.turn] !== player || (input.round ?? 1) !== room.round || input.serial !== (room.roll?.serial ?? 0)) fail('현재 주사위를 굴릴 수 없어요.', 409);
-      const value=player.nextItem==='steady'?3:randomInt(1,7);
-      const bonus=player.nextItem==='double'?randomInt(1,7):player.nextItem==='boost'?2:0;
+      const course=courseFor(room);
+      const effect=resolveRoll(player.nextItem,randomInt);
+      const usedItem=player.nextItem??null;
       delete player.nextItem;
+      player.gold+=effect.gold;
+      if(effect.gold)player.walletRevision++;
       const from = player.position;
-      player.position = Math.min(11, from + value + bonus);
-      room.roll = {name, value, bonus, total:value+bonus, from, to:player.position, serial:(room.roll?.serial ?? 0) + 1};
-      if(from<shopPosition && player.position>=shopPosition){
-        room.shop={name,round:room.round,serial:room.roll.serial,to:player.position,entered:false,purchased:false};
-        player.position=shopPosition;room.roll.to=shopPosition;room.phase='shop';
+      player.position = Math.min(course.finish, from + effect.total);
+      room.roll = {name,...effect,item:usedItem,from,to:player.position,serial:(room.roll?.serial??0)+1};
+      const stop=course.shops.find(position=>position>from&&position<=player.position);
+      if(stop!==undefined){
+        room.shop={name,position:stop,round:room.round,serial:room.roll.serial,to:player.position,entered:false,purchased:false};
+        player.position=stop;room.roll.to=stop;room.phase='shop';
       }else finishMove(room,player);
     } else {
       if (room.phase !== 'lobby') fail('이미 게임이 시작됐어요.', 409);

@@ -1,8 +1,7 @@
 /**
- * 보드 미니게임 칸과 이력 기반 추첨 규칙. 서버는 정수 가중치 구간에서 한 번만 추첨한다.
+ * 이력 기반 추첨 규칙. 칸 배치는 arenas.courseFor에서 관리한다. 서버는 정수 가중치 구간에서 한 번만 추첨한다.
  * UI는 같은 칸 위치·연출 시간을 사용하고 실제 종목 판정/학습 모듈은 변경하지 않는다.
  */
-export const minigamePositions=[3,6,9];
 export const selectionTiming={spin:3800,reveal:1200};
 
 /**

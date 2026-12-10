@@ -659,3 +659,8 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 @media(prefers-reduced-motion:reduce){.arena-lanes .selected{transform:none}}
 /* 카메라가 꺼져 있을 때 빈 영상 사각형 대신 켜기 버튼과 권한 안내만 남긴다. */
 .group-camera .pose-preview:has(video[hidden]){display:none}
+
+/* 긴 코스의 WebGL 대체 화면. 서버와 동일한 열·행 수로 발판과 말을 정렬한다. */
+.track{grid-template:repeat(var(--rows,3),1fr)/repeat(var(--columns,6),1fr);aspect-ratio:var(--columns,6) / var(--rows,3);min-height:360px}
+.track .pawn{left:calc(var(--x)*100%/var(--columns,6));top:calc(var(--y)*100%/var(--rows,3));width:calc(100%/var(--columns,6));height:calc(100%/var(--rows,3))}
+.shop-items{max-height:360px;overflow:auto;overscroll-behavior:contain}

@@ -3,11 +3,11 @@
  * 서버 API로 받은 방 상태를 화면에 반영하고, 카메라와 주사위 연출은 각 브라우저에서 처리한다.
  * 금화 지갑·상점 선택·왕관 교환은 서버 응답으로 갱신한다. 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
  */
-import {minigamePositions} from '/minigames/selection.js';
+
 import {mountRoulette} from '/minigames/roulette.js';
-import {crownPrice,finishGold,shopPosition,items} from '/economy.js';
+import {crownPrice,finishGold,items} from '/economy.js';
 import { roundOptions, rollTiming, movementStart, rollDuration } from '/series.js';
-import { arenas } from '/arenas.js';
+import { arenas, courseFor } from '/arenas.js';
 import { champions, characters, portraitUrl, maxPlayers } from '/characters.js';
 import { games, getGameGuide } from '/minigames/registry.js';
 import { mountControlGuide } from '/control-guide.js';
@@ -251,7 +251,7 @@ function syncDiceInput(force=false) {
   const frame=document.createElement('iframe');
   frame.title='1인칭 주사위 입력';
   frame.allow='camera';
-  const query=new URLSearchParams({map:room.map,avatar:self.avatar,position:String(self.position),minigames:String(room.groupPractice)});
+  const query=new URLSearchParams({map:room.map,avatar:self.avatar,position:String(self.position),players:String(room.players.length),minigames:String(room.groupPractice)});
   frame.src='/dice-input?'+query;
   diceDialog.append(frame);
   diceDialog.showModal();
@@ -300,7 +300,7 @@ function resetPresentation() {
  * @returns {string} 주사위 결과 또는 라운드 시작 안내 HTML.
  */
 function rollText(roll) {
-  return roll ? `${escape(roll.name)} · <b>${roll.total ?? roll.value}</b>칸${roll.bonus ? ` (${roll.value} + ${roll.bonus})` : ''}` : `결승까지 ${arenas[room.map].route.length - 1}칸`;
+  return roll ? `${roll.gold?`금화 +${roll.gold} · `:''}${escape(roll.name)} · <b>${roll.total ?? roll.value}</b>칸${roll.bonus ? ` (${roll.value} + ${roll.bonus})` : ''}` : `결승까지 ${courseFor(room).route.length - 1}칸`;
 }
 /**
  * 눈금 공개와 화면 전환을 보드 연출 시간에 맞춘다. 연출 중에는 다음 주사위 입력이 잠긴다.
@@ -482,7 +482,7 @@ function syncBoardScene(animated) {
   }
   if (!container || !board3d || webglUnavailable) return;
   try {
-    boardScene ??= board3d.createBoardScene(room.map,profile.name,room.groupPractice);
+    boardScene ??= board3d.createBoardScene(room.map,profile.name,room.groupPractice,courseFor(room));
     boardScene.attach(container);
     boardScene.update(room,animated);
   } catch {
@@ -502,16 +502,16 @@ import('/board3d.js').then(module => {
  * @returns {string} 보드 화면 HTML.
  */
 function board() {
-  const route = arenas[room.map].route;
+  const route = courseFor(room).route;
   const roll = room.roll;
   const tossing = presentation && !presentation.revealed;
   displayedRoll = roll?.serial ?? 0;
   const current = room.players[room.turn];
-  const title = room.phase==='roulette'&&!presentation ? '미니게임!' : presentation ? escape(roll.name) + '님의 주사위'
+  const title = room.phase==='shop'&&!presentation ? '까마귀 상점' : room.phase==='roulette'&&!presentation ? '미니게임!' : presentation ? escape(roll.name) + '님의 주사위'
     : current.name === profile.name ? '내 차례' : escape(current.name) + '님 차례';
   const tiles = route.map(([x,y],i) => {
     const finish = i === route.length-1;
-    return `<div class="tile ${finish ? 'finish' : minigamePositions.includes(i)&&room.groupPractice ? 'minigame-tile' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : i===shopPosition ? '상점' : minigamePositions.includes(i)&&room.groupPractice ? '게임' : i+1}</span></div>`;
+    return `<div class="tile ${finish ? 'finish' : courseFor(room).minigames.includes(i)&&room.groupPractice ? 'minigame-tile' : ''}" style="grid-column:${x+1};grid-row:${y+1}"><span>${i === 0 ? '출발' : finish ? '결승' : courseFor(room).shops.includes(i) ? '상점' : courseFor(room).minigames.includes(i)&&room.groupPractice ? '게임' : i+1}</span></div>`;
   });
   const pawns = room.players.map((player,i) => {
     const [x,y] = route[player.position];
@@ -523,9 +523,9 @@ function board() {
     return `<li><span>${portrait(player.avatar)} <b>${escape(player.name)}</b></span><small>${place}<br><span class="gold-icon" aria-label="금화"></span> ${player.gold} · 👑 ${player.crowns}</small></li>`;
   });
   return `<main class="room">
-    <div class="room-heading game-heading"><div><p class="crumb">${arenas[room.map].name} · ${room.round}/${room.roundCount}판</p><h1>${title}</h1></div></div>
+    <div class="room-heading game-heading"><div><p class="crumb">${arenas[room.map].name} · ${room.round}/${room.roundCount}판 · 결승 ${courseFor(room).finish}칸 · ${room.groupPractice?'약 20분':'보드만 플레이'}</p><h1>${title}</h1></div></div>
     <div class="dashboard-grid game-grid"><section class="board ${room.map}" data-board-scene aria-label="${arenas[room.map].name} 보드">
-      <div class="track">${tiles.join('')}${pawns.join('')}</div></section>
+      <div class="track" style="--columns:10;--rows:${Math.max(...route.map(p=>p[1]))+1}">${tiles.join('')}${pawns.join('')}</div></section>
     <aside class="panel dice-panel" aria-label="주사위와 참가자">
       ${room.phase==='shop'&&!presentation?economyPanel():''}<div class="roll-controls">
         <div data-roll-face class="${tossing ? 'rolling' : ''}" style="--toss:${rollTiming.toss}ms">${die(tossing ? 5 : roll?.value ?? 1)}</div>
@@ -547,8 +547,8 @@ function economyPanel(){
   const walletMarkup=`<section class="wallet-panel"><h3>내 주머니 <span><span class="gold-icon" aria-label="금화"></span> ${self.gold} · 👑 ${self.crowns}</span></h3>
     <p class="muted">${self.nextItem?`${items.find(i=>i.id===self.nextItem).name} 준비됨`:'아이템은 내 차례에 주사위를 들기 전에 써요.'}</p>
     ${reward!==undefined?`<p class="reward-note">이번 미니게임 +${reward} 금화</p>`:''}<div class="inventory">${inventory.length?inventory.map(item=>`<button data-action="useitem" data-value="${item.id}" title="${item.description}" ${canUse?'':'disabled'}>${item.name}</button>`).join(''):'<span class="muted">아이템이 없어요 · 최대 3개</span>'}</div></section>`;
-  const shopMarkup=`${room.phase==='shop' && !presentation ? `<section class="shop-panel" aria-label="까마귀 상점"><h2>까마귀 상점</h2><p>${shop.name===profile.name?'잠깐 들렀다 갈까요?':escape(shop.name)+'님이 상점을 보는 중이에요.'}</p><p class="muted">남은 이동 ${shop.to-shopPosition}칸 · 내 금화 <span class="gold-icon" aria-label="금화"></span> ${self.gold}</p>
-      ${shop.name===profile.name?shop.entered?`<div class="shop-items">${items.map(item=>`<button data-action="shopbuy" data-value="${item.id}" ${shop.purchased||self.gold<item.price||self.inventory.length>=3?'disabled':''}><strong>${item.name}<b><span class="gold-icon" aria-label="금화"></span> ${item.price}</b></strong><small>${item.description}</small></button>`).join('')}</div><p class="muted">${shop.purchased?'구매 완료! 다음 차례부터 쓸 수 있어요.':'한 번 들를 때 하나를 살 수 있어요.'}</p><button class="primary" data-action="shopcontinue">${shop.to===shopPosition?'차례 마치기':'남은 길 이동하기'}</button>`:`<div class="economy-actions"><button class="primary" data-action="shopenter">상점 들르기</button><button data-action="shopcontinue">그냥 지나가기</button></div>`:''}<small class="asset-credit"><a href="https://blendswap.com/blend/31727" target="_blank" rel="noopener noreferrer">Crow_rig · RazielNozac · CC-BY</a></small></section>`:''}`;
+  const shopMarkup=`${room.phase==='shop' && !presentation ? `<section class="shop-panel" aria-label="까마귀 상점"><h2>까마귀 상점</h2><p>${shop.name===profile.name?'잠깐 들렀다 갈까요?':escape(shop.name)+'님이 상점을 보는 중이에요.'}</p><p class="muted">남은 이동 ${shop.to-shop.position}칸 · 내 금화 <span class="gold-icon" aria-label="금화"></span> ${self.gold}</p>
+      ${shop.name===profile.name?shop.entered?`<p class="muted">상품 ${items.length}종 · 아래로 내려 더 보기</p><div class="shop-items">${items.map(item=>`<button data-action="shopbuy" data-value="${item.id}" ${shop.purchased||self.gold<item.price||self.inventory.length>=3?'disabled':''}><strong>${item.name}<b><span class="gold-icon" aria-label="금화"></span> ${item.price}</b></strong><small>${item.description}</small></button>`).join('')}</div><p class="muted">${shop.purchased?'구매 완료! 다음 차례부터 쓸 수 있어요.':'한 번 들를 때 하나를 살 수 있어요.'}</p><button class="primary" data-action="shopcontinue">${shop.to===shop.position?'차례 마치기':'남은 길 이동하기'}</button>`:`<div class="economy-actions"><button class="primary" data-action="shopenter">상점 들르기</button><button data-action="shopcontinue">그냥 지나가기</button></div>`:''}<small class="asset-credit"><a href="https://blendswap.com/blend/31727" target="_blank" rel="noopener noreferrer">Crow_rig · RazielNozac · CC-BY</a></small></section>`:''}`;
   return shopMarkup+walletMarkup;
 }
 /**
@@ -845,7 +845,7 @@ function renderScreen() {
   syncDiceInput();
   if (!animated || app.querySelector('.has-3d')) return;
   const pawn = [...app.querySelectorAll('.pawn')].find(element => element.dataset.player === animated.name);
-  const route = arenas[room.map].route;
+  const route = courseFor(room).route;
   const [endX,endY] = route[animated.to];
   const frames = route.slice(animated.from, animated.to + 1).map(([x,y], index) => ({
     transform:`translate(${(x-endX)*100}%, ${(y-endY)*100}%) translateY(${index % 2 && index < animated.to-animated.from ? -12 : 0}px)`

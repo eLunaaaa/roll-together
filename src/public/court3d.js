@@ -6,9 +6,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {createShop} from './shop3d.js';
-import {minigamePositions} from './minigames/selection.js';
-import {shopPosition} from './economy.js';
-import { arenas } from './arenas.js';
+import { courseFor } from './arenas.js';
 
 const fields = {
   island:{
@@ -44,14 +42,15 @@ export const arenaPoint = ([x,z]) => new T.Vector3((x-2.5)*1.60,.30,(z-1)*1.66);
 /**
  * 명패의 텍스트를 공유 텍스처로 만들고 장면에 배치한다.
  * @param {import("three").Scene} scene 명패를 추가할 장면.
- * @param {{text:string,x:number,y:number,z:number,width:number,height:number}[]} labels 텍스트, 세계 좌표와 평면 크기. 최대 16개.
+ * @param {{text:string,x:number,y:number,z:number,width:number,height:number}[]} labels 텍스트, 세계 좌표와 평면 크기. 경로 길이에 따라 텍스처 행 수를 늘린다.
  * @param {boolean} faceUp 바닥에 눕혀 그릴지 여부. false면 정면을 향한다.
  */
 export function addLabels(scene, labels, faceUp) {
   const cell = 128;
   const columns = 4;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = columns * cell;
+  const rows=Math.max(1,Math.ceil(labels.length/columns));
+  canvas.width=columns*cell;canvas.height=rows*cell;
   const ctx = canvas.getContext('2d');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -69,7 +68,7 @@ export function addLabels(scene, labels, faceUp) {
     ctx.fillText(text,cx,cy+3);
     const geometry = new T.PlaneGeometry(width,height);
     const uv = geometry.attributes.uv;
-    for (let j=0;j<uv.count;j++) uv.setXY(j,(column+uv.getX(j))/columns,1-(row+1-uv.getY(j))/columns);
+    for (let j=0;j<uv.count;j++) uv.setXY(j,(column+uv.getX(j))/columns,1-(row+1-uv.getY(j))/rows);
     if (faceUp) geometry.rotateX(-Math.PI/2);
     return geometry.translate(x,y,z);
   });
@@ -85,21 +84,25 @@ export function addLabels(scene, labels, faceUp) {
  * 진행 경로와 장식에 사용할 모델 이름, 위치와 폭을 만든다.
  * @param {object} field 잔디 또는 눈 경기장의 텍스처 지형과 소품.
  * @param {T.Vector3[]} points 서버 경로의 3D 좌표.
+ * @param {number[]} shopIndices 상점 칸 인덱스.
  * @returns {{name:string,x:number,z:number,y:number,width:number,height?:number,depth?:number,angle:number}[]} 배치할 요소.
  */
-function layout(field,points) {
+function layout(field,points,shopIndices) {
   const pieces = [];
-  for (let column=0; column<5; column++) {
-    for (let row=0; row<3; row++) {
-      pieces.push({name:field.terrain,x:(column-2)*2.12,z:(row-1)*2.12,y:-.78,
-        width:2.12,height:.84,depth:2.12,angle:0});
+  // 경로 전체 바깥까지 지형을 깐다. 종전 5×3 고정 지형 때문에 긴 경로가 공중에 뜨는 것을 방지한다.
+  const xs=points.map(p=>p.x),zs=points.map(p=>p.z);
+  for(let x=Math.min(...xs)-1;x<=Math.max(...xs)+1;x+=2.12){
+    for(let z=Math.min(...zs)-2;z<=Math.max(...zs)+2;z+=2.12){
+      pieces.push({name:field.terrain,x,z,y:-.78,width:2.12,height:.84,depth:2.12,angle:0});
     }
   }
-  // 상점 중심에서 가까운 소품을 빼 천막·NPC와 나무가 겹치지 않게 한다.
-  const shop=points[shopPosition];
-  const shopZ=shop.z+(shop.z>0?1.48:-1.48);
-  for (const [name,x,z,width] of field.props) {
-    if(Math.hypot(x-shop.x,z-shopZ)>1.9)pieces.push({name,x,z,y:.06,width,angle:0});
+  // 길 양쪽의 장식은 발판과 상점의 보행 영역을 비워 둔다.
+  for(let i=0;i<points.length;i+=7){
+    const point=points[i];
+    const [name,,,width]=field.props[Math.floor(i/7)%field.props.length];
+    const x=point.x+(point.x<3?-2:2),z=point.z;
+    if(points.every(p=>Math.hypot(p.x-x,p.z-z)>1.2)&&shopIndices.every(j=>Math.hypot(points[j].x-x,points[j].z-z)>2.5))
+      pieces.push({name,x,z,y:.06,width,angle:0});
   }
   points.forEach((point,index) => {
     if (index>0) {
@@ -159,12 +162,22 @@ function releaseAssets(roots) {
  * @param {T.Scene} scene 연결할 장면.
  * @param {string} id arenas에 등록된 경기장 ID.
  * @param {boolean} [minigames=true] 미니게임 칸 표시 여부.
+ * @param {object} [course] 서버와 공유하는 경로·상점·미니게임 배치.
  * @returns {{points:T.Vector3[],ready:Promise<boolean>,update:Function,dispose:Function}} 보드 좌표, NPC 프레임 갱신과 자원 수명.
  */
-export function buildArena(scene,id,minigames=true) {
-  const points = arenas[id].route.map(arenaPoint);
-  const pieces = layout(fields[id],points);
-  const shop=createShop(scene,points[shopPosition],id);
+export function buildArena(scene,id,minigames=true,course=courseFor({players:Array(4)})) {
+  const points = course.route.map(arenaPoint);
+  const pieces = layout(fields[id],points,course.shops);
+  // 네 방향 후보 중 다른 발판에서 가장 먼 곳에 상점을 둔다. 모서리에서도 길을 막지 않는다.
+  const shopAngles=new Map(course.shops.map(index=>{
+    const point=points[index];
+    const candidates=[0,Math.PI/2,Math.PI,-Math.PI/2].map(angle=>{
+      const x=point.x-Math.sin(angle)*1.9,z=point.z-Math.cos(angle)*1.9;
+      return {angle,clearance:Math.min(...points.filter((_,i)=>i!==index).map(p=>Math.hypot(p.x-x,p.z-z)))};
+    }).sort((a,b)=>b.clearance-a.clearance);
+    return [index,candidates[0].angle];
+  }));
+  const shops=course.shops.map(index=>createShop(scene,points[index],id,shopAngles.get(index)));
   const root = new T.Group();
   const temporary = new T.Group();
   scene.add(root,temporary);
@@ -177,8 +190,8 @@ export function buildArena(scene,id,minigames=true) {
     temporary.add(tile);
   }
   addLabels(scene,points.map((point,index) => ({
-    text:index===0?'출발':index===points.length-1?'결승':index===shopPosition?'상점':minigames&&minigamePositions.includes(index)?'게임':String(index+1),
-    color:minigames&&minigamePositions.includes(index)?'#dccbff':undefined,
+    text:index===0?'출발':index===points.length-1?'결승':course.shops.includes(index)?'상점':minigames&&course.minigames.includes(index)?'게임':String(index+1),
+    color:minigames&&course.minigames.includes(index)?'#dccbff':undefined,
     x:point.x,y:.307,z:point.z+.34,width:.57,height:.57,
   })),true);
 
@@ -201,11 +214,13 @@ export function buildArena(scene,id,minigames=true) {
     return true;
   });
   return {
-    points,ready,update:shop.update,
+    points,ready,shopAngles,
+    /** 모든 상점 NPC의 대기 모션을 프레임 시간으로 갱신한다. */
+    update(time){shops.forEach(shop=>shop.update(time));},
     /** 화면이 바뀌는 경우 현재와 뒤늦게 도착하는 에셋을 해제한다. */
     dispose() {
       disposed=true;
-      shop.dispose();
+      shops.forEach(shop=>shop.dispose());
       root.removeFromParent();
       if (temporary.parent) {
         temporary.removeFromParent();

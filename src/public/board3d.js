@@ -129,9 +129,10 @@ export function makeDie(scene) {
  * @param {string} map 경기장 ID.
  * @param {boolean} [minigames=true] 미니게임 칸 표시 여부.
  * @param {string} viewer 이 화면을 보는 플레이어 이름.
+ * @param {object} course 참가 인원별 경로·상점 배치.
  * @returns {{attach:Function,update:Function,dispose:Function}} 캔버스 연결, 상태 반영, 자원 해제 API.
  */
-export function createBoardScene(map, viewer, minigames=true) {
+export function createBoardScene(map, viewer, minigames=true, course) {
   const meadow = map === 'meadow';
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false});
   const canvas = renderer.domElement;
@@ -161,7 +162,7 @@ export function createBoardScene(map, viewer, minigames=true) {
   const sun = new T.DirectionalLight(0xfff3d5,2);
   sun.position.set(-4,8,5);
   scene.add(sun);
-  const arena = buildArena(scene,map,minigames);
+  const arena = buildArena(scene,map,minigames,course);
   const {points} = arena;
   const die = makeDie(scene);
   die.model.visible = false;
@@ -230,11 +231,15 @@ export function createBoardScene(map, viewer, minigames=true) {
     if (focus) {
       const target = projected.copy(focus.position);
       target.y = .5;
+      if(state.phase==='shop'&&(!following||elapsed>=walkingEnd)){
+        const angle=arena.shopAngles.get(state.shop.position)??0;
+        target.x-=Math.sin(angle)*.8;target.z-=Math.cos(angle)*.8;target.y=.8;
+      }
       // 시점은 높이를 고정해 캐릭터의 걸음에 맞춰 흔들리지 않게 한다.
       const blend = lastFrame == null || reduceMotion.matches ? 1 : 1-Math.exp(-Math.min(time-lastFrame,100)/165);
       cameraTarget.lerp(target,blend);
-      // 남쪽에 놓인 눈꽃 상점에서는 앞쪽으로 돌아 NPC 얼굴과 선택 장면을 보여준다.
-      const desiredAngle=meadow && state.phase==='shop' && (!following || elapsed>=walkingEnd)?Math.PI:0;
+      // 현재 상점의 실제 방향으로 돌아 NPC 얼굴과 선택 장면을 보여준다.
+      const desiredAngle=state.phase==='shop' && (!following || elapsed>=walkingEnd)?arena.shopAngles.get(state.shop.position)??0:0;
       shopAngle+=(desiredAngle-shopAngle)*blend;
       orbitOffset.copy(cameraOffset).applyAxisAngle(orbitAxis,shopAngle);
       camera.position.copy(cameraTarget).add(orbitOffset);
