@@ -397,7 +397,7 @@ selectionDialog.addEventListener('click', event => {
   });
 });
 /**
- * 방 명단·초대·카메라 패널의 내용을 만든다. 설정 편집 중에도 이 영역은 서버 상태를 따라간다.
+ * 방 명단·초대·카메라 패널의 내용을 만든다. 봇 선택에는 난이도 이름만 표시한다. 설정 편집 중에도 이 영역은 서버 상태를 따라간다.
  * @returns {string} 대기실 참가자 패널 안에 표시할 HTML.
  */
 function lobbyPlayers() {
@@ -410,7 +410,7 @@ function lobbyPlayers() {
           `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot" aria-hidden="true">?</i>'}<span><b>${escape(player.name)}</b>${player.bot?`<small>봇 · ${botProfiles[player.difficulty].name}</small>`:player.name === room.host ? '<small>방장</small>' : ''}</span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기 중'}</strong>${player.bot&&room.host===profile.name?`<button data-action="removebot" data-value="${escape(player.name)}" aria-label="${escape(player.name)} 삭제">삭제</button>`:''}</li>`
         ).join('')}</ul>
         <p class="muted">${room.players.length < 2 ? '2명부터 시작할 수 있어요.' : '모두 준비하면 시작해요.'}</p>
-        ${room.host===profile.name?`<section class="bot-settings"><label>봇 난이도<select id="bot-difficulty">${Object.entries(botProfiles).map(([id,p])=>`<option value="${id}" ${id==='normal'?'selected':''}>${p.name} · 행동 성공 ${Math.round(p.accuracy*100)}% · 반응 ${p.reaction[0]}~${p.reaction[1]}ms</option>`).join('')}</select></label><button data-action="addbot" ${room.players.length>=room.limit?'disabled':''}>봇 추가</button><p class="muted">빈자리에 한 명씩 추가해요. 최대 8명(사람 포함). 봇 수치는 모의 행동 설정이며 실제 동작 인식 정확도가 아니에요.</p></section>`:''}
+        ${room.host===profile.name?`<section class="bot-settings"><label>봇 난이도<select id="bot-difficulty">${Object.entries(botProfiles).map(([id,p])=>`<option value="${id}" ${id==='normal'?'selected':''}>${p.name}</option>`).join('')}</select></label><button data-action="addbot" ${room.players.length>=room.limit?'disabled':''}>봇 추가</button><p class="muted">빈자리에 한 명씩 추가해요. 사람과 봇을 합해 최대 8명까지 참가할 수 있어요.</p></section>`:''}
         <button data-action="practice">미니게임 연습</button>
         ${cameraPanel()}
         ${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.map(name =>
