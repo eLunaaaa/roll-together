@@ -1,0 +1,270 @@
+{
+  "seed": 20261211,
+  "kind": "simulated bot records, not webcam recognition",
+  "rows": [
+    {
+      "difficulty": "easy",
+      "game": "flag-call",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 5,
+      "goal": 5,
+      "completeMeanMs": 15453.763
+    },
+    {
+      "difficulty": "easy",
+      "game": "crystal-mine",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 0,
+      "meanScore": 3.905,
+      "goal": 8,
+      "completeMeanMs": null
+    },
+    {
+      "difficulty": "easy",
+      "game": "quick-catch",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 0.027,
+      "meanScore": 0.652,
+      "goal": 3,
+      "completeMeanMs": 34492.11111111111
+    },
+    {
+      "difficulty": "easy",
+      "game": "pose-photo",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 0.997,
+      "meanScore": 2.997,
+      "goal": 3,
+      "completeMeanMs": 18029.04413239719
+    },
+    {
+      "difficulty": "easy",
+      "game": "tilt-putt",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 0.998,
+      "meanScore": 2.998,
+      "goal": 3,
+      "completeMeanMs": 16585.259519038074
+    },
+    {
+      "difficulty": "easy",
+      "game": "meteor-run",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 0,
+      "meanScore": 4.752,
+      "goal": 20,
+      "completeMeanMs": null
+    },
+    {
+      "difficulty": "easy",
+      "game": "rhythm-chop",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 0.975,
+      "meanScore": 9.961,
+      "goal": 10,
+      "completeMeanMs": 30833.65846153846
+    },
+    {
+      "difficulty": "easy",
+      "game": "balance-stack",
+      "accuracySetting": 0.6,
+      "reactionMeanMs": 1174.5632,
+      "trials": 1000,
+      "completionRate": 0.011,
+      "meanScore": 4.036,
+      "goal": 10,
+      "completeMeanMs": 36756.36363636364
+    },
+    {
+      "difficulty": "normal",
+      "game": "flag-call",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 5,
+      "goal": 5,
+      "completeMeanMs": 8478.633
+    },
+    {
+      "difficulty": "normal",
+      "game": "crystal-mine",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 0.02,
+      "meanScore": 6.374,
+      "goal": 8,
+      "completeMeanMs": 29776.8
+    },
+    {
+      "difficulty": "normal",
+      "game": "quick-catch",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 3,
+      "goal": 3,
+      "completeMeanMs": 10785.217
+    },
+    {
+      "difficulty": "normal",
+      "game": "pose-photo",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 3,
+      "goal": 3,
+      "completeMeanMs": 11474.69
+    },
+    {
+      "difficulty": "normal",
+      "game": "tilt-putt",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 3,
+      "goal": 3,
+      "completeMeanMs": 10786.656
+    },
+    {
+      "difficulty": "normal",
+      "game": "meteor-run",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 0.027,
+      "meanScore": 9.731,
+      "goal": 20,
+      "completeMeanMs": 36902.851851851854
+    },
+    {
+      "difficulty": "normal",
+      "game": "rhythm-chop",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 10,
+      "goal": 10,
+      "completeMeanMs": 16716.655
+    },
+    {
+      "difficulty": "normal",
+      "game": "balance-stack",
+      "accuracySetting": 0.8,
+      "reactionMeanMs": 651.2723,
+      "trials": 1000,
+      "completionRate": 0.259,
+      "meanScore": 7.174,
+      "goal": 10,
+      "completeMeanMs": 32066.49420849421
+    },
+    {
+      "difficulty": "hard",
+      "game": "flag-call",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 5,
+      "goal": 5,
+      "completeMeanMs": 5330.082
+    },
+    {
+      "difficulty": "hard",
+      "game": "crystal-mine",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 8,
+      "goal": 8,
+      "completeMeanMs": 8909.663
+    },
+    {
+      "difficulty": "hard",
+      "game": "quick-catch",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 3,
+      "goal": 3,
+      "completeMeanMs": 7961.682
+    },
+    {
+      "difficulty": "hard",
+      "game": "pose-photo",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 3,
+      "goal": 3,
+      "completeMeanMs": 8631.948
+    },
+    {
+      "difficulty": "hard",
+      "game": "tilt-putt",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 3,
+      "goal": 3,
+      "completeMeanMs": 7989.336
+    },
+    {
+      "difficulty": "hard",
+      "game": "meteor-run",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 0.59,
+      "meanScore": 18.039,
+      "goal": 20,
+      "completeMeanMs": 30425.303389830508
+    },
+    {
+      "difficulty": "hard",
+      "game": "rhythm-chop",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 1,
+      "meanScore": 10,
+      "goal": 10,
+      "completeMeanMs": 10650.486
+    },
+    {
+      "difficulty": "hard",
+      "game": "balance-stack",
+      "accuracySetting": 0.95,
+      "reactionMeanMs": 316.9615,
+      "trials": 1000,
+      "completionRate": 0.855,
+      "meanScore": 9.693,
+      "goal": 10,
+      "completeMeanMs": 26630.433918128656
+    }
+  ]
+}

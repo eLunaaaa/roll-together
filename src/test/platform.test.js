@@ -534,3 +534,35 @@ test('행운 칸에서 두 참가자의 룰렛·주사위 베팅을 정산하고
     await api(actor,path+'/gamblecontinue',token,409);
   }
 });
+
+test('방장만 봇을 추가/삭제하며 사람 1명과 봇이 준비 후 실제 턴을 진행한다',{timeout:15000},async context=>{
+  const data=await mkdtemp(join(tmpdir(),'roll-bots-')),server=await startServer(data,true);
+  context.after(async()=>{await server.stop();await rm(data,{recursive:true,force:true});});
+  const users=[{name:'botHost',cookie:''},{name:'botGuest',cookie:''}];
+  /** 쿠키를 유지하며 봇 설정의 HTTP 상태와 서버 스냅샷을 확인한다. */
+  async function api(user,path,body,status=200){
+    const response=await fetch(`http://127.0.0.1:${server.port}/api/${path}`,{method:body?'POST':'GET',headers:{cookie:user.cookie,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    assert.equal(response.status,status,path);if(response.headers.get('set-cookie'))user.cookie=response.headers.get('set-cookie').split(';')[0];return response.json();
+  }
+  for(const u of users)await api(u,'auth',{name:u.name,password:'test-password',mode:'signup'});
+  let room=await api(users[0],'rooms',{});const path='rooms/'+room.code;
+  await api(users[0],path+'/options',{map:'island',limit:8,roundCount:1,groupPractice:false});
+  await api(users[1],path+'/join',{});
+  await api(users[1],path+'/addbot',{difficulty:'easy'},403);
+  await api(users[0],path+'/addbot',{difficulty:'unknown'},400);
+  for(let i=0;i<6;i++)room=await api(users[0],path+'/addbot',{difficulty:['easy','normal','hard'][i%3]});
+  assert.equal(room.players.length,8);assert.equal(new Set(room.players.filter(p=>p.bot).map(p=>p.avatar)).size,6);
+  await api(users[0],path+'/addbot',{difficulty:'normal'},400);
+  await api(users[0],path+'/removebot',{target:users[1].name},400);
+  for(const bot of room.players.filter(p=>p.bot).slice(1))room=await api(users[0],path+'/removebot',{target:bot.name});
+  await api(users[1],path+'/leave',{});
+  room=await api(users[0],path+'/avatar',{avatar:'random',ready:true});assert.equal(room.phase,'practice');
+  await api(users[0],path+'/addbot',{difficulty:'easy'},409);
+  await new Promise(r=>setTimeout(r,1500));room=await api(users[0],path);assert.equal(room.phase,'practice');assert.equal(room.minigame.members.find(p=>p.name!==users[0].name).ready,true);
+  room=await api(users[0],path+'/miniready',{round:1,serial:0,ready:true});assert.equal(room.phase,'game');
+  room=await api(users[0],path+'/roll',{round:1,serial:0});
+  const serial=room.roll.serial;
+  const end=Date.now()+8000;
+  while(Date.now()<end){await new Promise(r=>setTimeout(r,200));room=await api(users[0],path);if(room.roll.serial>serial)break;}
+  assert.ok(room.roll.serial>serial);assert.ok(room.players.find(p=>p.name===room.roll.name).bot);assert.equal(room.turn,0);
+});

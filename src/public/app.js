@@ -5,6 +5,7 @@
  */
 
 import {mountRoulette} from '/minigames/roulette.js';
+import {botProfiles} from '/bot-profiles.js';
 import {maxBet,gambleDuration} from '/gambling.js';
 import {crownPrice,finishGold,items} from '/economy.js';
 import { roundOptions, rollTiming, movementStart, rollDuration } from '/series.js';
@@ -406,9 +407,10 @@ function lobbyPlayers() {
   const readyCount = room.players.filter(player => player.ready).length;
   return `<div class="invite-heading"><h2>참가자</h2><span>${readyCount}/${room.players.length}명 준비</span></div>
         <ul class="people">${room.players.map(player =>
-          `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot" aria-hidden="true">?</i>'}<span><b>${escape(player.name)}</b>${player.name === room.host ? '<small>방장</small>' : ''}</span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기 중'}</strong></li>`
+          `<li><span class="member-name">${player.avatar ? portrait(player.avatar) : '<i class="empty-slot" aria-hidden="true">?</i>'}<span><b>${escape(player.name)}</b>${player.bot?`<small>봇 · ${botProfiles[player.difficulty].name}</small>`:player.name === room.host ? '<small>방장</small>' : ''}</span></span><strong class="ready-state ${player.ready ? 'is-ready' : ''}">${player.ready ? '준비 완료' : '대기 중'}</strong>${player.bot&&room.host===profile.name?`<button data-action="removebot" data-value="${escape(player.name)}" aria-label="${escape(player.name)} 삭제">삭제</button>`:''}</li>`
         ).join('')}</ul>
         <p class="muted">${room.players.length < 2 ? '2명부터 시작할 수 있어요.' : '모두 준비하면 시작해요.'}</p>
+        ${room.host===profile.name?`<section class="bot-settings"><label>봇 난이도<select id="bot-difficulty">${Object.entries(botProfiles).map(([id,p])=>`<option value="${id}" ${id==='normal'?'selected':''}>${p.name} · 행동 성공 ${Math.round(p.accuracy*100)}% · 반응 ${p.reaction[0]}~${p.reaction[1]}ms</option>`).join('')}</select></label><button data-action="addbot" ${room.players.length>=room.limit?'disabled':''}>봇 추가</button><p class="muted">빈자리에 한 명씩 추가해요. 최대 8명(사람 포함). 봇 수치는 모의 행동 설정이며 실제 동작 인식 정확도가 아니에요.</p></section>`:''}
         <button data-action="practice">미니게임 연습</button>
         ${cameraPanel()}
         ${friends.length ? `<h3>친구 초대</h3><ul class="people">${friends.map(name =>
@@ -450,7 +452,7 @@ function lobby() {
           </div></div>
         </div>
         <label class="toggle"><input type="checkbox" name="groupPractice" value="on" ${room.groupPractice ? 'checked' : ''}>미니게임 칸 사용</label>
-        <p class="muted">4·7·10번 칸에 도착하면 전원이 미니게임에 참가해요. 최근 게임은 덜 나오도록 무작위로 골라요.</p>
+        <p class="muted">보라색 게임 칸에 도착하면 전원이 미니게임에 참가해요. 최근 게임은 덜 나오도록 무작위로 골라요.</p>
         <label class="toggle"><input type="checkbox" name="party" value="on" ${room.party ? 'checked' : ''}>파티 미션</label>
         <button class="primary">캐릭터 고르기</button>
       </form>` : `
@@ -1012,6 +1014,15 @@ app.addEventListener('click', event => {
         room=await act(action,{round:room.round,revision:self.walletRevision,count:Number(value)});
         break;
       }
+      case 'addbot': {
+        const difficulty=app.querySelector('#bot-difficulty').value;
+        const options=app.querySelector('#options');
+        // 설정 저장 버튼 전에도 화면에서 고른 정원을 적용해 보이는 한도와 실제 추가 한도가 같게 한다.
+        if(options){const fields=Object.fromEntries(new FormData(options));room=await act('options',{map:fields.map,limit:Number(fields.limit),roundCount:Number(fields.roundCount),party:fields.party==='on',groupPractice:fields.groupPractice==='on'});}
+        room=await act(action,{difficulty});break;
+      }
+      case 'removebot':
+        room=await act(action,{target:value});break;
       case 'gamblebet': {
         const form=app.querySelector('#gamble-form');
         const [mode,choice]=form.querySelector('[name=choice]').value.split(':');

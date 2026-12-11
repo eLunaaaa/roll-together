@@ -675,3 +675,7 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 @keyframes bet-reveal{from{visibility:hidden}to{visibility:visible}}
 @keyframes bet-toss{0%{transform:rotate(0) scale(.8);filter:blur(5px)}80%{filter:blur(3px)}100%{transform:rotate(1080deg) scale(1);filter:blur(0)}}
 @media(prefers-reduced-motion:reduce){.bet-wheel{animation:none;transform:rotate(var(--angle))}.bet-result,.bet-die{animation:none}}
+/* 방 설정의 봇 컨트롤. 사람과 같은 정원을 사용하고 난이도/모의 수치를 한곳에 표시한다. */
+.bot-settings{display:grid;gap:10px;padding:16px 0;border-top:1px solid #e1dce9}
+.bot-settings label{display:grid;gap:7px}.bot-settings select{width:100%;min-width:0;padding:10px;border:1px solid #d5cfdf;border-radius:10px;background:white;color:#282238;font:inherit;font-size:13px}
+.bot-settings .muted{font-size:12px;line-height:1.6}.people .member-name small{display:block;font-weight:500}

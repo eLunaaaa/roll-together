@@ -3,6 +3,8 @@
  * 계정·세션·친구는 SQLite 또는 PostgreSQL에 저장하고, 진행 중인 방은 프로세스 메모리에서 관리한다.
  * 방 API는 로그인 계정과 방 소속을 확인한 뒤 현재 단계, 판 번호, 차례에 따라 상태를 갱신한다.
  */
+import {tickBots} from './bots.js';
+import {botProfiles} from './public/bot-profiles.js';
 import {startMinigame,validReport,advanceMinigame} from './minigame-round.js';
 import {handleGamble} from './public/gambling.js';
 import {wallet,rankCrowns,crownPrice,finishGold,items,resolveRoll} from './public/economy.js';
@@ -86,7 +88,7 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
-for (const module of ['gambling', 'economy', 'shop3d', 'champion3d', 'arenas', 'court3d', 'kenney-throw', 'screen-transition', 'control-guide']) {
+for (const module of ['bot-profiles', 'gambling', 'economy', 'shop3d', 'champion3d', 'arenas', 'court3d', 'kenney-throw', 'screen-transition', 'control-guide']) {
   assets.set('/' + module + '.js', [module + '.js', 'text/javascript; charset=utf-8']);
 }
 for (const name of readdirSync(new URL('./public/minigames/',import.meta.url))) {
@@ -152,6 +154,40 @@ function finishMove(room,player){
       beginSelection(room,player.name,boardGames,randomInt,Date.now()+rollDuration(room.roll));
     }
   }
+}
+/** 서버 공통 굴림. 인간 API의 권한 검증 또는 봇 스케줄러의 현재 턴 확인 후 호출한다.
+ * @param {object} room 방. @param {object} player 현재 참가자. 위치·아이템·상점·다음 턴을 갱신한다.
+ */
+function rollPlayer(room,player){
+      const course=courseFor(room);
+      const effect=resolveRoll(player.nextItem,randomInt);
+      const usedItem=player.nextItem??null;
+      delete player.nextItem;
+      player.gold+=effect.gold;
+      if(effect.gold)player.walletRevision++;
+      const from = player.position;
+      player.position = Math.min(course.finish, from + effect.total);
+      room.roll = {name:player.name,...effect,item:usedItem,from,to:player.position,serial:(room.roll?.serial??0)+1};
+      const stop=course.shops.find(position=>position>from&&position<=player.position);
+      if(stop!==undefined){
+        room.shop={name:player.name,position:stop,round:room.round,serial:room.roll.serial,to:player.position,entered:false,purchased:false};
+        player.position=stop;room.roll.to=stop;room.phase='shop';
+      }else finishMove(room,player);
+}
+/** 상점 경유를 끝내고 기존 주사위의 남은 이동만 이어간다. @param {object} room 방. @param {object} player 방문자. */
+function continueShop(room,player){
+  const shop=room.shop,from=player.position;
+  player.position=shop.to;
+  room.roll={...room.roll,from,to:shop.to,serial:room.roll.serial+1,continuation:true};
+  delete room.shop;room.phase='game';finishMove(room,player);
+}
+/** 전원 준비 뒤 첫 연습은 보드로, 종목 연습은 카운트다운/대결 세션으로 전환한다.
+ * @param {object} room 방. @param {number} now 서버 Unix ms. 경기 시작과 마감 시각을 갱신한다.
+ */
+function startPractice(room,now){
+  if(room.minigame.kind==='intro'){room.phase='game';delete room.minigame;return;}
+  room.phase='minigame';startMinigame(room.minigame,now);
+  if(contestGames.includes(room.minigame.game))contests.set(room.minigame,createContest(room.minigame.game,room.minigame.members.map(p=>p.name),room.minigame.startedAt));
 }
 /**
  * 요청을 중단하고 HTTP 오류 응답에 쓸 메시지를 전달한다.
@@ -345,9 +381,9 @@ const server = createServer(async (req, res) => {
     if (action === 'leave') {
       if (room.phase === 'lobby') {
         room.players = room.players.filter(member => member !== player);
-        room.players.forEach(member => { member.ready = false; });
-        if (room.players.length === 0) rooms.delete(room.code);
-        else if (room.host === name) room.host = room.players[0].name;
+        room.players.forEach(member => { member.ready = !!member.bot; });
+        if (!room.players.some(p=>!p.bot)) rooms.delete(room.code);
+        else if (room.host === name) room.host = room.players.find(p=>!p.bot).name;
       }
       return json(res, {});
     }
@@ -364,10 +400,7 @@ const server = createServer(async (req, res) => {
         if(!shop.entered||shop.purchased||!item||player.gold<item.price||player.inventory.length>=3)fail('구매 조건을 확인해 주세요.',409);
         player.gold-=item.price;player.inventory.push(item.id);player.walletRevision++;shop.purchased=true;
       }else{
-        const from=player.position;
-        player.position=shop.to;
-        room.roll={...room.roll,from,to:shop.to,serial:room.roll.serial+1,continuation:true};
-        delete room.shop;room.phase='game';finishMove(room,player);
+        continueShop(room,player);
       }
     }else if(action==='useitem'){
       if(room.phase!=='game'||room.players[room.turn]!==player||input.round!==room.round||
@@ -404,13 +437,7 @@ const server = createServer(async (req, res) => {
         if (typeof input.ready !== 'boolean') fail('준비 상태를 확인해 주세요.');
         member.ready = input.ready;
         if (mini.members.every(entry => entry.ready)) {
-          // 첫 주사위 연습은 이동·점수를 만들지 않는다. 전원 동의한 순간 보드의 첫 턴을 연다.
-          room.phase = mini.kind === 'intro' ? 'game' : 'minigame';
-          if (mini.kind === 'intro') delete room.minigame;
-          else {
-            startMinigame(mini,Date.now());
-            if(contestGames.includes(mini.game))contests.set(mini,createContest(mini.game,mini.members.map(p=>p.name),mini.startedAt));
-          }
+          startPractice(room,Date.now());
         }
       } else {
         // 최초 결과만 보존한다. 서버 대결 점수는 클라이언트 제출로 바꿀 수 없다.
@@ -440,30 +467,31 @@ const server = createServer(async (req, res) => {
     } else if (action === 'roll') {
       // 차례와 직전 일련번호가 모두 맞아야 새 주사위를 계산한다. 중복 요청은 이전 일련번호를 보내므로 거절된다.
       if (room.phase !== 'game' || room.players[room.turn] !== player || (input.round ?? 1) !== room.round || input.serial !== (room.roll?.serial ?? 0)) fail('현재 주사위를 굴릴 수 없어요.', 409);
-      const course=courseFor(room);
-      const effect=resolveRoll(player.nextItem,randomInt);
-      const usedItem=player.nextItem??null;
-      delete player.nextItem;
-      player.gold+=effect.gold;
-      if(effect.gold)player.walletRevision++;
-      const from = player.position;
-      player.position = Math.min(course.finish, from + effect.total);
-      room.roll = {name,...effect,item:usedItem,from,to:player.position,serial:(room.roll?.serial??0)+1};
-      const stop=course.shops.find(position=>position>from&&position<=player.position);
-      if(stop!==undefined){
-        room.shop={name,position:stop,round:room.round,serial:room.roll.serial,to:player.position,entered:false,purchased:false};
-        player.position=stop;room.roll.to=stop;room.phase='shop';
-      }else finishMove(room,player);
+      rollPlayer(room,player);
     } else {
       if (room.phase !== 'lobby') fail('이미 게임이 시작됐어요.', 409);
-      if (action === 'options') {
+      if(action==='addbot'||action==='removebot'){
+        if(room.host!==name)fail('방장만 봇을 설정할 수 있어요.',403);
+        if(action==='addbot'){
+          if(!Object.hasOwn(botProfiles,input.difficulty)||room.players.length>=room.limit)fail('난이도 또는 빈자리를 확인해 주세요.');
+          const avatar=avatars.find(id=>!room.players.some(p=>p.avatar===id));
+          if(!avatar)fail('사용 가능한 캐릭터가 없어요.');
+          let index=1;while(room.players.some(p=>p.name===`봇 · ${index}`))index++;
+          room.players.push({name:`봇 · ${index}`,bot:true,difficulty:input.difficulty,avatar,ready:true,position:0});
+        }else{
+          const target=room.players.find(p=>p.name===input.target&&p.bot);
+          if(!target)fail('삭제할 봇을 확인해 주세요.');
+          room.players=room.players.filter(p=>p!==target);
+        }
+        room.players.forEach(p=>{p.ready=!!p.bot;});
+      }else if (action === 'options') {
         if (room.host !== name) fail('방장만 옵션을 바꿀 수 있어요.', 403);
         if (!maps.includes(input.map) || (!Number.isInteger(input.limit) || input.limit < 2 || input.limit > maxPlayers) || input.limit < room.players.length) fail('맵 또는 정원을 확인해 주세요.');
         if (input.groupPractice !== undefined && typeof input.groupPractice !== 'boolean') fail('단체 미니게임 옵션을 확인해 주세요.');
         const roundCount = input.roundCount ?? room.roundCount;
         if (!roundOptions.includes(roundCount)) fail('판수는 1~5판에서 골라 주세요.');
         Object.assign(room, {map:input.map, limit:input.limit, party:input.party === true, groupPractice:input.groupPractice ?? room.groupPractice, roundCount});
-        room.players.forEach(member => { member.ready = false; });
+        room.players.forEach(member => { member.ready = !!member.bot; });
       } else if (action === 'avatar') {
         const available = avatars.filter(avatar => !room.players.some(member => member !== player && member.avatar === avatar));
         const alternatives = available.filter(avatar => avatar !== player.avatar);
@@ -497,10 +525,24 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({error: error.status ? error.message : '서버에서 처리하지 못했어요.'}));
   }
 });
+// 브라우저 폴링 유무와 관계없이 서버가 봇을 진행한다. 실제 좌표/사람 입력은 생성하지 않는다.
+const botTimer=setInterval(()=>{
+  const now=Date.now();
+  for(const room of rooms.values()){
+    if(!room.players.some(p=>p.bot))continue;
+    advanceSelection(room,now);
+    tickBots(room,now,()=>randomInt(0,1000000)/1000000,{
+      roll:rollPlayer,continueShop,start:startPractice,contest:current=>contests.get(current.minigame),
+    });
+    advanceMinigame(room,contests.get(room.minigame),now);
+  }
+},100);
+botTimer.unref();
 server.listen(Number(process.env.PORT || 4173), process.env.HOST || '127.0.0.1', () => console.log('Roll Together · ' + JSON.stringify(server.address())));
 
 // 컨테이너나 로컬 서버를 종료할 때 새 요청을 받지 않고 진행 중인 응답 뒤 DB 연결을 닫는다.
 process.once('SIGTERM', () => {
+  clearInterval(botTimer);
   server.close(() => {
     Promise.resolve().then(() => db.close()).catch(error => {
       console.error('DB close failed:', error.code || error.name);
