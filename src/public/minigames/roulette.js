@@ -6,9 +6,10 @@
  * @param {HTMLElement} container 보드 위 자동 추첨 모달.
  * @param {object} draw 후보, 선택 ID, 서버 시작/종료/현재 시각(ms).
  * @param {number} playerCount 전원 참가 안내에 표시할 인원.
+ * @param {Function} cue 릴 이동과 당첨 시 호출할 효과음 함수.
  * @returns {{update:Function,dispose:Function}} 시각 동기화와 자원 해제 API.
  */
-export function mountRoulette(container,draw,playerCount){
+export function mountRoulette(container,draw,playerCount,cue=()=>{}){
   container.innerHTML=`<p class="crumb roulette-trigger"></p><h2 id="roulette-title">다 같이 미니게임!</h2>
     <section class="roulette-machine" aria-label="미니게임 추첨">
       <div class="roulette-lights" aria-hidden="true">● ● ● ● ● ● ● ● ●</div>
@@ -40,8 +41,10 @@ export function mountRoulette(container,draw,playerCount){
       }
       reel.style.transform=`translateY(${-96*(1+distance-step)}px)`;
     }
+    if(!reduce.matches && step!==lastStep && step%3===0 && progress<1)cue('tick');
     lastStep=step;lastReduced=reduce.matches;
     if(progress===1 && !revealed){
+      cue('selected');
       revealed=true;machine.classList.add('is-selected');
       status.textContent=draw.options[winner].title+'! 연습장으로 이동해요.';
     }

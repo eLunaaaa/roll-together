@@ -1,9 +1,10 @@
 /**
- * Roll Together 브라우저 진입점. 계정, 대기실, 보드, 단체 미니게임과 순위 화면을 관리한다.
+ * Roll Together 브라우저 진입점. 헤더의 소리 버튼은 공용 음량 패널을 연다. 계정, 대기실, 보드, 단체 미니게임과 순위 화면을 관리한다.
  * 서버 API로 받은 방 상태를 화면에 반영하고, 카메라와 주사위 연출은 각 브라우저에서 처리한다.
  * 금화 지갑·상점 선택·행운 칸 베팅·왕관 교환은 서버 응답으로 갱신한다. 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
  */
 
+import {soundLabel,playCue,soundRoll,soundRoom} from '/minigames/sounds.js';
 import {mountRoulette} from '/minigames/roulette.js';
 import {botProfiles} from '/bot-profiles.js';
 import {maxBet,gambleDuration} from '/gambling.js';
@@ -110,7 +111,7 @@ function artwork() {
  * @returns {string} 상단 메뉴 HTML.
  */
 function header() {
-  return `<header class="site-header"><button class="brand" data-action="home" aria-label="Roll Together 홈"><span class="logo">${die(4)}</span>Roll Together</button>${profile && !room ? '<a class="roster-nav" href="#roster">캐릭터</a>' : ''}${profile ? `<div class="account"><span>${escape(profile.name)}</span><button class="text-button" data-action="logout">로그아웃</button></div>` : ''}</header>`;
+  return `<header class="site-header"><button class="brand" data-action="home" aria-label="Roll Together 홈"><span class="logo">${die(4)}</span>Roll Together</button>${profile && !room ? '<a class="roster-nav" href="#roster">캐릭터</a>' : ''}${profile ? `<div class="account"><button class="text-button" data-sound popovertarget="sound-settings">${soundLabel()}</button><span>${escape(profile.name)}</span><button class="text-button" data-action="logout">로그아웃</button></div>` : ''}</header>`;
 }
 /**
  * 현재 로그인·회원가입 모드에 해당하는 폼을 만든다.
@@ -313,6 +314,7 @@ function presentRoll(roll) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state = {revealed:reduced || roll.continuation};
   presentation = state;
+  soundRoll(roll,reduced);
   if (!reduced && !roll.continuation) revealTimer = setTimeout(() => {
     if (presentation !== state) return;
     state.revealed = true;
@@ -642,7 +644,7 @@ function updateRoulette(){
     // 서버가 자동으로 다음 단계로 보내므로 Esc로 결과 연출만 건너뛰지 못하게 한다.
     dialog.addEventListener('cancel',event=>event.preventDefault());
     document.body.append(dialog);
-    const reel=mountRoulette(dialog,room.draw,room.players.length);
+    const reel=mountRoulette(dialog,room.draw,room.players.length,playCue);
     dialog.showModal();
     roulette={key,update:reel.update,
       /** 단계가 바뀌면 타이머·모달을 함께 해제해 배경 입력 잠금이 남지 않게 한다. */
@@ -752,6 +754,12 @@ let submittingMini=false;
 window.addEventListener('message',async event => {
   const frame = groupFrame();
   if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
+  // 현재 경기 iframe이 보낸 소리만 허용하고 입력 판정과 분리한다.
+  if(event.data?.type==='game-cue' && ['count','start','point','timeout'].includes(event.data.cue)
+    && event.data.round===room.round && event.data.serial===room.minigame?.serial && room.phase==='minigame'){
+    playCue(event.data.cue);
+    return;
+  }
   if (event.data === 'group-loaded') {
     sendGroupState();
     if(room.minigame.contest)frame.contentWindow.postMessage({type:'contest-state',contest:room.minigame.contest},location.origin);
@@ -848,6 +856,7 @@ function renderScreen() {
   const animated = room?.phase !== 'lobby' && room?.roll?.serial > displayedRoll ? room.roll : null;
   if (animated) presentRoll(animated);
   if (room?.phase === 'finished' && !presentation) resultsRoom = roundKey;
+  if(!presentation)soundRoom(room,profile?.name);
   if (!diceTurnKey()) closeDiceInput();
   if (localStream && !presentation && ['practice','minigame','minigame-results','finished'].includes(room?.phase)) stopCamera();
   if(!presentation && room?.phase==='roulette'){updateRoulette();return;}

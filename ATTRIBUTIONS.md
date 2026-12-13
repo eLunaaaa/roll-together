@@ -9,6 +9,10 @@
 - Nintendo의 Mario Party 시리즈에서 주사위 보드와 전원 연습 흐름을, Fall Guys에서 캐주얼한 캐릭터와 화면 연출 방향을 참고했다. 실제 플레이 모델은 아래 Kenney 자료를 편집했다.
 - [DesignBookmark Motion](https://designbookmark.com/motion)의 Copy code 예제를 참고해 방 코드 복사·입력, 맵 선택, 판수 조절, 준비 완료와 체크 표시를 구현했다. [예제 6개와 적용 화면](README.md#미니게임-연습)은 README 하단 표에 정리했다. 저장소에서 예제의 별도 라이선스는 확인되지 않았다.
 
+## 게임 효과음
+
+[효과음 모듈](src/public/minigames/sounds.js)은 OpenAI Codex를 활용해 이 프로젝트에서 작성했다. 브라우저 내장 Web Audio API의 OscillatorNode와 GainNode로 짧은 음을 합성한다. 버튼, 주사위, 이동, 상점, 추첨, 경기 진행 및 결과에 사용하며 외부 녹음·샘플·음악 파일은 사용하지 않는다.
+
 ## 실행 코드와 모델
 
 | 출처 | 버전 또는 파일 | 사용 범위 |

@@ -1,3 +1,4 @@
+/* 게임 화면과 상단 소리 설정 패널의 배치 및 반응형 스타일. */
 /* 게임과 진단 화면의 공용 스타일. 공통 요소, 보드·시상대, 대기실의 코드 복사·선택 상태와 연습, 금화 상점과 왕관 교환 화면을 정의한다. */
 :root{font-family:system-ui,-apple-system,sans-serif;color:#173c31;background:#f7f7ed;--ink:#173c31;--green:#205c44;--line:#d8dfce;--paper:#fffef7;--yellow:#f8cf57;font-synthesis:none}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:.72rem 1rem;border-radius:12px;font-weight:750}button:hover:not(:disabled){filter:brightness(.96)}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c88926;outline-offset:3px}input,select{width:100%;min-width:0;padding:.78rem .88rem;border:1px solid var(--line);border-radius:10px;background:#fffefb;color:var(--ink)}input::placeholder{color:#66756a}h1,h2,h3,p{margin:0}p{line-height:1.55;color:#496457}h1{font-size:clamp(2rem,4.7vw,4.2rem);line-height:1.15;letter-spacing:-.075em}h2{font-size:1.38rem}h3{font-size:1rem}header{width:min(1240px,100%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding:1.4rem clamp(1rem,4vw,3.6rem);min-height:82px}.brand,.text-button{background:none;border:0}.brand{display:flex;align-items:center;gap:11px;padding:0;font-size:1.28rem;letter-spacing:-.045em;font-weight:900}.logo{display:inline-flex;transform:rotate(-12deg);--dice-size:28px}.account,.row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.account span{font-weight:800}.text-button{padding:.6rem .2rem;text-decoration:underline;text-underline-offset:4px}.primary{background:var(--green);border-color:#204e3b;color:white;box-shadow:0 4px #153e30}.primary:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px #153e30}
@@ -679,3 +680,13 @@ input,select{background:white;min-height:44px;border:1px solid #cfcdd8;color:var
 .bot-settings{display:grid;gap:10px;padding:16px 0;border-top:1px solid #e1dce9}
 .bot-settings label{display:grid;gap:7px}.bot-settings select{width:100%;min-width:0;padding:10px;border:1px solid #d5cfdf;border-radius:10px;background:white;color:#282238;font:inherit;font-size:13px}
 .bot-settings .muted{font-size:12px;line-height:1.6}.people .member-name small{display:block;font-weight:500}
+
+/* 헤더를 다시 그려도 조절 중인 패널은 유지한다. */
+#sound-settings{position:fixed;inset:auto;margin:0;width:min(278px,calc(100vw - 24px));padding:20px;border:1px solid #ddd8f2;border-radius:18px;background:white;color:#25213b;box-shadow:0 12px 36px #24134a24}
+#sound-settings strong{font-size:1.05rem}
+#sound-settings label{display:grid;grid-template-columns:1fr auto;gap:6px;margin:18px 0;font-size:14px;font-weight:700}
+#sound-settings output{color:#5934ca;font-variant-numeric:tabular-nums}
+#sound-settings input[type=range]{grid-column:1/-1;accent-color:#5934ca;width:100%;padding:0;height:22px;margin:0;cursor:pointer}
+#sound-settings>div{display:flex;gap:8px}
+#sound-settings button{flex:1;padding:9px 4px;font-size:14px;border-radius:10px}
+#sound-settings [data-preview]{background:#5934ca;color:white}

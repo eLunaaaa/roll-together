@@ -125,6 +125,12 @@ function reportResult(){
   lastReport=performance.now();
   window.parent.postMessage({type:'group-result',...groupToken,...session.report},location.origin);
 }
+// 경기의 실제 시계와 점수 변화만 부모에 전달한다. 매 프레임 중복 재생을 방지한다.
+let lastCount, lastScore=0, timedOut=false;
+/** @param {string} cue 효과음 이름. 경기 토큰으로 이전 경기의 알림을 구분한다. */
+function signalCue(cue){
+  window.parent.postMessage({type:'game-cue',cue,...groupToken},location.origin);
+}
 const clockLabel=document.createElement('strong');
 clockLabel.className='minigame-clock';
 clockLabel.setAttribute('role','timer');
@@ -134,6 +140,13 @@ const roundTicker=setInterval(()=>{
   if(groupPhase==='minigame-results'){clockLabel.textContent='경기 종료';return;}
   session.tick?.(performance.now());
   const countdown=groupPhase==='minigame'?Math.max(0,Math.ceil((groupClock.startedAt-serverTime())/1000)):0;
+  if(groupPhase==='minigame'){
+    if(countdown!==lastCount && countdown<=3)signalCue(countdown?'count':'start');
+    const scoreNow=session.state?.score??0;
+    if(scoreNow>lastScore)signalCue('point');
+    if(!timedOut && session.report?.outcome==='timeout'){signalCue('timeout');timedOut=true;}
+    lastCount=countdown;lastScore=scoreNow;
+  }else{lastCount=undefined;lastScore=0;timedOut=false;}
   let remaining=session.state?.remainingMs;
   if(contestSnapshot && groupPhase==='minigame')remaining=contestSnapshot.deadline-serverTime();
   else if(session.state?.contestTime!==undefined)remaining=session.state.deadline-session.state.contestTime;
