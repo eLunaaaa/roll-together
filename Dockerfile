@@ -11,7 +11,8 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 ROLL_DATA_DIR=/app/data
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && mkdir /app/data && chown node:node /app/data
-COPY src/server.js src/database.js src/stt.js src/
+COPY src/server.js src/database.js src/stt.js src/bots.js src/minigame-round.js src/
+COPY src/assets/npc/crow/ src/assets/npc/crow/
 COPY src/public/ src/public/
 COPY src/assets/animations/kaykit/ src/assets/animations/kaykit/
 COPY src/assets/characters/kenney/game/ src/assets/characters/kenney/game/

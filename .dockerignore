@@ -20,3 +20,9 @@
 !src/assets/characters/kenney/game/**
 !src/assets/kenney-platformer-kit/
 !src/assets/kenney-platformer-kit/**
+!src/bots.js
+!src/minigame-round.js
+!src/assets/npc/
+!src/assets/npc/crow/
+!src/assets/npc/crow/shopkeeper.glb
+!src/assets/npc/crow/ATTRIBUTION.md

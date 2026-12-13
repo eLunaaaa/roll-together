@@ -70,6 +70,6 @@ jobs:
             -e "DATABASE_URL=postgresql://roll_test:roll_test@127.0.0.1:${POSTGRES_PORT}/roll_test" roll-together:ci)
           trap 'docker logs "$container"; docker rm -f "$container"' EXIT
           curl --fail --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:4180/healthz
-          for route in / /kenney/Oobi.glb /kenney-kit/Textures/colormap.png /pose/pose_landmarker_lite.task; do
+          for route in / /npc/crow.glb /bot-profiles.js /kenney/Oobi.glb /kenney-kit/Textures/colormap.png /pose/pose_landmarker_lite.task; do
             curl --fail --silent --show-error -o /dev/null "http://127.0.0.1:4180$route"
           done
