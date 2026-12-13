@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        # 최신 커밋의 변경분을 비교하려면 부모 커밋도 필요하다.
+        with:
+          fetch-depth: 2
       - name: Validate project documents
         run: |
           python3 - <<'PY'
