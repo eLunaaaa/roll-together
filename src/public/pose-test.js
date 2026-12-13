@@ -3,7 +3,7 @@
  * 카메라 프레임을 추론해 화면에 골격을 그리고, pose-frame 이벤트로 화면 좌표·3D 추정 좌표·시각을 전달한다.
  * 진단 화면에 관절 표가 있으면 좌표와 가시성을 표시한다.
  */
-import {acquireCamera,releaseCamera} from '/minigames/camera-session.js';
+import {acquireCamera,releaseCamera,hasActiveCamera} from '/minigames/camera-session.js';
 import { FilesetResolver, PoseLandmarker } from '/pose/vision_bundle.mjs';
 
 const video = document.querySelector('video');
@@ -115,9 +115,14 @@ function processFrame(now) {
   }
 }
 
-// 영상 추론 모델을 먼저 준비한다. 권한 승인 전에 화면이 닫히면 operation 번호로 늦게 도착한 작업을 정리한다.
-toggle.addEventListener('click', async () => {
-  if (stream) return stop('카메라 꺼짐',true);
+/**
+ * 모델과 복제 카메라를 연결하고 추론을 시작한다.
+ * 이전 화면에서 원본이 살아 있으면 사용자 클릭 없이 호출한다.
+ * 실패하면 재시도 버튼을 복원하고 operation으로 늦은 요청을 정리한다.
+ * @returns {Promise<void>} 화면·모델·추론 루프를 갱신한다.
+ */
+async function startCamera(){
+  if(stream || toggle.disabled)return;
   if (!navigator.mediaDevices?.getUserMedia || !context) {
     status.textContent = '카메라를 지원하는 브라우저에서 localhost 또는 HTTPS로 열어 주세요.';
     return;
@@ -164,7 +169,13 @@ toggle.addEventListener('click', async () => {
     console.error(error);
     if (id === operation) stop('카메라를 열 수 없어요. 브라우저 권한과 카메라 연결을 확인해 주세요.');
   }
+}
+toggle.addEventListener('click',()=>{
+  if(stream)stop('카메라 꺼짐',true);
+  else startCamera();
 });
+// 최초 권한은 사용자가 켠다. 화면 전환 후에는 살아 있는 세션만 자동 재연결한다.
+if(hasActiveCamera())startCamera();
 window.addEventListener('pagehide', () => {
   stop();
   detector?.close();

@@ -16,7 +16,7 @@ export async function acquireCamera(constraints){
   if(!session || session.stream?.getVideoTracks().some(t=>t.readyState==='ended')){
     session={};
     host[key]=session;
-    session.pending=navigator.mediaDevices.getUserMedia(constraints).then(stream=>{
+    session.pending=host.navigator.mediaDevices.getUserMedia(constraints).then(stream=>{
       if(host[key]!==session){
         stream.getTracks().forEach(t=>t.stop());
         throw new Error('카메라 요청이 취소됐어요.');
@@ -34,4 +34,9 @@ export function releaseCamera(){
   const host=owner(),session=host[key];
   delete host[key];
   session?.stream?.getTracks().forEach(t=>t.stop());
+}
+
+/** @returns {boolean} 이전 화면에서 승인받은 카메라 원본이 현재 살아 있는지. */
+export function hasActiveCamera(){
+  return owner()[key]?.stream?.getVideoTracks().some(track=>track.readyState==='live')??false;
 }
