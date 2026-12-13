@@ -2,7 +2,7 @@
 
 멀리 있는 친구들과 주사위 보드와 모션 미니게임을 즐기는 소프트웨어랩 EE370 텀프로젝트입니다.
 
-[GitHub 저장소](https://github.com/eLunaaaa/roll-together) · [게임 규칙](MiniGameRules.md) · [정량 실험](results/quantitative/20261208/README.md) · [문제 해결 기록](Troubleshooting.md)
+[GitHub 저장소](https://github.com/eLunaaaa/roll-together) · [코드·모델·에셋 출처](ATTRIBUTIONS.md) · [게임 규칙](MiniGameRules.md) · [정량 실험](results/quantitative/20261208/README.md) · [문제 해결 기록](Troubleshooting.md)
 
 **2026년 12월 13일 기준**으로 사람과 봇을 합쳐 2~8명이 참가합니다. 웹캠으로 주사위를 던지고 미니게임 10종에 도전합니다. 먼저 결승에 도착하면 금화를 더 받습니다. 획득한 금화를 아이템에 쓸지, 판이 끝날 때 왕관으로 교환할지 선택하세요. 마지막 판의 정산까지 마쳤을 때 왕관이 가장 많은 사람이 우승합니다.
 
@@ -196,7 +196,7 @@ blender --factory-startup -b --python-exit-code 1 --python scripts/rig-kenney-ch
   ../blender-addons/addons/weight_smooth/operator.py src/assets/characters/kenney
 ```
 
-이전 판타지 버전의 설명과 원본 출처는 Git 태그 `archive/throne-tournament-2026-11-28`의 `README.md`에 있습니다.
+이전 판타지 캐릭터의 제작자와 변경 내역은 [구버전 출처](ATTRIBUTIONS.md#저장소에-남아-있는-구버전-판타지-캐릭터)에 정리했습니다.
 
 공통 3D 캐릭터 모션은 KayLousberg의 KayKit Character Animations Free 1.1(CC0)을 사용하도록 준비했습니다. 포함 파일과 후보 클립은 [모션 목록](src/assets/animations/kaykit/README.md)에 정리했습니다.
 
