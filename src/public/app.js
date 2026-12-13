@@ -4,6 +4,7 @@
  * 금화 지갑·상점 선택·행운 칸 베팅·왕관 교환은 서버 응답으로 갱신한다. 방 설정 폼은 참가자 갱신 중에도 유지한다. 서버의 방 단계가 바뀌면 render가 화면을 전환한다. 입장·설정 동작에는 입력 피드백을 주고, 단체 연습은 참가자별 준비 표시와 카메라를 유지한다.
  */
 
+import {acquireCamera,releaseCamera} from '/minigames/camera-session.js';
 import {soundLabel,playCue,soundRoll,soundRoom} from '/minigames/sounds.js';
 import {mountRoulette} from '/minigames/roulette.js';
 import {botProfiles} from '/bot-profiles.js';
@@ -1014,8 +1015,8 @@ app.addEventListener('click', event => {
         input.focus();
         return;
       }
-      case 'home': if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem(roomKey); history.replaceState(null,'',panelRoot); break;
-      case 'logout': if (room?.phase === 'lobby') await act('leave', {}); await api('logout', {}); stopCamera(); profile = room = null; localStorage.removeItem(roomKey); break;
+      case 'home': releaseCamera(); if (room?.phase === 'lobby') await act('leave', {}); stopCamera(); room = null; localStorage.removeItem(roomKey); history.replaceState(null,'',panelRoot); break;
+      case 'logout': releaseCamera(); if (room?.phase === 'lobby') await act('leave', {}); await api('logout', {}); stopCamera(); profile = room = null; localStorage.removeItem(roomKey); break;
       case 'ranking': rankingOpened = true; break;
       case 'exchange':
       case 'settle': {
@@ -1053,10 +1054,10 @@ app.addEventListener('click', event => {
       case 'join': return openRoom(await api(`rooms/${value}/join`, {}));
       case 'copy': return copyRoomCode(button, room.code);
       case 'camera':
-        if (localStream) stopCamera();
+        if (localStream) {stopCamera();releaseCamera();}
         else {
           if (!navigator.mediaDevices?.getUserMedia) throw new Error('카메라를 사용하려면 HTTPS 또는 localhost로 접속해 주세요.');
-          try { localStream = await navigator.mediaDevices.getUserMedia({video:true}); }
+          try { localStream = await acquireCamera({audio:false,video:true}); }
           catch { throw new Error('카메라가 연결되어 있고 브라우저 권한이 허용됐는지 확인해 주세요.'); }
           camera.srcObject = localStream;
         }

@@ -3,6 +3,7 @@
  * 카메라 프레임을 추론해 화면에 골격을 그리고, pose-frame 이벤트로 화면 좌표·3D 추정 좌표·시각을 전달한다.
  * 진단 화면에 관절 표가 있으면 좌표와 가시성을 표시한다.
  */
+import {acquireCamera,releaseCamera} from '/minigames/camera-session.js';
 import { FilesetResolver, PoseLandmarker } from '/pose/vision_bundle.mjs';
 
 const video = document.querySelector('video');
@@ -64,10 +65,13 @@ function draw(landmarks) {
 }
 
 /**
+ * 화면 전용 복제 트랙을 종료한다. explicit이면 공유 원본도 해제한다.
  * 추론 요청과 스트림을 종료하고 화면과 구독자에게 관절 입력이 끊겼음을 알린다.
+ * @param {boolean} [explicit=false] 사용자가 직접 끄기를 눌렀는지.
  * @param {string} [message] 종료 상태에 표시할 문구.
  */
-function stop(message = '카메라 꺼짐') {
+function stop(message = '카메라 꺼짐', explicit=false) {
+  if(explicit)releaseCamera();
   operation++;
   document.dispatchEvent(new CustomEvent('pose-frame'));
   cancelAnimationFrame(frame);
@@ -113,7 +117,7 @@ function processFrame(now) {
 
 // 영상 추론 모델을 먼저 준비한다. 권한 승인 전에 화면이 닫히면 operation 번호로 늦게 도착한 작업을 정리한다.
 toggle.addEventListener('click', async () => {
-  if (stream) return stop();
+  if (stream) return stop('카메라 꺼짐',true);
   if (!navigator.mediaDevices?.getUserMedia || !context) {
     status.textContent = '카메라를 지원하는 브라우저에서 localhost 또는 HTTPS로 열어 주세요.';
     return;
@@ -139,7 +143,7 @@ toggle.addEventListener('click', async () => {
   }
   status.textContent = '카메라 권한 확인 중…';
   try {
-    const media = await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:640},height:{ideal:480},facingMode:'user'}});
+    const media = await acquireCamera({audio:false,video:{width:{ideal:640},height:{ideal:480},facingMode:'user'}});
     if (id !== operation) {
       media.getTracks().forEach(track => track.stop());
       return;
